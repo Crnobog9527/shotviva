@@ -85,6 +85,8 @@ const copy = {
       heading: 'Templates for Hotel Rooms, Lobbies, Restaurants and Pools',
       intro: 'Every template starts from your phone photo of the space and ends with a finished listing photo.',
       categoryKeys: [CATEGORY.spaces],
+      // Not the home page's featured flag: the hotel templates show here only.
+      source: 'category',
       // The generator opens on the Hotel Room template while it is live.
       defaultId: HOTEL_TEMPLATES.room,
     },

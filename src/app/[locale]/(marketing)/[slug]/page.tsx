@@ -81,7 +81,7 @@ export default async function ContentRoute({ params }: PageProps<'/[locale]/[slu
   // Offers: only the plans and packs this page's copy shows, price and credits (03-S2).
   if (page.module) ld.push(softwareApplicationLd(site, meta, offersShownIn(page, products), free))
   // The page's own categories' featured templates; the generator opens on the first of them.
-  const { defaultId: firstFeatured, ...sections } = featuredSections(live, page.landing.templates?.categoryKeys, series)
+  const { defaultId: firstFeatured, ...sections } = featuredSections(live, page.landing.templates?.categoryKeys, series, page.landing.templates?.source)
   // A page may name the template to open on (e.g. the cut-out one); only while it is live.
   const wanted = page.landing.templates?.defaultId
   const defaultId = wanted && live.some((template) => template.id === wanted) ? wanted : firstFeatured

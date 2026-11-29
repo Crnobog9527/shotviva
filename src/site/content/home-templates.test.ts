@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { FALLBACK_COUNT, SERIES_PAIRS, featuredSections, featuredTemplates, seriesHref, seriesLayerPairs, tryTemplates } from './home-templates'
+import { CATEGORY_SECTION_LIMIT, FALLBACK_COUNT, SERIES_PAIRS, featuredSections, featuredTemplates, seriesHref, seriesLayerPairs, tryTemplates } from './home-templates'
 
 // What localizeTemplate attaches from template_categories (T75): name and intro in the page's
 // language, its place in the 分类管理 order, and whether it is the drag compare.
@@ -128,5 +128,38 @@ describe('series on the template sections', () => {
     expect(first).toBe('m0')
     // Each with the member it shows, so the card opens the panel on that one.
     expect(layers).toEqual({ 'series-s': later.map((id) => [`https://shotviva.com/assets/covers/${id}/b.webp`, `https://shotviva.com/assets/covers/${id}/a.webp`, id]) })
+  })
+})
+
+// Owner 2026-11-29: a landing page may list its categories' live templates without the home
+// page's featured flag (`templates.source: 'category'`); everything else stays as it was.
+describe('category source for a landing page', () => {
+  const rows = () => [live('x1', 'pets'), live('f2', 'pets', { rank: 2 }), live('bare', 'pets', { covers: false }), live('f1', 'pets', { rank: 1 }), live('x2', 'pets'), live('dish', 'food-drink')]
+  const ids = (sections: ReturnType<typeof featuredSections>) => sections.categories.flatMap((c) => c.templates.map((t) => t.id))
+
+  it('lists featured first by rank, then the rest in catalogue order, only with covers and only its categories', () => {
+    expect(ids(featuredSections(rows(), ['pets'], [], 'category'))).toEqual(['f1', 'f2', 'x1', 'x2'])
+  })
+
+  it('shows templates although nothing is featured, and opens on the first', () => {
+    const none = [live('a', 'pets'), live('b', 'pets')]
+    const sections = featuredSections(none, ['pets'], [], 'category')
+    expect(ids(sections)).toEqual(['a', 'b'])
+    expect(sections.defaultId).toBe('a')
+    expect(Object.keys(sections.media).sort()).toEqual(['a', 'b'])
+  })
+
+  it('caps the cards, and groups a series as it does elsewhere', () => {
+    const many = Array.from({ length: CATEGORY_SECTION_LIMIT + 4 }, (_, i) => live(`t${i}`, 'pets'))
+    expect(ids(featuredSections(many, ['pets'], [], 'category'))).toHaveLength(CATEGORY_SECTION_LIMIT)
+    const withSeries = [live('s1', 'pets'), live('s2', 'pets'), live('solo', 'pets')]
+    expect(ids(featuredSections(withSeries, ['pets'], [series('s', ['s1', 's2'])], 'category'))).toEqual(['series-s', 'solo'])
+  })
+
+  it('changes nothing without the opt-in, or without category keys (the home page and other landing pages)', () => {
+    const list = rows()
+    expect(ids(featuredSections(list, ['pets']))).toEqual(['f1', 'f2'])
+    expect(ids(featuredSections(list, ['pets'], [], 'featured'))).toEqual(['f1', 'f2'])
+    expect(featuredSections(list, undefined, [], 'category')).toEqual(featuredSections(list))
   })
 })
