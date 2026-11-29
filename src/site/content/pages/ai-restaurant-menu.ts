@@ -2,7 +2,7 @@ import { TIER_LIMITS } from '@/core/billing/tier-limits'
 import { MAX_BATCH_TEMPLATES } from '@/core/jobs/batch/limits'
 
 import { baselineOffers, planLabel, plansSentence, type OfferFacts } from '../offer'
-import { defineContentPage, type CostBills, type ShootDemo } from '@/core/content'
+import { defineContentPage, type CostBills, type EditCases, type ShootDemo } from '@/core/content'
 
 import { site } from '../../site.config'
 import { caseImage, CATEGORY, sizeCountWord, withFirstFrame } from '../landing-shared'
@@ -92,6 +92,46 @@ const shoot: ShootDemo = {
   ],
 }
 
+// Gefei SEO review 2026-11-29: the page keeps "ai restaurant menu" as its keyword and takes the
+// menu photography searches in its own H2 (not "ai food photography", which the keyword map keeps
+// for /ai-food-photography). Two Western cases, each a real phone photo and its result.
+const menuCases: EditCases = {
+  heading: 'Menu Photography for Restaurants: From Phone Photo to Menu-Ready Image',
+  intro: `Menu photography usually means booking a shoot. With ${brand} it starts from the phone photo you take on the pass: the dish stays as you plate it, and the template sets the light, the surface and the mood in about ${photoSeconds} seconds.`,
+  labels: { before: 'Real phone photo', after: 'Real example', reference: 'Real phone photo' },
+  items: [
+    {
+      title: 'Spaghetti carbonara',
+      change: 'A steel kitchen pass under flat light becomes a dark table in warm side light; the pasta, the pancetta, the cheese and the bowl stay.',
+      before: { ...caseImage('menu-carbonara-phone', 'Real phone photo: spaghetti carbonara in a white pasta bowl on a steel kitchen pass, flat kitchen light'), width: 880, height: 1100 },
+      after: { ...caseImage('menu-carbonara-board', 'Real example: the same carbonara in the same bowl on a dark table in warm side light'), width: 880, height: 1100 },
+    },
+    {
+      title: 'Strawberry matcha latte',
+      change: 'A hand-held shot behind the counter becomes a studio photo on a terrazzo counter; the drink and its three layers stay.',
+      before: caseImage('drink-ref', 'Real phone photo: a strawberry matcha latte held up behind a café counter'),
+      after: caseImage('drink-after', 'Real example: the same strawberry matcha latte on a terrazzo counter against a peach backdrop, strawberries and matcha powder beside it'),
+    },
+  ],
+}
+
+// A new photo goes to the apps and the website; the printed menu does not change. Every app reviews
+// new uploads, so the page says to check the rules, never that a photo will pass.
+const reprint = {
+  heading: 'Editing a Menu Photo Without Reprinting the Menu',
+  intro: `A better dish photo can replace the old one in your delivery apps and on your website without reprinting the menu. DoorDash food photography, Uber Eats and Grubhub each ask for a different shape and size, and each app reviews new uploads, so check its current rules before you upload. ${brand} exports every size below as a PNG.`,
+  table: {
+    caption: 'Where the photo goes, the size it needs, and the size to pick',
+    headers: ['Where', 'Shape and minimum size', `Size to pick in ${brand}`],
+    rows: [
+      ['DoorDash', `Landscape ${doordash.ratio}, at least ${px(doordash.minW)} × ${px(doordash.minH)} px`, 'Banner 16:9'],
+      ['Uber Eats', `${uberEats.ratio}, at least ${px(uberEats.minW)} × ${px(uberEats.minH)} px`, 'Rental 3:2'],
+      ['Grubhub', `Square, at least ${px(grubhub.minPx)} × ${px(grubhub.minPx)} px`, 'Listing 1:1'],
+      ['Printed menu and Instagram', '4:5 or square', 'Post 4:5 or Listing 1:1'],
+    ],
+  },
+} as const
+
 const copy = {
   slug: 'ai-restaurant-menu',
   keyword: 'ai restaurant menu',
@@ -130,11 +170,13 @@ const copy = {
   landing: {
     factsNote: 'From the apps\' own merchant help pages (DoorDash, Uber Eats, Grubhub), checked November 2026. Apps change their rules; check before you upload.',
     shoot,
+    edits: menuCases,
     templates: {
       heading: 'Menu Photo Templates for Delivery Apps, Menus and Posters',
       intro: `Every template starts from your phone photo of the dish and ends with a menu-ready photo.`,
       categoryKeys: [CATEGORY.food],
     },
+    compare: reprint,
   },
 } as const
 
