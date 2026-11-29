@@ -1,4 +1,5 @@
 import { REPLAY_BLOCK_CLASS } from '@/core/analytics/browser'
+import { servedPool } from '@/core/storage/rules'
 import { tileUrlFor } from '@/core/jobs/job-view'
 import { ThumbImg } from '@/core/ui/thumb-img'
 import { useTranslations } from 'next-intl'
@@ -46,7 +47,7 @@ export function DoneCard({ item, meta, live, place }: { item: PhotoItem; meta: s
             />
           ) : null}
           <WorkMark
-            pool={item.creditPool}
+            pool={servedPool(item.mark)}
             visibility={item.visibility}
             personal={item.personal}
             className="absolute bottom-1.5 left-1.5 transition-opacity duration-250 group-hover:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-0"

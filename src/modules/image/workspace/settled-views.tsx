@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 
 import { ActionBar } from '@/core/app-shell'
 import { Link } from '@/core/i18n/ui'
-import { savedLongEdge } from '@/core/storage/rules'
+import { savedLongEdge, servedPool } from '@/core/storage/rules'
 import { buttonVariants } from '@/core/ui/button'
 
 import { CompareSlider } from '../catalogue/compare-slider'
@@ -41,7 +41,7 @@ export function SuccessView({ job, shareText, editable, onAgain, shareLink }: Su
   const size = t.rich('workspace.developingSize', { tier: tierName(job.resolution, t), px, mono: monoTag })
   const tray = (
     <>
-      <ResultPhoto src={fileUrl} alt={t('workspace.resultAlt', { name: job.templateName })} pool={job.creditPool} visibility={job.visibility ?? undefined} cutOut={job.transparent} hud={[t('workspace.doneState.hud'), size]} fit />
+      <ResultPhoto src={fileUrl} alt={t('workspace.resultAlt', { name: job.templateName })} pool={job.creditPool ? servedPool(job.mark) : null} visibility={job.visibility ?? undefined} cutOut={job.transparent} hud={[t('workspace.doneState.hud'), size]} fit />
       <TrayCaption>{t('workspace.doneState.caption', { name: job.templateName })}</TrayCaption>
     </>
   )
@@ -53,7 +53,7 @@ export function SuccessView({ job, shareText, editable, onAgain, shareLink }: Su
   ) : null
   const bar = (
     <ActionBar className="md:px-0">
-      <ShareButton fileUrl={fileUrl} name={`shotviva-${job.templateId}`} shareText={shareText} px={savedLongEdge(job.mark ?? null, px)} work={{ pool: job.creditPool, transparent: job.transparent }} watermarked={job.creditPool === 'free'} link={shareLink ? { jobId: job.id, create: shareLink } : undefined} />
+      <ShareButton fileUrl={fileUrl} name={`shotviva-${job.templateId}`} shareText={shareText} px={savedLongEdge(job.mark ?? null, px)} work={{ pool: job.creditPool ? servedPool(job.mark) : null, transparent: job.transparent }} watermarked={Boolean(job.mark)} link={shareLink ? { jobId: job.id, create: shareLink } : undefined} />
     </ActionBar>
   )
   return (

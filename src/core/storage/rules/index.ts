@@ -49,6 +49,10 @@ export function workMarkFor(work: MarkedWork): WorkMark | null {
   return work.orgId ? 'sample' : 'corner'
 }
 
+// How a work's files are served, for the pages: 'free' while marked (the corner mark or a sample),
+// 'paid' once clean (a paid work, or a free one unlocked with paid credits, 2044).
+export const servedPool = (mark: WorkMark | null | undefined): 'free' | 'paid' => (mark ? 'free' : 'paid')
+
 // A sample's long edge never passes this (the corner copy is the work's own size).
 export const SAMPLE_MAX_EDGE = 1600
 

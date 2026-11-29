@@ -1,8 +1,8 @@
 import { Link } from '@/core/i18n/ui'
+import { savedLongEdge, servedPool } from '@/core/storage/rules'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
 
-import { savedLongEdge } from '@/core/storage/rules'
 import { cn } from '@/core/ui/cn'
 
 import { DetailHead } from '../detail/detail-head'
@@ -52,7 +52,7 @@ export function ResultView({ item, detail, shareText, edit, parent, parentDelete
         <DetailPhoto
           src={fileUrl}
           alt={t('workspace.resultAlt', { name: item.templateName })}
-          work={{ pool: item.creditPool, visibility: item.visibility, cutOut: item.transparent }}
+          work={{ pool: servedPool(item.mark), visibility: item.visibility, cutOut: item.transparent }}
           tierLabel={t('result.tierPx', { tier: tierName(item.resolution, t), px: tierPx(item.resolution, item.aspect) })}
           original={{ source: detail.original, alt: t('result.originalAlt', { name: item.templateName }) }}
         />
@@ -61,7 +61,7 @@ export function ResultView({ item, detail, shareText, edit, parent, parentDelete
       <div className={viewer.side}>
         <DetailHead item={item} />
         <div className="mt-4 grid gap-2">
-          <ShareButton fileUrl={fileUrl} name={`shotviva-${item.templateId}`} shareText={shareText} px={savedLongEdge(item.mark, tierPx(item.resolution, item.aspect))} work={{ pool: item.creditPool, transparent: item.transparent }} watermarked={item.creditPool === 'free'} />
+          <ShareButton fileUrl={fileUrl} name={`shotviva-${item.templateId}`} shareText={shareText} px={savedLongEdge(item.mark, tierPx(item.resolution, item.aspect))} work={{ pool: servedPool(item.mark), transparent: item.transparent }} watermarked={item.mark !== null} />
           {/* Edit and Make again side by side (B comp photo.html .acts .two); alone, full width. */}
           <QuietActions edit={edit} again={again} />
           {viewer.clean}

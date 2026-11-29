@@ -1,8 +1,8 @@
 import { revalidateTag } from 'next/cache'
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 
 import { errorResponse } from '@/core/api-response'
-import { createAdminSupabase, requireApiUser } from '@/core/auth'
+import { assertSameOrigin, createAdminSupabase, requireApiUser } from '@/core/auth'
 import { GALLERY_CACHE_TAG } from '@/core/gallery/cache'
 import { unlockWork } from '@/core/jobs'
 
@@ -10,8 +10,10 @@ import { unlockWork } from '@/core/jobs'
 // paid credits, once; a repeat answers the first unlock and charges nothing. 402 when the paid
 // credits that must pay are short, 403 when it cannot be unlocked (no price, or a personal work
 // while a company seat), 404 for anything that is not the caller's unlockable free work.
-export async function POST(_request: Request, { params }: RouteContext<'/api/files/[jobId]/unlock'>) {
+export async function POST(request: NextRequest, { params }: RouteContext<'/api/files/[jobId]/unlock'>) {
   try {
+    // It spends credits: only this site's own pages may ask (as generate, edit, checkout).
+    assertSameOrigin(request)
     const user = await requireApiUser()
     const jobId = (await params).jobId
     const unlocked = await unlockWork(createAdminSupabase(), { userId: user.id, jobId })

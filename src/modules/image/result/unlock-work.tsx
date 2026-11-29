@@ -7,6 +7,8 @@ import { usePaywall } from '@/core/billing/paywall'
 import { buttonVariants } from '@/core/ui/button'
 import { ResponsiveSheet } from '@/core/ui/responsive-sheet'
 
+import { markJobUnlocked } from '../generation/job-store'
+
 // 解锁原图 (Owner 2026-11-29, ARCHITECTURE §6.2): next to every marked work its owner sees. The
 // same picture, unlocked for the price it was made at, in paid credits, once: no new photo is
 // made. Confirm first; short of paid credits the paywall opens (a company seat is told to ask its
@@ -21,9 +23,9 @@ async function requestUnlock(jobId: string): Promise<'done' | 'paywall' | Exclud
   const response = await fetch(`/api/files/${jobId}/unlock`, { method: 'POST' }).catch(() => null)
   if (!response) return 'error'
   if (response.ok) return 'done'
-  if (response.status === 403) return 'unavailable'
-  if (response.status !== 402) return 'error'
   const body = (await response.json().catch(() => null)) as { message?: string } | null
+  if (response.status === 403) return body?.message === 'UNLOCK_UNAVAILABLE' ? 'unavailable' : 'error'
+  if (response.status !== 402) return 'error'
   return /ORG_/.test(body?.message ?? '') ? 'org' : 'paywall'
 }
 
@@ -40,7 +42,10 @@ export function UnlockWork({ jobId, credits, nested = false }: Props) {
     setFailure(null)
     const outcome = await requestUnlock(jobId)
     setBusy(false)
-    if (outcome === 'done') return window.location.reload()
+    if (outcome === 'done') {
+      markJobUnlocked(jobId)
+      return window.location.reload()
+    }
     if (outcome === 'paywall') {
       setOpen(false)
       paywall.open('insufficient_credits', { moment: 'credits', needed: credits })
