@@ -1276,6 +1276,7 @@
       "shareText": "用 {brand} 制作 {url}",
       "makeAgain": "再做一张",
       "unlock": {"cta": "解锁无水印原图 · {count} 积分", "note": "同一张图，去掉水印，可以商用。只用付费积分。", "title": "解锁无水印原图", "body": "{count} 付费积分，只扣一次。", "same": "解锁的就是这一张，不会重新生成。解锁后所有副本都是无水印的全尺寸原图，可以商用。", "confirm": "解锁 · {count} 积分", "failure": {"org": "企业付费积分不够，请找管理员分配。", "unavailable": "这张图在这里不能解锁。在企业期间不能解锁个人作品。", "error": "没有成功，请再试一次。"}},
+      "makePrivate": {"open": "设为私密", "title": "把这张作品设为私密？", "body": "设为私密后，这张作品会从公开创作库下架，只有你自己能看到。你发出的作品集分享链接里仍会显示。", "oneWay": "设为私密后暂时不能改回公开。", "confirm": "设为私密", "saving": "正在设置…", "cancel": "取消", "failed": {"free": "免费积分生成、未解锁的作品不能设为私密。", "error": "没有设置成功，请稍后再试。"}},
       "removeWatermark": "去水印：用付费积分重新生成",
       "removeWatermarkNote": "免费积分生成的作品仅供演示，不可商用。",
       "tierPx": "{tier}{px, plural, =0 {} other { · {px, number, ::group-off}}}",

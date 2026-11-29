@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Job } from '@/core/jobs'
 
 import { echoTranslate } from '../echo-translate'
-import { doneWhen, tileMeta, toPhotoItem } from './photo-item'
+import { canMakePrivate, doneWhen, tileMeta, toPhotoItem } from './photo-item'
 
 const job: Job = {
   id: 'j1',
@@ -57,5 +57,20 @@ describe('photo items', () => {
     const t = echoTranslate()
     const item = { aspect: '16:9' as const, resolution: '2k' as const, credits: 4 }
     expect(tileMeta(item, t)).toMatch(/^photos.tileMeta \{"size":/)
+  })
+})
+
+// 「设为私密」 (Owner 2026-11-29, ARCHITECTURE §6.2「私密开关」): one way, for clean public works only.
+describe('canMakePrivate', () => {
+  const clean = { visibility: 'public', mark: null } as const
+  it('offers it for a public paid or unlocked work of the reader’s own', () => {
+    expect(canMakePrivate(clean)).toBe(true)
+  })
+  it('never for a marked free work, a private one, a poster or company work, or a colleague’s', () => {
+    expect(canMakePrivate({ ...clean, mark: 'corner' })).toBe(false)
+    expect(canMakePrivate({ ...clean, mark: 'sample' })).toBe(false)
+    expect(canMakePrivate({ ...clean, visibility: 'private' })).toBe(false)
+    expect(canMakePrivate({ ...clean, privateOnly: true })).toBe(false)
+    expect(canMakePrivate({ ...clean, maker: { who: 'A', state: 'active' } })).toBe(false)
   })
 })

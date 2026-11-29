@@ -42,6 +42,12 @@ export type PhotoItem = {
   maker?: { who: string | null; state: 'active' | 'removed' | 'deleted' }
 }
 
+// 「设为私密」 (ARCHITECTURE §6.2「私密开关」): a public work of the reader's own that is served clean
+// (paid, or free and unlocked). Never a marked free work (the server answers FREE_WORK_PUBLIC
+// too), a poster or company work (always private already) or a colleague's work.
+export const canMakePrivate = (item: Pick<PhotoItem, 'visibility' | 'mark' | 'privateOnly' | 'maker'>): boolean =>
+  item.visibility === 'public' && !item.mark && !item.privateOnly && !item.maker
+
 export type TemplateLookup = Map<string, { name: string; cover: string | null }>
 
 const pick = <T extends string>(allowed: readonly T[], value: unknown, fallback: T): T =>

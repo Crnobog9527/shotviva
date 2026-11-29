@@ -197,3 +197,17 @@ it('stops listing and counting an unlocked work as watermarked', async () => {
   const counts = await db.query('select coalesce(sum(works), 0)::int works, coalesce(sum(watermarked), 0)::int watermarked from own_photo_categories($1)', [user])
   expect(counts.rows[0]).toEqual({ works: 2, watermarked: 1 })
 })
+
+// 私密开关 (Owner 2026-11-29, B + 甲): an unlocked work made private leaves the gallery but stays in
+// the owner's own share links; a free work that is not unlocked is still refused.
+it('keeps a private unlocked work in the owner’s share link, and still refuses a marked one', async () => {
+  const user = await createUser(db, { credits: 100, freeCredits: 100 })
+  const work = await freeWork(user)
+  const marked = await freeWork(user)
+  await unlock(user, work)
+  await db.query("select set_job_visibility($1,$2,'private')", [work, user])
+  await refused(db, () => db.query("select set_job_visibility($1,$2,'private')", [marked, user]), 'FREE_WORK_PUBLIC')
+  const share = (await row(db, 'select create_work_share($1, $2) id', [user, [work]])).id as string
+  const read = (await row(db, 'select read_work_share($1) r', [share])).r as { items: { id?: string; job_id?: string }[] }
+  expect(read.items).toHaveLength(1)
+})
