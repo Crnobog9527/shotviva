@@ -18606,9 +18606,9 @@ CREATE OR REPLACE FUNCTION "public"."own_photo_categories"("p_user" "uuid") RETU
     SET "search_path" TO ''
     AS $$
   select c.key, c.name_en, c.name_zh, c.sort_order, c.is_system,
-         count(*)::integer, (count(*) filter (where r.credit_pool = 'free'))::integer
+         count(*)::integer, (count(*) filter (where r.credit_pool = 'free' and r.unlocked_at is null))::integer
     from (
-      select j.credit_pool,
+      select j.credit_pool, j.unlocked_at,
              case when j.parent_job_id is null then t.category_key
                   else public.own_photo_edit_root(p_user, j.template_id, j.parent_job_id) end as category_key
         from public.generation_jobs j
@@ -18662,7 +18662,7 @@ CREATE OR REPLACE FUNCTION "public"."own_photos_filtered"("p_user" "uuid", "p_ca
       and j.deleted_at is null and j.org_access_ended_at is null
       and j.created_at <= coalesce(p_before_at, 'infinity'::timestamptz)
       and (p_before_at is null or (j.created_at, j.id) < (p_before_at, p_before_id))
-      and (not coalesce(p_watermarked, false) or j.credit_pool = 'free')
+      and (not coalesce(p_watermarked, false) or (j.credit_pool = 'free' and j.unlocked_at is null))
       and (p_category is null
            or case when j.parent_job_id is null then t.category_key
                    else public.own_photo_edit_root(p_user, j.template_id, j.parent_job_id) end = p_category)
@@ -18677,7 +18677,7 @@ CREATE OR REPLACE FUNCTION "public"."own_photos_filtered"("p_user" "uuid", "p_ca
       and j.deleted_at is null and j.org_access_ended_at is null
       and j.created_at >= p_from_at
       and (j.created_at, j.id) >= (p_from_at, p_from_id)
-      and (not coalesce(p_watermarked, false) or j.credit_pool = 'free')
+      and (not coalesce(p_watermarked, false) or (j.credit_pool = 'free' and j.unlocked_at is null))
       and (p_category is null
            or case when j.parent_job_id is null then t.category_key
                    else public.own_photo_edit_root(p_user, j.template_id, j.parent_job_id) end = p_category)
@@ -18690,7 +18690,7 @@ CREATE OR REPLACE FUNCTION "public"."own_photos_filtered"("p_user" "uuid", "p_ca
     where p_batches is not null
       and j.user_id = p_user and j.batch_id = any (p_batches) and j.status = 'succeeded'
       and j.deleted_at is null and j.org_access_ended_at is null
-      and (not coalesce(p_watermarked, false) or j.credit_pool = 'free')
+      and (not coalesce(p_watermarked, false) or (j.credit_pool = 'free' and j.unlocked_at is null))
       and (p_category is null
            or case when j.parent_job_id is null then t.category_key
                    else public.own_photo_edit_root(p_user, j.template_id, j.parent_job_id) end = p_category)
