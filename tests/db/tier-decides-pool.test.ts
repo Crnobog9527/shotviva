@@ -7,7 +7,8 @@ import { seedTemplate } from './generation-fixtures'
 import { connectAdmin, createUser } from './helpers'
 import { adminActor, months, partner, refused } from './partner-promo-fixtures'
 
-// The tier decides the pool (Owner 2026-11-23, ARCHITECTURE §6.1 / §6.5, migration 1996): 1K is
+// Without a pool_choice the tier decides the pool (Owner 2026-11-23, ARCHITECTURE §6.1 / §6.5, migration 1996; a
+// sent choice picks it since 2042, see pool-choice-any-tier.test.ts): 1K is
 // paid ONLY from the free pool (an org member: the promotion share), 2K / 4K ONLY from the paid
 // pool (an org member: the paid share). No fallback to the other pool; a member's choice and
 // remembered org_pool_choice no longer pick the pool of a web job. Partner calls keep the old rule.
@@ -93,14 +94,15 @@ it('refuses a member’s tier when its share is short, never using the other sha
   expect(await balances(promoShare.staff)).toMatchObject({ credits: 500, free_credits: 500 })
 })
 
-it('lets neither a sent choice nor the remembered one override the tier', async () => {
+// 2042: a sent choice now picks the pool at any tier (pool-choice-any-tier.test.ts); without one
+// the tier still decides, and the remembered org_pool_choice never does.
+it('lets the remembered choice not override the tier when no choice is sent', async () => {
   const { staff } = await member(100, 100)
   await db.query("update profiles set org_pool_choice='paid' where id=$1", [staff])
-  expect(await generate(staff, '1k', { choice: 'paid' })).toMatchObject({ credit_pool: 'free' })
-  expect(await generate(staff, '2k', { choice: 'promo' })).toMatchObject({ credit_pool: 'paid' })
-  expect((await balances(staff)).org_pool_choice).toBe('paid') // not rewritten by the tier
-  const outsider = await createUser(db, { credits: 50 })
-  await refused(db, () => generate(outsider, '1k', { choice: 'paid' }), 'CREDITS_INSUFFICIENT')
+  expect(await generate(staff, '1k')).toMatchObject({ credit_pool: 'free' })
+  await db.query("update profiles set org_pool_choice='promo' where id=$1", [staff])
+  expect(await generate(staff, '2k')).toMatchObject({ credit_pool: 'paid' })
+  expect((await balances(staff)).org_pool_choice).toBe('promo') // not rewritten by the tier
   await refused(db, () => generate(staff, '1k', { choice: 'gift' }), 'INVALID_INPUT')
 })
 

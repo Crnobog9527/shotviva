@@ -9,7 +9,8 @@ import { adminActor, months, partner, refused } from './partner-promo-fixtures'
 
 // 在职成员只用企业积分 (ARCHITECTURE §6.5, migrations 1896–1897): an active member pays only from the
 // org's shares. Since 1996 the tier picks which share pays a web job (1K the promotion share, 2K /
-// 4K the paid share) and the member's choice no longer does; tier-decides-pool.test.ts covers that.
+// 4K the paid share) when no choice is sent; a sent choice picks the pool at any tier (2042,
+// pool-choice-any-tier.test.ts).
 let db: Client
 let actor: string
 let template: string | undefined
@@ -105,7 +106,7 @@ it('refuses 1K once the promotion month is over, while 2K still pays from the pa
   const { orgId, staff } = await member(100, 100)
   await db.query("update orgs set promo_expires_at=now()-interval '1 second' where id=$1", [orgId])
   await refused(db, () => generate(staff, 'promo'), 'ORG_CREDITS_INSUFFICIENT')
-  expect(await generate(staff, 'promo', 'web', null, '2k')).toMatchObject({ credit_pool: 'paid' })
+  expect(await generate(staff, undefined, 'web', null, '2k')).toMatchObject({ credit_pool: 'paid' })
 })
 
 it('keeps the helper private', async () => {
