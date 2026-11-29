@@ -160,6 +160,19 @@ it('refuses a cell from the other pool than the batch’s live cells, charging n
   expect(await batchCell(user, '4k', 'paid', batch, 2)).toMatchObject({ credit_pool: 'paid' })
 })
 
+// Review on #1016: batch pages in production send no choice; an affiliate seat's batch there mixes
+// a 1K promotion cell with a 2K paid one (2036), which must keep working.
+it('lets a batch without a choice mix pools by tier, as before', async () => {
+  const { orgId, staff } = await member(100, 100)
+  await db.query('update orgs set affiliate_enabled = true where id=$1', [orgId])
+  const batch = randomUUID()
+  const cell = (tier: Tier, position: number) => row(db, "select credit_pool from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)",
+    [randomUUID(), staff, template, PRICE[tier], { resolution: tier, attempt_id: randomUUID(), batch_id: batch, batch_position: position, batch_size: 2, batch_templates: 1 }])
+  expect(await cell('1k', 1)).toEqual({ credit_pool: 'free' })
+  expect(await cell('2k', 2)).toEqual({ credit_pool: 'paid' })
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 80, held_promo_credits: 90 })
+})
+
 it('pays a seat’s batch from the org’s promotion share at any tier, as org works', async () => {
   const { orgId, staff } = await member(100, 100)
   const batch = randomUUID()

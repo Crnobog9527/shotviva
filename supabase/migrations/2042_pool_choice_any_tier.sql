@@ -17,8 +17,9 @@
 -- Batch (Owner 2026-11-29 「批量也放开」): reserve_batch_cell no longer refuses a free cell, so
 -- personal free credits and promotion credits make batch cells at any tier like single photos
 -- (2036's affiliate-only 1K exception goes; _batch_promo_allowed stays, unused). The web asks
--- once per batch and sends the same pool_choice with every cell; a cell paid from another pool
--- than the batch's live cells is refused (INVALID_INPUT), so a batch never mixes pools.
+-- once per batch and sends the same pool_choice with every cell; a cell that sent a choice and is
+-- paid from another pool than the batch's live cells is refused (INVALID_INPUT), so a batch that
+-- chose never mixes pools. Cells without a choice are not checked (older pages, 2036 mixes).
 -- Unchanged: 作品编辑, partner calls and poster photo extraction still go through _reserve_pool
 -- (paid first), and the web never sends a choice for them.
 --
@@ -78,9 +79,12 @@ begin
   if job.inputs->>'attempt_id' is distinct from p_inputs->>'attempt_id' then return job; end if;
   -- Legacy single-template batch clients do not have a preflight ID.
   if batch is null then return job; end if;
-  -- One pool per batch (2042): a cell paid from the other pool than the batch's live cells is
-  -- refused; the raise rolls back the reservation made above, so it charges nothing.
-  if exists (
+  -- One pool per batch (2042), for batches that chose one: a cell that sent pool_choice and was
+  -- paid from the other pool than the batch's live cells is refused; the raise rolls back the
+  -- reservation made above, so it charges nothing. Cells without a choice (batch pages already in
+  -- production) keep the 1996 tier rule, where an affiliate seat's batch may mix 1K promotion
+  -- cells with 2K / 4K paid ones (2036).
+  if p_inputs ? 'pool_choice' and exists (
     select 1 from public.generation_jobs j where j.user_id=p_user_id and j.batch_id=batch
       and j.status<>'failed' and j.id<>p_job_id and j.credit_pool<>job.credit_pool
   ) then raise exception 'INVALID_INPUT' using detail = 'one pool per batch'; end if;
