@@ -10,6 +10,9 @@ describe('series card tags on phones', () => {
   it('hides them by default and shows them from md', () => {
     expect(css).toMatch(/\.mk-spair \.mk-tag \{ display: none; \}\s*@media \(min-width: 768px\) \{ \.mk-spair \.mk-tag \{ display: inline-flex; \} \}/)
   })
+  it('hides them on a single-template card in a template rail the same way', () => {
+    expect(css).toMatch(/\.mk-tpl \.mk-pair \.mk-tag \{ display: none; \}\s*@media \(min-width: 768px\) \{ \.mk-tpl \.mk-pair \.mk-tag \{ display: inline-flex; \} \}/)
+  })
   it('leaves the picker dialog pair (mk-pair-lg) and the compare tags alone', () => {
     expect(css).not.toMatch(/\.mk-pair-lg \.mk-tag[^{]*\{[^}]*display: none/)
     expect(css).not.toMatch(/\.mk-compare \.mk-tag[^{]*\{[^}]*display: none/)

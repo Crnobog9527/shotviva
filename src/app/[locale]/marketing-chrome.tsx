@@ -1,31 +1,45 @@
 import { getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 
-import { cachedHasPublishedPosts } from '@/core/blog'
+import { cachedHasPublishedPosts, cachedPostAddresses, translatedPathsWithBlog } from '@/core/blog'
 import { SiteFooter } from '@/core/content'
 import { NavMenu, type NavMenuLink } from '@/core/content/blocks/nav-menu'
 import { isGalleryEnabled } from '@/core/gallery'
 import { isWishlistEnabled } from '@/core/wishlist'
 import type { Locale } from '@/core/i18n'
 import { FooterLocales, FooterLocalesFallback, Link, LocaleMenu, NavLink } from '@/core/i18n/ui'
+import { BLOG_AUTHORS } from '@/site/content/blog-authors'
 import { footerLinksIn } from '@/site/content'
 import { site } from '@/site/site.config'
 
 import { NavAccountSlot } from './nav-account-slot'
 import './(marketing)/marketing.css'
 
-const zhPaths = site.locales.zhPaths
+// The pages with a counterpart in the other language: the site list, with each blog post and
+// author page kept only when both languages published it (the rule hreflang follows). Read under
+// the footer's tag, so a text edit never expires the marketing pages.
+async function translatedPaths(): Promise<string[]> {
+  return translatedPathsWithBlog(site.locales.zhPaths, await cachedPostAddresses(), BLOG_AUTHORS)
+}
 
 type NavText = Awaited<ReturnType<typeof getTranslations<'marketing.nav'>>>
 
 // The Use Cases list, one source for the top bar and the phone row so the two never drift.
-function menuLinksOfUseCases(t: NavText, locale: Locale): NavMenuLink[] {
+function menuLinksOfUseCases(t: NavText, locale: Locale, blog: { label: string; show: boolean }): NavMenuLink[] {
   return [
     { href: '/ai-restaurant-menu', label: t('useCaseMenu') },
     { href: '/commercial-photography', label: t('useCaseCommercial') },
     { href: '/image-to-image-generator', label: t('useCaseGenerator') },
     // English only (04-P1): there is no /zh version of this page.
-    ...(locale === 'en' ? [{ href: '/transparent-background' as const, label: t('useCaseTransparent') }] : []),
+    // English only (2026-11-29): /hospitality-photography has no /zh version either.
+    ...(locale === 'en'
+      ? [
+          { href: '/transparent-background' as const, label: t('useCaseTransparent') },
+          { href: '/hospitality-photography' as const, label: t('useCaseHospitality') },
+        ]
+      : []),
+    // The blog, once this language has a published post (the footer's rule): /zh/blog is a 404 without one.
+    ...(blog.show ? [{ href: '/blog' as const, label: blog.label }] : []),
   ]
 }
 
@@ -36,7 +50,14 @@ function menuLinksOfUseCases(t: NavText, locale: Locale): NavMenuLink[] {
 // Open app · account). Shared by the marketing layout and
 // the 404 pages, which render outside it. `locale` is explicit for the global 404.
 export async function MarketingHeader({ locale, homeOnly = false }: { locale: Locale; homeOnly?: boolean }) {
-  const [t, wishlistOpen] = await Promise.all([getTranslations({ locale, namespace: 'marketing.nav' }), isWishlistEnabled(site)])
+  const [t, wishlistOpen, paths, blogText, hasBlogPosts] = await Promise.all([
+    getTranslations({ locale, namespace: 'marketing.nav' }),
+    isWishlistEnabled(site),
+    translatedPaths(),
+    getTranslations({ locale, namespace: 'blog' }),
+    cachedHasPublishedPosts(locale),
+  ])
+  const blog = { label: blogText('footerLink'), show: hasBlogPosts }
   return (
     <>
     <header className="mk-appbar">
@@ -51,7 +72,7 @@ export async function MarketingHeader({ locale, homeOnly = false }: { locale: Lo
         <nav aria-label={t('label')} className="mk-nav">
           <NavMenu
             label={t('useCases')}
-            links={menuLinksOfUseCases(t, locale)}
+            links={menuLinksOfUseCases(t, locale, blog)}
           />
           <Link href="/#templates" className="mk-nl">
             {t('templates')}
@@ -83,13 +104,13 @@ export async function MarketingHeader({ locale, homeOnly = false }: { locale: Lo
           </Suspense>
           {/* usePathname() is request data on dynamic routes; nothing shows until it resolves. */}
           <Suspense fallback={<span className="size-11" />}>
-            <LocaleMenu translatedPaths={zhPaths} homeOnly={homeOnly} />
+            <LocaleMenu translatedPaths={paths} homeOnly={homeOnly} />
           </Suspense>
           <NavAccountSlot />
         </nav>
       </div>
     </header>
-    <PhoneNav locale={locale} wishlistOpen={wishlistOpen} />
+    <PhoneNav locale={locale} wishlistOpen={wishlistOpen} blog={blog} />
     </>
   )
 }
@@ -99,12 +120,12 @@ export async function MarketingHeader({ locale, homeOnly = false }: { locale: Lo
 // its Use Cases list (Owner 2026-11-25): Use Cases ▾ · Templates · Request a template (while the
 // wishlist is open) · Pricing. Tablets (768–1023px) keep the row only for what their bar has no
 // room for; the rest is hidden there (mk-mnav-dup). Not sticky: it scrolls away with the page.
-async function PhoneNav({ locale, wishlistOpen }: { locale: Locale; wishlistOpen: boolean }) {
+async function PhoneNav({ locale, wishlistOpen, blog }: { locale: Locale; wishlistOpen: boolean; blog: { label: string; show: boolean } }) {
   const t = await getTranslations({ locale, namespace: 'marketing.nav' })
   // Without Request a template a tablet row has nothing its bar lacks: phones only then (mk-mnav-phone).
   return (
     <nav aria-label={t('phoneLabel')} className={wishlistOpen ? 'mk-mnav mk-w' : 'mk-mnav mk-mnav-phone mk-w'}>
-      <NavMenu label={t('useCases')} links={menuLinksOfUseCases(t, locale)} variant="row" className="mk-mnav-dup" />
+      <NavMenu label={t('useCases')} links={menuLinksOfUseCases(t, locale, blog)} variant="row" className="mk-mnav-dup" />
       <Link href="/#templates" className="mk-mnav-dup">
         {t('templates')}
       </Link>
@@ -128,7 +149,7 @@ function RowRequestLink({ short, full }: { short: string; full: string }) {
 
 // Footer: contact, copyright, legal links and the text language switch (ARCHITECTURE §17).
 export async function MarketingFooter({ locale, homeOnly = false }: { locale: Locale; homeOnly?: boolean }) {
-  const [t, footerText, wishlistOpen, galleryText, galleryOpen, blogText, hasBlogPosts] = await Promise.all([
+  const [t, footerText, wishlistOpen, galleryText, galleryOpen, blogText, hasBlogPosts, paths] = await Promise.all([
     getTranslations({ locale, namespace: 'affiliate' }),
     getTranslations({ locale, namespace: 'footer' }),
     isWishlistEnabled(site),
@@ -136,6 +157,7 @@ export async function MarketingFooter({ locale, homeOnly = false }: { locale: Lo
     isGalleryEnabled(site),
     getTranslations({ locale, namespace: 'blog' }),
     cachedHasPublishedPosts(locale),
+    translatedPaths(),
   ])
   // The public gallery's one site-wide entry (ARCHITECTURE §9 第 1 条): only while it is open.
   const legal = galleryOpen ? [{ href: '/gallery' as const, label: galleryText('footerLink') }, ...footerLinksIn(locale)] : footerLinksIn(locale)
@@ -150,7 +172,7 @@ export async function MarketingFooter({ locale, homeOnly = false }: { locale: Lo
       programLink={{ href: '/partners/join', label: t('programName') }}
       languageSwitch={
         <Suspense fallback={<FooterLocalesFallback />}>
-          <FooterLocales translatedPaths={zhPaths} homeOnly={homeOnly} />
+          <FooterLocales translatedPaths={paths} homeOnly={homeOnly} />
         </Suspense>
       }
     />

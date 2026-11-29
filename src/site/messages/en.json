@@ -2568,6 +2568,7 @@
       "useCaseCommercial": "Commercial photography",
       "useCaseGenerator": "Image to image generator",
       "useCaseTransparent": "Transparent PNG maker",
+      "useCaseHospitality": "Hospitality photography",
       "templates": "Templates",
       "requestTemplate": "Request a template",
       "requestTemplateShort": "Custom",

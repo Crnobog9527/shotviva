@@ -10,6 +10,7 @@ import { withFirstTouch } from '@/core/attribution/proxy'
 import { proxyGate, type Forward } from '@/core/auth/proxy'
 import { captureCodeLink } from '@/core/codes/link'
 import { isBadGalleryPage } from '@/core/gallery/page-number'
+import { isBlogPattern } from '@/core/blog/translated-paths'
 import { galleryWorkIdOf, liveGalleryGate } from '@/core/gallery/proxy-gate'
 import { serverEnv } from '@/core/env'
 import { shellProxyAnswer } from '@/core/offline/shell-proxy'
@@ -100,6 +101,9 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const experiment = await experimentRoute(request, experimentRegistry, env.VERCEL_ENV !== 'production')
   const response = captureCodeLink(request) ?? await proxyGate(request, {
     translatedPaths: site.locales.zhPaths,
+    // A blog post or author may exist in one language only, and the proxy reads no database:
+    // the saved-language redirect leaves the blog alone (the page's own switch knows).
+    redirectPaths: site.locales.zhPaths.filter((path) => !isBlogPattern(path)),
     forward: experimentForward(experiment),
     // /generate/upload-test only under `next dev`.
     devPages: env.NODE_ENV === 'development',
