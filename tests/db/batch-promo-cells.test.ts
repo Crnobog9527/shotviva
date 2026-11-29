@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { row } from './affiliate-fixtures'
 import { seedTemplate } from './generation-fixtures'
 import { connectAdmin, createUser } from './helpers'
-import { adminActor, months, partner, refused } from './partner-promo-fixtures'
+import { adminActor, months, partner } from './partner-promo-fixtures'
 
 // Batch cells and the free pool. 2036 (Owner 2026-11-28) let a 1K free cell through only for an
 // affiliate org member; since 2042 (Owner 2026-11-29 「批量也放开」) any account's free credits and
