@@ -30,16 +30,6 @@ describe('legal pages (T19)', () => {
     expect(footerLinks.at(-1)?.label).toBe('Contact')
   })
 
-  // 建站规格 R8: no crawlable link from an indexable page to a sign-in page. Contact used to be
-  // /account?help=new, which needs sign-in and is blocked by robots.
-  it.each(['en', 'zh'] as const)('the %s footer never links to a sign-in route', (locale) => {
-    const links = footerLinksIn(locale)
-    for (const { href } of links) expect(href).not.toMatch(/^\/(account|login|signup|app)(\/|\?|$)/)
-    const contact = links.at(-1)
-    expect(contact?.href).toBe('mailto:support@shotviva.com')
-    expect(contact?.label).toBe(locale === 'zh' ? '联系我们' : 'Contact')
-  })
-
   // Indexable once the site opens (SEO launch handbook PATCH v3 G7, src/site/sitemap-pages.test.ts);
   // the test process has the closed pre-launch switch, so noindex and no sitemap until then.
   it.each(PATHS)('%s is listed for indexing and stays noindex while the switch is closed', (path) => {
@@ -119,5 +109,17 @@ describe('MiSans attribution (ARCHITECTURE §17, DESIGN §6.9)', () => {
     expect(text).toContain('Copyright 2024 The Geist Project Authors')
     expect(text).toContain('Copyright 2022 The Instrument Serif Project Authors')
     expect(text).toContain('SIL Open Font License, Version 1.1')
+  })
+})
+
+describe('footer links', () => {
+  // 建站规格 R8: no crawlable link from an indexable page to a sign-in page. Contact used to be
+  // /account?help=new, which needs sign-in and is blocked by robots.
+  it.each(['en', 'zh'] as const)('the %s footer never links to a sign-in route', (locale) => {
+    const links = footerLinksIn(locale)
+    for (const { href } of links) expect(href).not.toMatch(/^\/(account|login|signup|app)(\/|\?|$)/)
+    const contact = links.at(-1)
+    expect(contact?.href).toBe('mailto:support@shotviva.com')
+    expect(contact?.label).toBe(locale === 'zh' ? '联系我们' : 'Contact')
   })
 })
