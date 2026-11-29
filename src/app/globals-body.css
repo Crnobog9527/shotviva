@@ -2,10 +2,11 @@
    globals.css (the signed-in app and admin: utilities from all of src/) and globals-public.css
    (marketing and sign-in pages: utilities only from the files those pages can load). Tokens,
    base rules and components are the same in both. Never imported on its own. */
-/* Tier and pack materials for the paywall and /pricing (T37). */
-@import "../core/billing/paywall/tiers.css";
+/* Not here: the tier and pack materials (paywall/tiers.css, T37) and the purchase celebration
+   (checkout-return/celebration/celebration.css) come with the components that draw them. Every
+   public page inlined both (16 KB, twice: in the <style> ahead of the first picture and again in
+   the page's flight data) although none draws a card before the paywall's own code loads. */
 @import "../core/content/blocks/business-slip.css";
-@import "../core/billing/checkout-return/celebration/celebration.css";
 /* The living background (T54): inlined here so it adds no render-blocking request. */
 @import "../core/ui/living-background.css";
 

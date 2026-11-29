@@ -13,6 +13,7 @@ import { discountTerm } from "./copy"
 import { useProductDiscount } from "./discount-context"
 import { usdPerHundredCredits } from "../../config"
 import { useMoney } from "./use-money"
+import "./tiers.css"
 
 const FLAGS = { starter: null, pro: "recommended", max: "bestValue" } as const
 

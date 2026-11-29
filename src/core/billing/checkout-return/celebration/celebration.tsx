@@ -7,6 +7,8 @@ import { createEngine } from './engine'
 import type { CelebrationLevel } from './levels'
 import { play, type Stage } from './player'
 import { scriptFor } from './timeline'
+import '../../paywall/tiers.css'
+import './celebration.css'
 
 // The purchase celebration (T55, comps-v3-b demo-celebrate.html), loaded only on the return
 // page's success state (loader.tsx). Above the plate: the particle canvas, a white flash, and
