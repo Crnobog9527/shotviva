@@ -20,7 +20,7 @@ describe('groupByBatch', () => {
     const entries = groupByBatch(list)
     expect(entries.map((entry) => entry.kind)).toEqual(['photo', 'batch', 'photo'])
     const batch = entries[1]
-    expect(batch).toMatchObject({ kind: 'batch', batchId: 'B', templates: 2, paid: 3 })
+    expect(batch).toMatchObject({ kind: 'batch', batchId: 'B', templates: 2 })
     expect(batch?.kind === 'batch' && batch.items.map((member) => member.id)).toEqual(['b1', 'b2', 'b3'])
   })
 

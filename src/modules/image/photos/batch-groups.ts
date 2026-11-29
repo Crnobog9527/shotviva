@@ -4,7 +4,7 @@ import type { PhotoItem } from './photo-item'
 // a batch of two or more finished photos becomes one group where its newest photo would be, its
 // photos in their batch order. A batch with one photo left (the rest deleted or failed) is an
 // ordinary photo again.
-export type DoneEntry = { kind: 'photo'; item: PhotoItem } | { kind: 'batch'; batchId: string; items: PhotoItem[]; templates: number; paid: number }
+export type DoneEntry = { kind: 'photo'; item: PhotoItem } | { kind: 'batch'; batchId: string; items: PhotoItem[]; templates: number }
 
 export function groupByBatch(items: readonly PhotoItem[]): DoneEntry[] {
   const batches = new Map<string, PhotoItem[]>()
@@ -27,7 +27,6 @@ export function groupByBatch(items: readonly PhotoItem[]): DoneEntry[] {
       batchId: item.batchId,
       items: ordered,
       templates: new Set(ordered.map((member) => member.templateId)).size,
-      paid: ordered.filter((member) => member.creditPool === 'paid').length,
     })
   }
   return entries

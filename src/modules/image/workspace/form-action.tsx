@@ -1,5 +1,4 @@
 import { useTranslations } from 'next-intl'
-import type { ReactNode } from 'react'
 
 import { ActionBar, ActionNotice } from '@/core/app-shell'
 import { PaywallButton } from '@/core/billing/paywall'
@@ -8,6 +7,7 @@ import { buttonVariants } from '@/core/ui/button'
 
 import type { CtaState } from './cta-state'
 import { tierName } from './workspace-options'
+import { monoCost, workspaceRich } from './workspace-rich'
 
 const LABELS: Record<'wait' | 'need-photo' | 'uploading' | 'need-copy' | 'no-options' | 'need-size' | 'checking' | 'tier-pool', string> = {
   checking: 'checkingCta',
@@ -20,16 +20,7 @@ const LABELS: Record<'wait' | 'need-photo' | 'uploading' | 'need-copy' | 'no-opt
   'need-size': 'pickSize',
 }
 
-// Rich-text tags the workspace messages use: the cost after the middle dot, a number in mono,
-// and the key sentence of a notice in bone. Whole sentences stay in one message so word order
-// can change per language.
-const rich = {
-  cost: (chunks: ReactNode) => <span className="text-caption font-medium opacity-[.72]">{chunks}</span>,
-  mono: (chunks: ReactNode) => <span className="font-mono">{chunks}</span>,
-  b: (chunks: ReactNode) => <b className="font-medium text-foreground">{chunks}</b>,
-}
-
-const monoCost = (chunks: ReactNode) => <span className="font-mono text-caption font-medium opacity-[.72]">{chunks}</span>
+const rich = workspaceRich
 
 // Where the bar sits: the workspace page (fixed on phones, the end of the form below lg, sticky
 // at the bottom of the form column from lg, B comp workspace.html) or pinned in the creation
