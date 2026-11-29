@@ -32,6 +32,12 @@ describe('sitemap', () => {
     expect(xml).toContain('<loc>https://example.com/sitemap-blog.xml</loc>')
   })
 
+  it('leaves out a child sitemap that is not passed (the blog with no post)', () => {
+    const xml = sitemapIndexXml(testSite(), ['sitemap-pages', 'sitemap-zh'])
+    expect(xml).toContain('<loc>https://example.com/sitemap-zh.xml</loc>')
+    expect(xml).not.toContain('sitemap-blog')
+  })
+
   it('lists only indexable, translated /zh pages in the Chinese sitemap', () => {
     expect(zhSitemapUrls(testSite())).toEqual(['https://example.com/zh'])
     const site = testSite()
