@@ -49,7 +49,10 @@ export const ASIA_WARM_PATHS = [
 const USER_AGENT =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
 const CONCURRENCY = 4
-const TIMEOUT_MS = 15_000
+// Within the routes' maxDuration (60 s) even when every request hangs: each request gives up after
+// 8 s, and none starts once 45 s have passed (the rest are reported as skipped, status null).
+const TIMEOUT_MS = 8_000
+const BUDGET_MS = 45_000
 
 export type WarmResult = {
   path: string
@@ -63,12 +66,17 @@ export type WarmResult = {
 
 type Fetch = (input: string, init: RequestInit) => Promise<Response>
 
-export async function warmPages(origin: string, paths: readonly string[], fetcher: Fetch = fetch): Promise<WarmResult[]> {
+export async function warmPages(origin: string, paths: readonly string[], fetcher: Fetch = fetch, budgetMs = BUDGET_MS): Promise<WarmResult[]> {
   const results: WarmResult[] = []
   const queue = [...paths]
+  const deadline = performance.now() + budgetMs
   async function worker() {
     for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
       const started = performance.now()
+      if (started > deadline) {
+        results.push({ path, status: null, cache: null, age: null, edge: null, ms: 0 })
+        continue
+      }
       try {
         const response = await fetcher(origin + path, {
           headers: { 'user-agent': USER_AGENT, accept: 'text/html', 'accept-encoding': 'br, gzip', 'accept-language': path.startsWith('/zh') ? 'zh-CN,zh;q=0.9' : 'en-US,en;q=0.9' },

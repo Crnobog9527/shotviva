@@ -54,6 +54,27 @@ describe('warmPages', () => {
       ['/pricing', 200, 'HIT'],
     ])
   })
+
+  it('starts nothing once its time budget is spent, so the route ends inside maxDuration', async () => {
+    const fetcher = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      return page('HIT')
+    })
+    const paths = ['/a', '/b', '/c', '/d', '/e', '/f', '/g', '/h', '/i']
+    const results = await warmPages('https://site.test', paths, fetcher, 10)
+    // The first round of four starts inside the budget; nothing after it does.
+    expect(fetcher).toHaveBeenCalledTimes(4)
+    expect(results.map((result) => result.path)).toEqual(paths)
+    expect(results.filter((result) => result.status === null)).toHaveLength(5)
+  })
+
+  it('stays inside the routes\' maxDuration in the worst case', () => {
+    const source = readFileSync(ROOT + 'src/core/cdn/asia-warm.ts', 'utf8')
+    const timeout = Number(source.match(/TIMEOUT_MS = ([\d_]+)/)![1].replace(/_/g, ''))
+    const budget = Number(source.match(/BUDGET_MS = ([\d_]+)/)![1].replace(/_/g, ''))
+    const maxDuration = Number(readFileSync(ROOT + 'src/app/api/cron/warm-asia/hkg1/route.ts', 'utf8').match(/maxDuration = (\d+)/)![1])
+    expect(budget + timeout).toBeLessThan(maxDuration * 1000)
+  })
 })
 
 describe('warmAsiaRoute', () => {
