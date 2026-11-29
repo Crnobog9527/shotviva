@@ -88,13 +88,23 @@ function saveFailed(error: { code?: string; message: string }): never {
   return fail('save', error)
 }
 
-export type SaveOutcome = { id: string; status: BlogStatus; locale: string; slug: string }
+// `addressChanged`: an existing post's slug or author moved with this save, which the language
+// switch (a list of addresses cached apart from the text) has to learn about.
+export type SaveOutcome = { id: string; status: BlogStatus; locale: string; slug: string; addressChanged: boolean }
+
+async function addressOf(db: SupabaseClient, id: string | null | undefined): Promise<{ slug: string; author_name: string } | null> {
+  if (!id || !z.uuid().safeParse(id).success) return null
+  const { data, error } = await db.from('blog_posts').select('slug, author_name').eq('id', id).maybeSingle()
+  if (error) fail('read', error)
+  return data ? z.object({ slug: z.string(), author_name: z.string() }).parse(data) : null
+}
 
 // Create (id null) or rewrite a post's text; the status is left as it is.
 export async function savePost(db: SupabaseClient, actorId: string, input: unknown): Promise<SaveOutcome> {
   const parsed = postInputSchema.safeParse(input)
   if (!parsed.success) throw new AppError('INVALID_INPUT', BLOG_ERRORS.input)
   const post = parsed.data
+  const before = await addressOf(db, post.id)
   const { data, error } = await db.rpc('admin_blog_save', {
     p_actor: actorId,
     p_id: post.id,
@@ -109,7 +119,8 @@ export async function savePost(db: SupabaseClient, actorId: string, input: unkno
   })
   if (error) saveFailed(error)
   const saved = z.object({ id: z.string(), status: z.enum(['draft', 'published']) }).parse(data)
-  return { ...saved, locale: post.locale, slug: post.slug }
+  const addressChanged = before !== null && (before.slug !== post.slug || before.author_name !== post.authorName)
+  return { ...saved, locale: post.locale, slug: post.slug, addressChanged }
 }
 
 // Publish or take down. Returns the post's language and slug (for the revalidation).

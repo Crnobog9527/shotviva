@@ -156,8 +156,8 @@ export async function cachedSitemapPosts(): Promise<Pick<PostSummary, 'locale' |
 }
 
 // The addresses of every published post, for the language switch on every marketing page. Under
-// the footer's tag: only a publish or take-down expires it, never a text edit (a save keeps the
-// slug and the author). Small: three short fields per post.
+// the footer's tag: a publish, a take-down, or a save that moves a published post's slug or
+// author expires it (savePostAction), never an ordinary text edit. Small: three short fields per post.
 async function settledAddresses(): Promise<Settled<PostAddress[]>> {
   'use cache: remote'
   cacheTag(BLOG_FOOTER_TAG)

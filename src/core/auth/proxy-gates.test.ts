@@ -1,3 +1,4 @@
+import { isBlogPattern } from '@/core/blog/translated-paths'
 import { NextRequest, NextResponse } from 'next/server'
 import { describe, expect, it } from 'vitest'
 
@@ -225,6 +226,20 @@ describe('the chosen language', () => {
     expect((await visit('/terms', 'NEXT_LOCALE=zh')).headers.get('x-forwarded-to')).toBe('locale-router')
     expect((await visit('/pricing', 'NEXT_LOCALE=zh', 'POST')).headers.get('x-forwarded-to')).toBe('locale-router')
     expect((await visit('/pricing', '')).headers.get('x-forwarded-to')).toBe('locale-router')
+  })
+
+  // The proxy reads no database, so it cannot know whether a post has a twin: the blog stays out
+  // of the redirect, while /zh blog pages are still answered by the page itself.
+  it('leaves the blog out of the saved-language redirect (redirectPaths) without 404ing /zh blog pages', async () => {
+    const blogPaths = [...zhPaths, '/blog', '/blog/[slug]', '/blog/author/[slug]']
+    const redirectPaths = blogPaths.filter((path) => !isBlogPattern(path))
+    expect(redirectPaths).toEqual(zhPaths)
+    const visit = (url: string, cookie: string) =>
+      proxyGate(new NextRequest(`http://localhost:3000${url}`, { headers: { cookie } }), { translatedPaths: blogPaths, redirectPaths, forward })
+    expect((await visit('/blog/how-to', 'NEXT_LOCALE=zh')).headers.get('x-forwarded-to')).toBe('locale-router')
+    expect((await visit('/blog', 'NEXT_LOCALE=zh')).headers.get('x-forwarded-to')).toBe('locale-router')
+    expect((await visit('/zh/blog/how-to', 'NEXT_LOCALE=zh')).headers.get('x-forwarded-to')).toBe('locale-router')
+    expect((await visit('/pricing', 'NEXT_LOCALE=zh')).status).toBe(307)
   })
 
   it('on app pages, an account language stands in for a missing cookie and is copied into it', () => {
