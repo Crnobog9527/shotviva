@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl"
 
 import type { TierPerks } from "./perks"
+import "./tiers.css"
 
 export function Tick({ className = "text-[var(--tier-tick)]" }: { className?: string }) {
   return (
