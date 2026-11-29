@@ -8,6 +8,7 @@ import { FreeImagesLabel, offerFacts, type OfferFacts } from './offer'
 import { contactLink, footerLinks } from './legal'
 import { aiRestaurantMenu, makeAiRestaurantMenu } from './pages/ai-restaurant-menu'
 import { commercialPhotography, makeCommercialPhotography } from './pages/commercial-photography'
+import { hospitalityPhotography, makeHospitalityPhotography } from './pages/hospitality-photography'
 import { imageToImageGenerator, makeImageToImageGenerator } from './pages/image-to-image-generator'
 import { makeTransparentBackground, transparentBackground } from './pages/transparent-background'
 import { makePricingPage, pricingPage, type PricingContent } from './pricing'
@@ -30,6 +31,8 @@ const INNER = {
     [imageToImageGenerator, makeImageToImageGenerator], [commercialPhotography, makeCommercialPhotography], [aiRestaurantMenu, makeAiRestaurantMenu],
     // English only (04-P1): no Chinese keyword-map row, so no /zh version.
     [transparentBackground, makeTransparentBackground],
+    // English only (2026-11-29 hospitality plan): no Chinese keyword-map row, so no /zh version.
+    [hospitalityPhotography, makeHospitalityPhotography],
   ],
   zh: [
     [zhImageToImageGenerator, makeZhImageToImageGenerator], [zhCommercialPhotography, makeZhCommercialPhotography], [zhAiRestaurantMenu, makeZhAiRestaurantMenu],

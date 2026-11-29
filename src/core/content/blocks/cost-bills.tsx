@@ -23,6 +23,19 @@ function BillCard({ bill, side }: { bill: Bill; side: 'them' | 'us' }) {
         ))}
       </ul>
       <p className="mk-fine">{bill.fine}</p>
+      {bill.sources?.length ? (
+        <p className="mk-fine">
+          Sources:{' '}
+          {bill.sources.map((source, index) => (
+            <span key={source.href}>
+              {index ? ' · ' : ''}
+              <a href={source.href} rel="noopener" target="_blank" style={{ textDecoration: 'underline' }}>
+                {source.label}
+              </a>
+            </span>
+          ))}
+        </p>
+      ) : null}
     </article>
   )
 }

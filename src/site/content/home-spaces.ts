@@ -20,6 +20,7 @@ export const homeSpaces: SpaceCases = {
     'Rooms, restaurants, pools and lobbies shot on a phone often come out grey and flat: upload the phone photo and pick a hotel template. The layout, the furniture and the view stay where they are; the light and the finish become what booking sites and your own website need.',
   labels: { before: 'Real phone photo', after: 'AI', reference: 'Reference' },
   more: 'See all 4',
+  link: { href: '/hospitality-photography', anchor: 'Hospitality photography for hotels, B&Bs and rentals' },
   items: [
     {
       title: 'Guest room',

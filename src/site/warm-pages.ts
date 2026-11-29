@@ -12,6 +12,7 @@ export const PUBLIC_WARM_PATHS = [
   '/image-to-image-generator',
   '/zh/image-to-image-generator',
   '/transparent-background',
+  '/hospitality-photography',
   '/pricing',
   '/zh/pricing',
   '/template-requests',

@@ -11,6 +11,7 @@ export const PAGE_LASTMOD: Readonly<Record<string, string>> = {
   '/commercial-photography': '2026-11-13',
   '/ai-restaurant-menu': '2026-11-20',
   '/transparent-background': '2026-11-20',
+  '/hospitality-photography': '2026-11-29',
   '/pricing': '2026-11-20',
   '/template-requests': '2026-11-24',
   '/terms': LAST_UPDATED,
