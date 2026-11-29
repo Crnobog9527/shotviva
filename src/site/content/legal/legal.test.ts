@@ -47,10 +47,8 @@ describe('legal pages (T19)', () => {
   })
 
   it('links only to pages that exist, files in public/, our own email or https', () => {
-    // '/account?help=new' is Help & feedback (T27; a dialog on the account page since T68),
-    // where the refund policy sends signed-in users.
     // The MiSans licence ships in public/fonts/misans/ (Third-party notices on the Terms page).
-    const known = new Set([...PATHS, '/pricing', '/account?help=new', '/fonts/misans/LICENSE.pdf'])
+    const known = new Set([...PATHS, '/pricing', '/fonts/misans/LICENSE.pdf'])
     for (const link of legalPages.flatMap(pageLinks)) {
       if (link.href.startsWith('/')) expect(known).toContain(link.href)
       else if (link.href.startsWith('mailto:')) expect(link.href).toBe(`mailto:${site.brand.contactEmail}`)
@@ -121,5 +119,10 @@ describe('footer links', () => {
     const contact = links.at(-1)
     expect(contact?.href).toBe('mailto:support@shotviva.com')
     expect(contact?.label).toBe(locale === 'zh' ? '联系我们' : 'Contact')
+  })
+
+  // 建站规格 R8 again, for the page bodies: the refund page names Help & feedback as plain text.
+  it('no legal page body links to a sign-in route', () => {
+    for (const link of legalPages.flatMap(pageLinks)) expect(link.href).not.toMatch(/^\/(account|login|signup|app)(\/|\?|$)/)
   })
 })
