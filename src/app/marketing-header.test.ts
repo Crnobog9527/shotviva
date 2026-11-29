@@ -7,7 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // the client pieces.
 const wishlist = vi.hoisted(() => ({ open: true }))
 vi.mock('@/core/wishlist', () => ({ isWishlistEnabled: async () => wishlist.open }))
-vi.mock('@/core/blog', () => ({ cachedHasPublishedPosts: async () => false }))
+const blog = vi.hoisted(() => ({ posts: false }))
+vi.mock('@/core/blog', async (original) => ({
+  ...(await original<typeof import('@/core/blog')>()),
+  cachedHasPublishedPosts: async () => blog.posts,
+  cachedPublishedPosts: async () => [],
+}))
 vi.mock('@/core/gallery', () => ({ isGalleryEnabled: async () => false }))
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => `t:${key}` }))
 vi.mock('./[locale]/nav-account-slot', () => ({ NavAccountSlot: () => null }))
@@ -46,6 +51,7 @@ async function links(node: ReactNode, out: Found[] = []): Promise<Found[]> {
 describe('MarketingHeader: the way in to template requests', () => {
   beforeEach(() => {
     wishlist.open = true
+    blog.posts = false
   })
 
   it('shows it in the bar (from 1024px) and in the page-links row while the wishlist is open', async () => {
@@ -79,7 +85,15 @@ describe('MarketingHeader: the way in to template requests', () => {
     const row = all.slice(all.findIndex((link) => link.href === 'menu:row'))
     expect(row.map((link) => link.href)).toEqual(['menu:row', '/#templates', '/template-requests', '/pricing'])
     expect(row[0].links).toEqual(bar?.links)
-    expect(row[0].links?.map((link) => link.href)).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/transparent-background'])
+    expect(row[0].links?.map((link) => link.href)).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/transparent-background', '/hospitality-photography'])
+  })
+
+  // The Blog link follows the footer's rule: only once the language has a published post.
+  it('adds Blog to the Use Cases list only once the language has a post, and never an English-only page to zh', async () => {
+    blog.posts = true
+    const menu = async (locale: 'en' | 'zh') => (await links(await MarketingHeader({ locale }))).find((link) => link.href === 'menu:bar')?.links?.map((link) => link.href)
+    expect(await menu('en')).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/transparent-background', '/hospitality-photography', '/blog'])
+    expect(await menu('zh')).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/blog'])
   })
 
   it('gives the zh row the same Use Cases list as the zh bar, without the English-only page', async () => {
