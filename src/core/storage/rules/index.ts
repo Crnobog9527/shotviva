@@ -40,10 +40,12 @@ export { MATTE_DARK, MATTE_WHITE, matteCss, matteFor, type Matte } from './alpha
 // and the 「样片 · 未授权商用」 label). Client-safe: the views read it to label a work.
 export type WorkMark = 'corner' | 'sample'
 // orgId: required wherever an org work can reach (public gallery works are never org works, 1941).
-export type MarkedWork = { creditPool: 'free' | 'paid' | null | undefined; orgId?: string | null }
+// unlockedAt: set once the owner unlocked the free work with paid credits (2044, 解锁原图): from
+// then on it is served clean like a paid work. Required, so no path forgets to read it.
+export type MarkedWork = { creditPool: 'free' | 'paid' | null | undefined; orgId?: string | null; unlockedAt: Date | string | null }
 
 export function workMarkFor(work: MarkedWork): WorkMark | null {
-  if (work.creditPool !== 'free') return null
+  if (work.creditPool !== 'free' || work.unlockedAt) return null
   return work.orgId ? 'sample' : 'corner'
 }
 

@@ -15,7 +15,7 @@ const template = {
   },
 } as unknown as LocalizedTemplate
 
-const row = { id: 'w1', templateId: 'salmon', creditPool: 'free' as const, parentJobId: null, inputs: { copy: { dish: 'Salmon', phone: '555-0100', gone: 'x' }, copy_public: ['dish'] } }
+const row = { id: 'w1', templateId: 'salmon', creditPool: 'free' as const, unlockedAt: null, parentJobId: null, inputs: { copy: { dish: 'Salmon', phone: '555-0100', gone: 'x' }, copy_public: ['dish'] } }
 
 // ARCHITECTURE §9 第 3 条: template name and labelled copy only.
 describe('galleryWorkView', () => {
@@ -34,6 +34,6 @@ describe('galleryWorkView', () => {
 
   it('hides a work whose template is no longer on sale, and shows a paid work without the mark', () => {
     expect(galleryWorkView(row, [])).toBeNull()
-    expect(galleryWorkView({ ...row, creditPool: 'paid' }, [template])?.watermarked).toBe(false)
+    expect(galleryWorkView({ ...row, creditPool: 'paid', unlockedAt: null }, [template])?.watermarked).toBe(false)
   })
 })

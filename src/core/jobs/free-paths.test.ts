@@ -28,7 +28,7 @@ function job(pool: 'free' | 'paid', orgId: string | null = null): Job {
   return {
     id: JOB, userId: USER, module: 'image', templateId: 'main-image', parentJobId: null, batchId: null,
     inputs: { background: 'transparent' }, provider: null, source: 'web', idempotencyKey: null,
-    status: 'succeeded', creditPool: pool, orgId, visibility: orgId ? 'private' : 'public', creditsCost: 2,
+    status: 'succeeded', creditPool: pool, unlockedAt: null, orgId, visibility: orgId ? 'private' : 'public', creditsCost: 2,
     outputKey: OUTPUT, errorCode: null, createdAt: new Date(), finishedAt: new Date(), deletedAt: null,
   } as Job
 }
@@ -54,7 +54,7 @@ async function everything(pool: 'free' | 'paid', orgId: string | null = null) {
   signed.push(keyOf(await resolveJobThumb(deps, { userId: USER, jobId: JOB })))
   signed.push(...[...(await firstThumbUrls(() => memory.store, [lookup.job])).values()].map(keyOf))
   signed.push(keyOf((await partnerImageUrl(memory.store, lookup.job))!))
-  const shown = await servedWorkImage({ store: memory.store, defer: () => undefined }, { id: JOB, outputKey: OUTPUT, creditPool: pool }, 960)
+  const shown = await servedWorkImage({ store: memory.store, defer: () => undefined }, { id: JOB, outputKey: OUTPUT, creditPool: pool, unlockedAt: null }, 960)
   bodies.push(shown!)
   const original = Buffer.from(memory.objects.get(OUTPUT)!.body)
   return { memory, signed, zipped, bodies, original }

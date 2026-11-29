@@ -8,8 +8,8 @@ import { deleteGalleryVariants, galleryVariantKey, galleryVariantKeys, galleryVa
 
 const OUTPUT = 'outputs/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.png'
 const JOB = '22222222-2222-4222-8222-222222222222'
-const work = (creditPool: 'free' | 'paid' = 'free') => ({ id: JOB, outputKey: OUTPUT, creditPool })
-const keyOf = (width: 480 | 960, pool: 'free' | 'paid' = 'free') => galleryVariantKey(OUTPUT, width, galleryVariantVersion(pool))
+const work = (creditPool: 'free' | 'paid' = 'free') => ({ id: JOB, outputKey: OUTPUT, creditPool, unlockedAt: null })
+const keyOf = (width: 480 | 960, pool: 'free' | 'paid' = 'free') => galleryVariantKey(OUTPUT, width, galleryVariantVersion({ creditPool: pool, unlockedAt: null }))
 
 describe('gallery variants', () => {
   it('sit next to the output under the owner prefix, one per gallery size', () => {

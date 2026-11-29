@@ -51,7 +51,7 @@ export async function servedWorkImage(
   width: GalleryWidth,
   stillShown: () => Promise<boolean> = async () => true,
 ): Promise<Uint8Array | null> {
-  const stored = await readVariant(deps.store, galleryVariantKey(work.outputKey, width, galleryVariantVersion(work.creditPool)), work.id)
+  const stored = await readVariant(deps.store, galleryVariantKey(work.outputKey, width, galleryVariantVersion(work)), work.id)
   if (stored) return stored
   const original = await deps.store.get(work.outputKey).catch((error: unknown) => {
     // A file already gone (the work is being deleted) is a 404, not a server error.
@@ -59,7 +59,7 @@ export async function servedWorkImage(
     throw error
   })
   if (!original) return null
-  const body = await galleryImage(original, width, workMarkFor({ creditPool: work.creditPool }))
+  const body = await galleryImage(original, width, workMarkFor(work))
   deps.defer(async () => {
     if (await stillShown()) await storeGalleryVariants(deps.store, work, original, { [width]: body })
   })

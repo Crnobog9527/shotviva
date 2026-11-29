@@ -12,9 +12,12 @@ const STAFF = '00000000-0000-4000-8000-0000000000b2'
 const JOB = '11111111-1111-4111-8111-111111111111'
 
 // The org_owner_work rpc as PostgREST answers it: the row when the owner's org made it, else none.
-function db(row: { credit_pool: 'free' | 'paid'; archive_key?: string } | null): SupabaseClient {
-  const rows = row ? [{ id: JOB, user_id: STAFF, output_key: `outputs/${STAFF}/${JOB}.png`, archive_key: null, ...row }] : []
-  return { rpc: async () => ({ data: rows, error: null }) } as unknown as SupabaseClient
+// unlocked_at: what the live work's own row says (read for a free work, 2044 解锁原图).
+function db(row: { credit_pool: 'free' | 'paid'; archive_key?: string; unlocked_at?: string | null } | null): SupabaseClient {
+  const { unlocked_at = null, ...file } = row ?? { credit_pool: 'paid' }
+  const rows = row ? [{ id: JOB, user_id: STAFF, output_key: `outputs/${STAFF}/${JOB}.png`, archive_key: null, ...file }] : []
+  const jobs = { select: () => jobs, eq: () => jobs, maybeSingle: async () => ({ data: { unlocked_at }, error: null }) }
+  return { rpc: async () => ({ data: rows, error: null }), from: () => jobs } as unknown as SupabaseClient
 }
 const keyOf = (url: string) => url.replace(/^memory:\/\/get\//, '').replace(/\?.*$/, '')
 
@@ -97,5 +100,12 @@ describe('signedOrgTiles', () => {
       throw new Error('R2 storage is not configured')
     }
     expect((await signedOrgTiles({ db: db({ credit_pool: 'paid' }), store: unset }, OWNER, [JOB])).size).toBe(0)
+  })
+})
+
+describe('an unlocked promotion work (2044)', () => {
+  it('is served clean, its original in full', async () => {
+    const url = await resolveOrgWorkFile({ db: db({ credit_pool: 'free', unlocked_at: '2026-11-29T00:00:00Z' }), store: createMemoryStore().store }, { user: OWNER, jobId: JOB, size: 'full', download: true })
+    expect(url).toContain(`outputs/${STAFF}/${JOB}.png`)
   })
 })

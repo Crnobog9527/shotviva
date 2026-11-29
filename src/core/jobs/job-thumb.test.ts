@@ -15,7 +15,7 @@ vi.mock('./job-lookup', () => ({ findOwnJob: mocks.findOwnJob }))
 const { firstThumbUrls, resolveJobThumb } = await import('./job-thumb')
 
 const db = {} as SupabaseClient
-const job = { id: '0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e', userId: 'u1', status: 'succeeded', creditPool: 'paid', orgId: null, outputKey: 'outputs/u1/j1.png' } as Job
+const job = { id: '0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e', userId: 'u1', status: 'succeeded', creditPool: 'paid', unlockedAt: null, orgId: null, outputKey: 'outputs/u1/j1.png' } as Job
 const THUMB = `outputs/u1/${job.id}-thumb.webp`
 const FREE_THUMB = `outputs/u1/${job.id}-thumb-p2c.webp`
 const SIGNED = `memory://get/${THUMB}?expires=300`
@@ -59,7 +59,7 @@ describe('resolveJobThumb', () => {
     free.upload(job.outputKey!, bytes, 'image/png')
     paid.upload(job.outputKey!, bytes, 'image/png')
     await resolveJobThumb({ db, store: paid.store }, req)
-    mocks.findOwnJob.mockResolvedValue({ ...job, creditPool: 'free', orgId: null })
+    mocks.findOwnJob.mockResolvedValue({ ...job, creditPool: 'free', unlockedAt: null, orgId: null })
     expect(await resolveJobThumb({ db, store: free.store }, req)).toBe(`memory://get/${FREE_THUMB}?expires=300`)
     expect(free.objects.has(THUMB)).toBe(false)
     expect(Buffer.from(free.objects.get(FREE_THUMB)!.body).equals(Buffer.from(paid.objects.get(THUMB)!.body))).toBe(false)
@@ -96,7 +96,7 @@ describe('resolveJobThumb for a free work made before 2026-11-22', () => {
     const r2 = createMemoryStore()
     r2.upload(job.outputKey!, await png(800, 1000), 'image/png')
     r2.upload(THUMB, text('old corner-marked copy'), 'image/webp')
-    mocks.findOwnJob.mockResolvedValue({ ...job, creditPool: 'free', orgId: null })
+    mocks.findOwnJob.mockResolvedValue({ ...job, creditPool: 'free', unlockedAt: null, orgId: null })
     expect(await resolveJobThumb({ db, store: r2.store }, req)).toBe(`memory://get/${FREE_THUMB}?expires=300`)
     expect(await sharp(r2.objects.get(FREE_THUMB)!.body).metadata()).toMatchObject({ format: 'webp', width: 480, height: 600 })
   })
@@ -131,7 +131,7 @@ describe('resolveJobThumb, tile', () => {
   it('makes the list copy first when the work has neither, and a free work\'s tile comes from its protected copy', async () => {
     const r2 = createMemoryStore()
     r2.upload(job.outputKey!, await png(800, 1000), 'image/png')
-    mocks.findOwnJob.mockResolvedValue({ ...job, creditPool: 'free', orgId: null })
+    mocks.findOwnJob.mockResolvedValue({ ...job, creditPool: 'free', unlockedAt: null, orgId: null })
     expect(await resolveJobThumb({ db, store: r2.store }, req, 'tile')).toBe(`memory://get/outputs/u1/${job.id}-tile-p2c.webp?expires=300`)
     expect(r2.objects.has(FREE_THUMB)).toBe(true)
     expect(r2.objects.has(TILE)).toBe(false)
@@ -146,7 +146,7 @@ describe('resolveJobThumb, tile', () => {
 })
 
 describe('firstThumbUrls', () => {
-  const jobs = ['a', 'b', 'c'].map((id) => ({ id, userId: 'u1', creditPool: 'paid' as const, orgId: null }))
+  const jobs = ['a', 'b', 'c'].map((id) => ({ id, userId: 'u1', creditPool: 'paid' as const, unlockedAt: null, orgId: null }))
 
   it('signs only the works that already have a small copy, and only the first few', async () => {
     const r2 = createMemoryStore()
@@ -173,7 +173,7 @@ describe('firstThumbUrls', () => {
     const r2 = createMemoryStore()
     r2.upload('outputs/u1/a-thumb.webp', text('old'), 'image/webp')
     r2.upload('outputs/u1/b-thumb-p2c.webp', text('protected'), 'image/webp')
-    const free = jobs.map((item) => ({ ...item, creditPool: 'free' as const, orgId: null }))
+    const free = jobs.map((item) => ({ ...item, creditPool: 'free' as const, unlockedAt: null, orgId: null }))
     expect([...(await firstThumbUrls(() => r2.store, free))]).toEqual([['b', 'memory://get/outputs/u1/b-thumb-p2c.webp?expires=300']])
   })
 

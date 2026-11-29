@@ -12,7 +12,7 @@ import { EditHint } from '../edit-ui/edit-hint'
 import { editHref } from '../edit-ui/edit-link'
 import type { JobFailure, TrackedJob } from '../generation/job-model'
 import { SIDE_BY_SIDE } from '../result/action-styles'
-import { RemoveWatermark } from '../result/remove-watermark'
+import { UnlockWork } from '../result/unlock-work'
 import { ResultPhoto } from '../result/result-photo'
 import { ShareButton } from '../result/share-button'
 import type { CreateShareAction } from '../work-share/share-types'
@@ -64,9 +64,9 @@ export function SuccessView({ job, shareText, editable, onAgain, shareLink }: Su
           {t.rich('workspace.doneState.line', { tier: tierName(job.resolution, t), px, count: job.credits, pool: donePool(job), mono: monoTag })}
         </p>
         <DoneActions jobId={job.id} editable={editable} onAgain={onAgain} />
-        {job.creditPool === 'free' ? (
+        {job.mark ? (
           <div className="mt-3 w-full">
-            <RemoveWatermark templateId={job.templateId} jobId={job.id} />
+            <UnlockWork jobId={job.id} credits={job.credits} />
           </div>
         ) : null}
       </ResultPanel>

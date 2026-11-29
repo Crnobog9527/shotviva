@@ -1,4 +1,5 @@
 import { storedPublicKeys } from '../templates/copy-fields'
+import { workMarkFor } from '../storage/rules'
 import type { LocalizedTemplate } from '../templates/localize'
 import { publicCopy } from './public-copy'
 import type { GalleryRow } from './reads'
@@ -32,6 +33,6 @@ export function galleryWorkView(row: GalleryRow, catalogue: readonly LocalizedTe
       const label = labels.get(field.key)
       return label ? [{ label, value: field.value }] : []
     }),
-    watermarked: row.creditPool === 'free',
+    watermarked: workMarkFor(row) !== null,
   }
 }

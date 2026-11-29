@@ -164,3 +164,16 @@ it('keeps unlock_work to the server', async () => {
   expect(await row(db, `select has_function_privilege('service_role',$1,'execute') s, has_function_privilege('authenticated',$1,'execute') u,
     has_function_privilege('anon',$1,'execute') a`, [fn])).toEqual({ s: true, u: false, a: false })
 })
+
+// 2045: what the pages read about an unlocked work.
+it('shows an unlocked work as unlocked on the share pages, and counts it as paid credits used', async () => {
+  const user = await createUser(db, { credits: 100, freeCredits: 100 })
+  const work = await freeWork(user)
+  const stats = async () => Number((await row(db, "select (admin_dashboard_stats(7) -> 'windows' -> 0 ->> 'paid_credits_used')::int n")).n ?? 0)
+  const before = await stats()
+  await unlock(user, work)
+  expect(await stats()).toBe(before + PRICE['1k'])
+  const share = (await row(db, 'select create_work_share($1, $2) id', [user, [work]])).id as string
+  const read = (await row(db, 'select read_work_share($1) r', [share])).r as { items: { unlocked_at: string | null }[] }
+  expect(read.items[0]!.unlocked_at).not.toBeNull()
+})

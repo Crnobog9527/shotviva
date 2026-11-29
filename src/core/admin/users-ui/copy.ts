@@ -187,6 +187,7 @@ export const USERS_COPY = {
     code_grant: '兑换码赠送',
     invite_reward: '好友首付邀请奖励',
     reserve: '出图预扣',
+    unlock: '解锁原图',
     refund: '退回',
     purchase: '购买',
     admin_adjust: '后台调整',

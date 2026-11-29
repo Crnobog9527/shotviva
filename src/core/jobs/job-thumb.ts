@@ -13,7 +13,7 @@ import { fileUrlFor } from './job-view'
 // Same short life as the full file's signed URL (job-file.ts).
 const SIGNED_GET_SECONDS = 300
 
-type Owned = Pick<Job, 'id' | 'userId' | 'creditPool' | 'orgId'>
+type Owned = Pick<Job, 'id' | 'userId' | 'creditPool' | 'orgId' | 'unlockedAt'>
 
 // An R2 error reads as "not there" (logged): the caller then makes the copy or shows the full file.
 async function hasThumb(store: ObjectStore, job: Owned): Promise<boolean> {

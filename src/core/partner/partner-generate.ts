@@ -17,7 +17,7 @@ export type PartnerGenerateRequest = {
   body: z.infer<typeof generateRequestSchema>
 }
 
-export type PartnerGenerateOutcome = Pick<Job, 'id' | 'userId' | 'status' | 'creditsCost' | 'outputKey' | 'creditPool' | 'orgId'>
+export type PartnerGenerateOutcome = Pick<Job, 'id' | 'userId' | 'status' | 'creditsCost' | 'outputKey' | 'creditPool' | 'orgId' | 'unlockedAt'>
 
 // A replayed key whose job failed answers with that failure again (already refunded).
 // The answer to a replayed Idempotency-Key whose job failed. A job refunded because the image
@@ -84,6 +84,7 @@ export async function partnerGenerate(deps: PartnerGenerateDeps, req: PartnerGen
     creditsCost: job.creditsCost,
     creditPool: job.creditPool,
     orgId: job.orgId,
+    unlockedAt: job.unlockedAt,
     outputKey: view.status === 'succeeded' ? outputKeyFor(req.userId, view.id) : null,
   }
 }
