@@ -33,6 +33,8 @@ const itemSchema = z.object({
   job_id: z.uuid(),
   template_id: z.string(),
   credit_pool: z.enum(CREDIT_POOLS),
+  // The org whose credits paid (2043); absent before that migration.
+  org_id: z.uuid().nullable().optional(),
   output_key: z.string().min(1),
   aspect_ratio: z.string().nullable(),
 })
@@ -50,7 +52,7 @@ export const sharedRowSchema = z.object({
 
 // A link as the server reads it. ownerId and outputKey stay on the server (the image routes);
 // the page gets SharedWorkView, which has neither.
-export type SharedItem = { jobId: string; templateId: string; creditPool: 'free' | 'paid'; outputKey: string; aspectRatio: string | null }
+export type SharedItem = { jobId: string; templateId: string; creditPool: 'free' | 'paid'; orgId: string | null; outputKey: string; aspectRatio: string | null }
 export type WorkShare = {
   id: string
   ownerId: string
@@ -75,6 +77,7 @@ export function toWorkShare(row: z.infer<typeof sharedRowSchema>): WorkShare {
       jobId: item.job_id,
       templateId: item.template_id,
       creditPool: item.credit_pool,
+      orgId: item.org_id ?? null,
       outputKey: item.output_key,
       aspectRatio: item.aspect_ratio,
     })),

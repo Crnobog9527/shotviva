@@ -4,6 +4,7 @@ import { createShareSchema, isWorkShareId, type WorkShare } from './share-schema
 import { shareViewOf } from './share-view'
 
 const owner = '11111111-1111-4111-8111-111111111111'
+const org = '44444444-4444-4444-8444-444444444444'
 const share: WorkShare = {
   id: 'a'.repeat(32),
   ownerId: owner,
@@ -13,8 +14,9 @@ const share: WorkShare = {
   createdAt: new Date('2026-11-22T00:00:00Z'),
   ref: 'chef-ann',
   items: [
-    { jobId: '22222222-2222-4222-8222-222222222222', templateId: 'tpl', creditPool: 'free', outputKey: `outputs/${owner}/x.png`, aspectRatio: '4:5' },
-    { jobId: '33333333-3333-4333-8333-333333333333', templateId: 'gone', creditPool: 'paid', outputKey: `outputs/${owner}/y.png`, aspectRatio: null },
+    { jobId: '22222222-2222-4222-8222-222222222222', templateId: 'tpl', creditPool: 'free', orgId: null, outputKey: `outputs/${owner}/x.png`, aspectRatio: '4:5' },
+    { jobId: '33333333-3333-4333-8333-333333333333', templateId: 'gone', creditPool: 'paid', orgId: null, outputKey: `outputs/${owner}/y.png`, aspectRatio: null },
+    { jobId: '55555555-5555-4555-8555-555555555555', templateId: 'tpl', creditPool: 'free', orgId: org, outputKey: `outputs/${owner}/z.png`, aspectRatio: '1:1' },
   ],
 }
 
@@ -24,9 +26,11 @@ describe('the public view of a link', () => {
     const text = JSON.stringify(view)
     expect(text).not.toContain('outputs/')
     expect(text).not.toContain(owner)
-    expect(view.works.map((work) => [work.afterUrl, work.beforeUrl, work.watermarked, work.templateName])).toEqual([
-      [`/api/s/w/${share.id}/${share.items[0]!.jobId}/after`, `/api/s/w/${share.id}/${share.items[0]!.jobId}/before`, true, 'Plated dish'],
-      [`/api/s/w/${share.id}/${share.items[1]!.jobId}/after`, null, false, 'Photo'],
+    expect(text).not.toContain(org)
+    expect(view.works.map((work) => [work.afterUrl, work.beforeUrl, work.mark, work.templateName])).toEqual([
+      [`/api/s/w/${share.id}/${share.items[0]!.jobId}/after`, `/api/s/w/${share.id}/${share.items[0]!.jobId}/before`, 'corner', 'Plated dish'],
+      [`/api/s/w/${share.id}/${share.items[1]!.jobId}/after`, null, null, 'Photo'],
+      [`/api/s/w/${share.id}/${share.items[2]!.jobId}/after`, null, 'sample', 'Plated dish'],
     ])
   })
 

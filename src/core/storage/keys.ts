@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { UploadContentType } from './rules'
+import type { UploadContentType, WorkMark } from './rules'
 
 // Key layout (ARCHITECTURE §8.3, T4 card): everything a user owns sits under a prefix
 // ending in their id, so account deletion can clear it by prefix (core/auth).
@@ -71,19 +71,20 @@ export function outputKeyFor(userId: string, jobId: string): string {
 // 白底 + 透明 pair as one ZIP. Marked: a free cut-out's protected PNG with its alpha kept.
 // Marked-white: a free cut-out's protected JPEG on white, staged only for the pair ZIP (the single
 // 白底 download makes it per request). Marked-both: a free cut-out's pair ZIP. A paid 透明底
-// download is the stored original itself. The -p1 names are the protected copies (2026-11-22); a
-// change to what storage/protect draws bumps them, so an older copy is never handed out again.
+// download is the stored original itself. The -p2 names are the protected copies (2026-11-29: the
+// corner mark or the sample); a change to what storage/protect draws bumps them, so an older copy
+// is never handed out again.
 const VARIANT_SUFFIX = {
   white: 'white.jpg',
   both: 'both.zip',
-  marked: 'marked-p1.png',
-  'marked-white': 'marked-p1-white.jpg',
-  'marked-both': 'marked-p1-both.zip',
+  marked: 'marked-p2.png',
+  'marked-white': 'marked-p2-white.jpg',
+  'marked-both': 'marked-p2-both.zip',
 } as const
 export type DownloadVariant = keyof typeof VARIANT_SUFFIX
 export const DOWNLOAD_VARIANTS = Object.keys(VARIANT_SUFFIX) as DownloadVariant[]
 // Names earlier versions staged; never served, only deleted with the work.
-const RETIRED_VARIANT_SUFFIXES = ['marked.png', 'marked-white.jpg'] as const
+const RETIRED_VARIANT_SUFFIXES = ['marked.png', 'marked-white.jpg', 'marked-p1.png', 'marked-p1-white.jpg', 'marked-p1-both.zip'] as const
 
 export function downloadVariantKeyFor(userId: string, jobId: string, variant: DownloadVariant): string {
   return `inputs/${userId}/downloads/${jobId}-${VARIANT_SUFFIX[variant]}`
@@ -97,24 +98,32 @@ export function inputPreviewKeyFor(userId: string, jobId: string): string {
   return `outputs/${userId}/${jobId}-input.webp`
 }
 
-// The list copy for a work of this pool: a free work's is the protected one.
-export function workThumbKeyFor(userId: string, jobId: string, pool: 'free' | 'paid'): string {
-  return pool === 'free' ? `outputs/${userId}/${jobId}-thumb-p1.webp` : `outputs/${userId}/${jobId}-thumb.webp`
+// The list copy of a work: a marked work's is the protected one (storage/rules workMarkFor; a
+// work's mark never changes, so one key serves it).
+export function workThumbKeyFor(userId: string, jobId: string, mark: WorkMark | null): string {
+  return mark ? `outputs/${userId}/${jobId}-thumb-p2.webp` : `outputs/${userId}/${jobId}-thumb.webp`
 }
 
 // The smaller copy Photos' dense grid shows (ARCHITECTURE §8.3「作品小图」), kept like the list copy:
 // a free work's is cut from its protected list copy, under its own key.
-export function workTileKeyFor(userId: string, jobId: string, pool: 'free' | 'paid'): string {
-  return pool === 'free' ? `outputs/${userId}/${jobId}-tile-p1.webp` : `outputs/${userId}/${jobId}-tile.webp`
+export function workTileKeyFor(userId: string, jobId: string, mark: WorkMark | null): string {
+  return mark ? `outputs/${userId}/${jobId}-tile-p2.webp` : `outputs/${userId}/${jobId}-tile.webp`
 }
 
-// Every list and tile copy a work may have (current and retired), for deleting the work.
+// Every list and tile copy a work may have (current and retired -p1 ones, 2026-11-22), for
+// deleting the work.
 export function workThumbKeysFor(userId: string, jobId: string): string[] {
-  const pools = ['paid', 'free'] as const
-  return [...pools.map((pool) => workThumbKeyFor(userId, jobId, pool)), ...pools.map((pool) => workTileKeyFor(userId, jobId, pool))]
+  const marks = [null, 'corner'] as const
+  const retired = ['thumb-p1.webp', 'tile-p1.webp'].map((suffix) => `outputs/${userId}/${jobId}-${suffix}`)
+  return [...marks.map((mark) => workThumbKeyFor(userId, jobId, mark)), ...marks.map((mark) => workTileKeyFor(userId, jobId, mark)), ...retired]
 }
 
 export function protectedCopyKeyFor(userId: string, jobId: string): string {
+  return `outputs/${userId}/${jobId}-protected-p2.jpg`
+}
+
+// The 2026-11-22 protected copy, never served again; deleted with the work.
+export function retiredProtectedCopyKeyFor(userId: string, jobId: string): string {
   return `outputs/${userId}/${jobId}-protected-p1.jpg`
 }
 

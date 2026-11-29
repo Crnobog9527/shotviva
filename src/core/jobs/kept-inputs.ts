@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { AppError } from '../errors'
 import { galleryVariantKeys } from '../gallery/variants'
 import { logger } from '../logger'
-import { copyBackKeptInputs, DOWNLOAD_VARIANTS, downloadVariantKeyFor, inputPreviewKeyFor, protectedCopyKeyFor, retiredVariantKeysFor, workThumbKeysFor, type ObjectStore } from '../storage'
+import { copyBackKeptInputs, DOWNLOAD_VARIANTS, downloadVariantKeyFor, inputPreviewKeyFor, protectedCopyKeyFor, retiredProtectedCopyKeyFor, retiredVariantKeysFor, workThumbKeysFor, type ObjectStore } from '../storage'
 import { EDIT_TEMPLATE_ID } from '../templates/edit-params'
 import { keptSlotIndex, storedSlotOrder } from '../templates/image-slots'
 import type { Job } from './job-schema'
@@ -63,6 +63,7 @@ export function workFileKeys(job: Pick<Job, 'id' | 'userId' | 'outputKey' | 'inp
     ...(job.outputKey ? [job.outputKey] : []),
     ...workThumbKeysFor(job.userId, job.id),
     protectedCopyKeyFor(job.userId, job.id),
+    retiredProtectedCopyKeyFor(job.userId, job.id),
     inputPreviewKeyFor(job.userId, job.id),
     ...keptInputsOf(job),
     ...staged,

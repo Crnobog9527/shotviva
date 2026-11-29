@@ -60,7 +60,7 @@ describe('admin org work thumbnails', () => {
   it('signs the protected small copy of a free (promotion) work', async () => {
     head.mockResolvedValue({ size: 1, contentType: 'image/webp' })
     db.maybeSingle.mockResolvedValue({ data: row({ credit_pool: 'free' }), error: null })
-    expect((await get()).headers.get('location')).toBe(`https://signed.example/outputs/${user}/${job}-thumb-p1.webp`)
+    expect((await get()).headers.get('location')).toBe(`https://signed.example/outputs/${user}/${job}-thumb-p2.webp`)
   })
 
   it.each([

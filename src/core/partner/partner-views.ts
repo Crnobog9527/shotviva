@@ -5,7 +5,8 @@ import { z } from 'zod'
 
 import { AppError } from '../errors'
 import type { Job } from '../jobs'
-import { protectedWorkCopy, shouldWatermark, type ObjectStore } from '../storage'
+import { protectedWorkCopy, type ObjectStore } from '../storage'
+import { workMarkFor } from '../storage/rules'
 import type { Template } from '../templates'
 import type { JobResponse, PartnerTemplate } from './partner-types'
 
@@ -13,13 +14,14 @@ import type { JobResponse, PartnerTemplate } from './partner-types'
 // Graylum conversation opened the next day still shows the picture.
 export const PARTNER_IMAGE_URL_SECONDS = 7 * 24 * 60 * 60
 
-// A paid work: the stored original. A free work (free or promo credits): never the original, but
-// its protected copy (storage/protected-copy.ts: ≤ 1080 px, visible and tracking marks), kept as
-// long as the work, so it outlives the 7-day link.
-export async function partnerImageUrl(store: ObjectStore, job: Pick<Job, 'id' | 'userId' | 'status' | 'outputKey' | 'creditPool'>): Promise<string | null> {
+// A paid work: the stored original. A free work: never the original, but its protected copy
+// (storage/protected-copy.ts: the corner mark at full size, or a promotion sample), kept as long
+// as the work, so it outlives the 7-day link.
+export async function partnerImageUrl(store: ObjectStore, job: Pick<Job, 'id' | 'userId' | 'status' | 'outputKey' | 'creditPool' | 'orgId'>): Promise<string | null> {
   if (job.status !== 'succeeded' || !job.outputKey) return null
-  if (!shouldWatermark(job.creditPool)) return store.presignGet(job.outputKey, { expiresInSeconds: PARTNER_IMAGE_URL_SECONDS })
-  const key = await protectedWorkCopy(store, { id: job.id, userId: job.userId, outputKey: job.outputKey })
+  const mark = workMarkFor(job)
+  if (!mark) return store.presignGet(job.outputKey, { expiresInSeconds: PARTNER_IMAGE_URL_SECONDS })
+  const key = await protectedWorkCopy(store, { id: job.id, userId: job.userId, outputKey: job.outputKey, mark })
   return store.presignGet(key, { expiresInSeconds: PARTNER_IMAGE_URL_SECONDS })
 }
 

@@ -12,9 +12,10 @@ describe('storage keys', () => {
     expect(outputKeyFor(USER, 'job-1')).toBe(`outputs/${USER}/job-1.png`)
     // Under outputs/{user}/ so account deletion's prefix sweep takes it with the result.
     expect(inputPreviewKeyFor(USER, 'job-1')).toBe(`outputs/${USER}/job-1-input.webp`)
-    expect(workThumbKeyFor(USER, 'job-1', 'paid')).toBe(`outputs/${USER}/job-1-thumb.webp`)
-    // A free work's list copy is the protected one (2026-11-22), under a key of its own.
-    expect(workThumbKeyFor(USER, 'job-1', 'free')).toBe(`outputs/${USER}/job-1-thumb-p1.webp`)
+    expect(workThumbKeyFor(USER, 'job-1', null)).toBe(`outputs/${USER}/job-1-thumb.webp`)
+    // A marked work's list copy is the protected one (2026-11-29: -p2), under a key of its own.
+    expect(workThumbKeyFor(USER, 'job-1', 'corner')).toBe(`outputs/${USER}/job-1-thumb-p2.webp`)
+    expect(workThumbKeyFor(USER, 'job-1', 'sample')).toBe(`outputs/${USER}/job-1-thumb-p2.webp`)
     expect(newRequestImageKey(USER)).toMatch(new RegExp(`^requests/${USER}/[0-9a-f-]{36}\\.jpg$`))
   })
 
@@ -57,8 +58,8 @@ describe('store QR keys', () => {
 describe('work tile keys', () => {
   it('keeps a free work\'s tile under its own key, and deletes every copy with the work', async () => {
     const { workTileKeyFor, workThumbKeysFor } = await import('./keys')
-    expect(workTileKeyFor('u', 'j', 'paid')).toBe('outputs/u/j-tile.webp')
-    expect(workTileKeyFor('u', 'j', 'free')).toBe('outputs/u/j-tile-p1.webp')
-    expect(workThumbKeysFor('u', 'j')).toEqual(['outputs/u/j-thumb.webp', 'outputs/u/j-thumb-p1.webp', 'outputs/u/j-tile.webp', 'outputs/u/j-tile-p1.webp'])
+    expect(workTileKeyFor('u', 'j', null)).toBe('outputs/u/j-tile.webp')
+    expect(workTileKeyFor('u', 'j', 'corner')).toBe('outputs/u/j-tile-p2.webp')
+    expect(workThumbKeysFor('u', 'j')).toEqual(['outputs/u/j-thumb.webp', 'outputs/u/j-thumb-p2.webp', 'outputs/u/j-tile.webp', 'outputs/u/j-tile-p2.webp', 'outputs/u/j-thumb-p1.webp', 'outputs/u/j-tile-p1.webp'])
   })
 })

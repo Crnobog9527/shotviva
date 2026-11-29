@@ -15,12 +15,16 @@ describe('gallery variants', () => {
   it('sit next to the output under the owner prefix, one per gallery size', () => {
     expect(keyOf(480, 'paid')).toBe(OUTPUT.replace('.png', '-gallery-v1-480.webp'))
     expect(galleryVariantKey('outputs/u.v/job', 960, 'v1')).toBe('outputs/u.v/job-gallery-v1-960.webp')
-    // Free works are served from their protected copies (2026-11-22), under keys of their own, so
-    // a copy with only the old corner mark is never served again.
-    expect(galleryVariantKeysFor(work('free'))).toEqual([OUTPUT.replace('.png', '-gallery-p1-480.webp'), OUTPUT.replace('.png', '-gallery-p1-960.webp')])
+    // Free works are served from their marked copies (2026-11-29: p2), under keys of their own, so
+    // an older copy (the 2026-11-22 tiled one) is never served again.
+    expect(galleryVariantKeysFor(work('free'))).toEqual([OUTPUT.replace('.png', '-gallery-p2-480.webp'), OUTPUT.replace('.png', '-gallery-p2-960.webp')])
     expect(galleryVariantKeysFor(work('paid'))).toEqual([OUTPUT.replace('.png', '-gallery-v1-480.webp'), OUTPUT.replace('.png', '-gallery-v1-960.webp')])
     // Deleting a work removes every version, the retired ones included.
-    expect(galleryVariantKeys(OUTPUT)).toEqual([...galleryVariantKeysFor(work('paid')), ...galleryVariantKeysFor(work('free'))])
+    expect(galleryVariantKeys(OUTPUT)).toEqual([
+      ...galleryVariantKeysFor(work('paid')),
+      OUTPUT.replace('.png', '-gallery-p1-480.webp'), OUTPUT.replace('.png', '-gallery-p1-960.webp'),
+      ...galleryVariantKeysFor(work('free')),
+    ])
     for (const key of galleryVariantKeys(OUTPUT)) expect(key.startsWith('outputs/11111111-1111-4111-8111-111111111111/')).toBe(true)
   })
 
@@ -32,7 +36,7 @@ describe('gallery variants', () => {
       for (const width of [480, 960] as const) {
         const stored = r2.objects.get(keyOf(width, pool))!
         expect(stored.contentType).toBe('image/webp')
-        expect(stored.body).toEqual(await galleryImage(original, width, pool === 'free' ? { jobId: JOB } : null))
+        expect(stored.body).toEqual(await galleryImage(original, width, pool === 'free' ? 'corner' : null))
       }
     }
   })
@@ -65,6 +69,6 @@ describe('gallery variants', () => {
     expect(galleryVariantKeys(OUTPUT).some((key) => r2.objects.has(key))).toBe(false)
     const failing = { delete: vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(undefined) }
     expect(await deleteGalleryVariants(failing, work())).toBe(1)
-    expect(failing.delete).toHaveBeenCalledTimes(4)
+    expect(failing.delete).toHaveBeenCalledTimes(6)
   })
 })

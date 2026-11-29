@@ -46,20 +46,21 @@ async function finishedJob(profile: TestProfile) {
 const cleanUrl = (userId: string, jobId: string) => `memory://get/outputs/${userId}/${jobId}.png?expires=300`
 
 describe('resolveJobFile', () => {
-  it('watermarks a free work as JPEG and keeps the stored PNG clean', async () => {
+  it('marks a free work as a staged JPEG and keeps the stored PNG clean', async () => {
     const { userId, jobId, view, deps, r2 } = await finishedJob(FREE)
-    expect(view).toMatchObject({ credit_pool: 'free', visibility: 'public' })
+    expect(view).toMatchObject({ credit_pool: 'free', mark: 'corner', visibility: 'public' })
     const file = await resolveJobFile(deps, { userId, jobId, download: true })
-    expect(file).toMatchObject({ kind: 'bytes', contentType: 'image/jpeg', filename: `shotviva-${jobId}.jpg` })
-    if (file.kind !== 'bytes') throw new Error('expected bytes')
-    expect((await sharp(file.body).metadata()).format).toBe('jpeg')
+    const staged = `inputs/${userId}/downloads/${jobId}-marked-p2-white.jpg`
+    expect(file.url).toContain(staged)
+    expect(file.url).toContain(`shotviva-${jobId}.jpg`)
+    expect((await sharp(r2.objects.get(staged)!.body).metadata()).format).toBe('jpeg')
     expect(r2.objects.get(`outputs/${userId}/${jobId}.png`)?.contentType).toBe('image/png')
   })
 
   it('keeps a free work watermarked after the owner becomes a paying member', async () => {
     const { userId, jobId, deps } = await finishedJob(FREE)
     await db.query('update public.profiles set credits = 30, paid_until = $2 where id = $1', [userId, memberUntil(30)])
-    expect((await resolveJobFile(deps, { userId, jobId, download: false })).kind).toBe('bytes')
+    expect((await resolveJobFile(deps, { userId, jobId, download: false })).url).toContain('-marked-p2-white.jpg')
   })
 
   it('serves a paid work clean, private by default', async () => {

@@ -117,7 +117,7 @@ describe('account deletion', () => {
     expect(await orgOf(orgWork)).toBe(orgId)
     const { store, upload } = createMemoryStore()
     upload(`outputs/${staff}/${orgWork}.png`, new Uint8Array([1]), 'image/png')
-    upload(workThumbKeyFor(staff, orgWork, 'paid'), new Uint8Array([2]), 'image/webp')
+    upload(workThumbKeyFor(staff, orgWork, null), new Uint8Array([2]), 'image/webp')
 
     expect(await archiveOrgWorksOf({ db: rest, store }, staff)).toBe(1)
     expect(await archiveOrgWorksOf({ db: rest, store }, staff)).toBe(0)

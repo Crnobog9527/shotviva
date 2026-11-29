@@ -1,6 +1,7 @@
 import 'server-only'
 
-import { galleryImage, shouldWatermark, type ObjectStore } from '../storage'
+import { galleryImage, type ObjectStore } from '../storage'
+import { workMarkFor } from '../storage/rules'
 import { logger } from '../logger'
 import { shownImage } from './reads'
 import { GALLERY_WIDTHS, galleryVariantKey, galleryVariantVersion, storeGalleryVariants, type GalleryWidth, type VariantSource } from './variants'
@@ -38,8 +39,8 @@ export type ImageDeps = {
 export type ServedWork = VariantSource
 
 // THE way a public page gets a work's picture (the gallery, the share pages): `width` wide,
-// WebP; a free work's copy is protected (storage/protect: long edge ≤ 1080, the visible marks,
-// the tracking mark), a paid work's is a clean resize. Normally the copy stored for that pool's
+// WebP; a free work's copy carries the corner mark (storage/protect; a public work is never an org
+// work, 1941), a paid work's is a clean resize. Normally the copy stored for that pool's
 // version (variants.ts), read as is. Without one, today's render from the original, and both
 // sizes are written after the response for the next miss, once `stillShown` (if given) confirms
 // the work is still shown, so a copy does not outlive its approval. The original never leaves the
@@ -58,7 +59,7 @@ export async function servedWorkImage(
     throw error
   })
   if (!original) return null
-  const body = await galleryImage(original, width, shouldWatermark(work.creditPool) ? { jobId: work.id } : null)
+  const body = await galleryImage(original, width, workMarkFor({ creditPool: work.creditPool }))
   deps.defer(async () => {
     if (await stillShown()) await storeGalleryVariants(deps.store, work, original, { [width]: body })
   })

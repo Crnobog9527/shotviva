@@ -7,24 +7,24 @@ import {
   applyWatermark,
   downloadVariantKeyFor,
   flattenOnWhite,
-  shouldWatermark,
   signBatchZip,
   stageVariant,
   type Archive,
   type DownloadVariant,
   type ObjectStore,
 } from '../storage'
+import { workMarkFor, type WorkMark } from '../storage/rules'
 import type { DownloadBackground } from '../storage/rules/download-background'
 import { isCutOut } from './job-cut-out'
 import { findOwnJob } from './job-lookup'
 import type { Job } from './job-schema'
 
 export type JobFile =
-  // Clean output or a staged copy: the browser fetches it straight from R2, so no bytes pass the function.
-  | { kind: 'redirect'; url: string }
-  // Free work: protected here (storage/protect: ≤ 1080 px, visible and tracking marks), JPEG
-  // so it stays well under 4.5MB. No clean copy of a free work is ever signed.
-  | { kind: 'bytes'; body: Uint8Array; contentType: 'image/jpeg'; filename: string }
+  // The clean output or a staged copy: the browser fetches it straight from R2, so no bytes pass
+  // the function. A free work is only ever its marked copy (storage/protect: the corner mark at
+  // full size, or a promotion sample), staged first: a 4K corner copy may pass Vercel's 4.5MB
+  // response limit (AGENTS §6). No clean copy of a free work is ever signed.
+  { kind: 'redirect'; url: string }
 
 // Short: the URL is minted per request, so a revoked share never outlives it for long.
 const SIGNED_GET_SECONDS = 300
@@ -35,63 +35,67 @@ type PairDeps = Deps & { zip?(archive: Archive): Promise<string> }
 type FileRequest = { userId: string; jobId: string; download: boolean; background?: DownloadBackground }
 
 // The download route's logic: owner only (anyone else gets the same 404 as a missing job),
-// finished jobs only, and the watermark decided by the work's own credit_pool: a free work
-// stays marked after its owner pays, a paid work stays clean after the membership ends.
+// finished jobs only, and the mark decided by the work itself (storage/rules workMarkFor): a free
+// work stays marked after its owner pays, a paid work stays clean after the membership ends.
 // background (白底 / 透明底, ARCHITECTURE §8): honoured unless the work is known to be opaque, so a
 // cut-out the browser found itself still gets its choice; without one, nothing changes.
 export async function resolveJobFile(deps: Deps, req: FileRequest): Promise<JobFile> {
   const job = await findOwnJob(deps.db, req.userId, req.jobId)
   if (!job || job.status !== 'succeeded' || !job.outputKey) throw new AppError('NOT_FOUND', 'Not found')
   const background = req.background && isCutOut(job) !== false ? req.background : null
-  const free = shouldWatermark(job.creditPool)
-  const variant = stagedVariantFor(free, background)
-  if (variant) return staged(deps, job, req, variant)
-  if (!free) return signed(deps.store, job.outputKey, req.download ? `shotviva-${job.id}.png` : undefined)
-  // A free work's display and its 白底 download are the same protected JPEG on white.
-  const body = await applyWatermark(await deps.store.get(job.outputKey), { jobId: job.id })
-  const filename = background === 'white' ? `shotviva-${job.id}-white.jpg` : `shotviva-${job.id}.jpg`
-  return { kind: 'bytes', body, contentType: 'image/jpeg', filename }
+  const mark = workMarkFor(job)
+  const variant = stagedVariantFor(mark !== null, background)
+  if (!variant) return signed(deps.store, job.outputKey, req.download ? `shotviva-${job.id}.png` : undefined)
+  const key = await stage(deps.store, job, variant, mark)
+  return signed(deps.store, key, req.download ? fileName(job.id, variant, background) : undefined)
 }
 
-// The two files that are neither the stored original nor today's marked JPEG.
+// A free work's display and its 白底 download are the same marked JPEG on white; only a chosen
+// 白底 is named -white.jpg.
+function fileName(jobId: string, variant: ImageVariant, background: DownloadBackground | null): string {
+  if (variant === 'marked-white' && background !== 'white') return `shotviva-${jobId}.jpg`
+  return `shotviva-${jobId}${VARIANTS[variant].suffix}`
+}
+
+// The files that are not the stored original: a paid cut-out's 白底, and every copy of a free work.
 function stagedVariantFor(free: boolean, background: DownloadBackground | null): ImageVariant | null {
-  if (background === 'white' && !free) return 'white'
-  if (background === 'transparent' && free) return 'marked'
-  return null
+  if (free) return background === 'transparent' ? 'marked' : 'marked-white'
+  return background === 'white' ? 'white' : null
 }
 
 type ImageVariant = Exclude<DownloadVariant, 'both' | 'marked-both'>
 
-const VARIANTS: Record<ImageVariant, { contentType: string; suffix: string; make(source: Uint8Array, jobId: string): Promise<Uint8Array> }> = {
+const VARIANTS: Record<ImageVariant, { contentType: string; suffix: string; make(source: Uint8Array, mark: WorkMark | null): Promise<Uint8Array> }> = {
   // Paid cut-out → pure white JPEG, no mark (a paid work never carries one).
   white: { contentType: 'image/jpeg', suffix: '-white.jpg', make: (source) => flattenOnWhite(source) },
-  // Free cut-out → the same protection, alpha kept.
-  marked: { contentType: 'image/png', suffix: '.png', make: (source, jobId) => applyWatermark(source, { jobId }, 'transparent') },
-  // Free cut-out's 白底 for the pair ZIP: the same protected JPEG the single download makes per request.
-  'marked-white': { contentType: 'image/jpeg', suffix: '-white.jpg', make: (source, jobId) => applyWatermark(source, { jobId }) },
+  // Free cut-out → its mark, alpha kept.
+  marked: { contentType: 'image/png', suffix: '.png', make: (source, mark) => applyWatermark(source, markOrThrow(mark), 'transparent') },
+  // Free work → its mark on white: the display copy, the 白底 download and the pair ZIP's JPEG.
+  'marked-white': { contentType: 'image/jpeg', suffix: '-white.jpg', make: (source, mark) => applyWatermark(source, markOrThrow(mark)) },
 }
 
-async function staged(deps: Deps, job: Job, req: FileRequest, variant: ImageVariant): Promise<JobFile> {
-  const key = await stage(deps.store, job, variant)
-  return signed(deps.store, key, req.download ? `shotviva-${job.id}${VARIANTS[variant].suffix}` : undefined)
+function markOrThrow(mark: WorkMark | null): WorkMark {
+  if (!mark) throw new Error('a marked copy of a clean work')
+  return mark
 }
 
-async function stage(store: ObjectStore, job: Job, variant: ImageVariant): Promise<string> {
+async function stage(store: ObjectStore, job: Job, variant: ImageVariant, mark: WorkMark | null): Promise<string> {
   const spec = VARIANTS[variant]
   const key = downloadVariantKeyFor(job.userId, job.id, variant)
-  await stageVariant(store, { sourceKey: job.outputKey as string, key, contentType: spec.contentType, make: (source) => spec.make(source, job.id) })
+  await stageVariant(store, { sourceKey: job.outputKey as string, key, contentType: spec.contentType, make: (source) => spec.make(source, mark) })
   return key
 }
 
 // 「下载白底 + 透明图」: one ZIP with both files, the same ones the two single downloads give
-// (watermark by credit_pool, as always), so a phone gets them from one tap. Written once to R2
+// (marked as the work is, as always), so a phone gets them from one tap. Written once to R2
 // and handed out as a short signed link like the batch ZIP; a known opaque work has no pair.
 export async function resolveJobPair(deps: PairDeps, req: { userId: string; jobId: string }): Promise<JobFile> {
   const job = await findOwnJob(deps.db, req.userId, req.jobId)
   if (!job || job.status !== 'succeeded' || !job.outputKey || isCutOut(job) === false) throw new AppError('NOT_FOUND', 'Not found')
-  const free = shouldWatermark(job.creditPool)
-  const white = await stage(deps.store, job, free ? 'marked-white' : 'white')
-  const transparent = free ? await stage(deps.store, job, 'marked') : job.outputKey
+  const mark = workMarkFor(job)
+  const free = mark !== null
+  const white = await stage(deps.store, job, free ? 'marked-white' : 'white', mark)
+  const transparent = free ? await stage(deps.store, job, 'marked', mark) : job.outputKey
   const files = [
     { key: white, name: `shotviva-${job.id}-white.jpg` },
     { key: transparent, name: `shotviva-${job.id}.png` },

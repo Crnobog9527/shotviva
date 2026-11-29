@@ -59,8 +59,8 @@ describe('POST /api/partner/generate: success', () => {
     expect(rows[0]).toEqual({ source: 'graylum', idempotency_key: 'call-1', status: 'succeeded' })
   })
 
-  // Owner 2026-11-22: a work made with free (or promo) credits never leaves as its clean original;
-  // the link is to its protected copy (≤ 1080 px, visible and tracking marks), kept with the work.
+  // A work made with free credits never leaves as its clean original (Owner 2026-11-22); since
+  // 2026-11-29 a personal one's link is to its corner-marked copy at full size, kept with the work.
   it('links a free work to its protected copy, never the original', async () => {
     const userId = await linkedUser(db, { freeCredits: 3 })
     const r2 = createMemoryStore()
@@ -68,10 +68,11 @@ describe('POST /api/partner/generate: success', () => {
     const response = await handleGenerate(partnerRequest('/api/partner/generate', { method: 'POST', account: userId, idempotencyKey: randomUUID(), body: freeform }), deps)
     const body = await response.json()
     expect(body).toMatchObject({ status: 'succeeded', free_credits_remaining: 1 })
-    const key = `outputs/${userId}/${body.job_id}-protected-p1.jpg`
+    const key = `outputs/${userId}/${body.job_id}-protected-p2.jpg`
     expect(body.image_url).toBe(`memory://get/${key}?expires=604800`)
-    const { width = 0, height = 0 } = await sharp(r2.objects.get(key)!.body).metadata()
-    expect(Math.max(width, height)).toBeLessThanOrEqual(1080)
+    const copy = r2.objects.get(key)!.body
+    expect(Buffer.from(copy).equals(Buffer.from(r2.objects.get(`outputs/${userId}/${body.job_id}.png`)!.body))).toBe(false)
+    expect((await sharp(copy).metadata()).format).toBe('jpeg')
   })
 
   it('fetches the image URL, downsizes it and feeds it to the model', async () => {

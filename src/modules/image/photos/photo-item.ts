@@ -1,4 +1,5 @@
 import type { CreditPool } from '@/core/billing/pools'
+import { workMarkFor, type WorkMark } from '@/core/storage/rules'
 import type { Job, JobVisibility } from '@/core/jobs'
 import { isCutOut } from '@/core/jobs/job-cut-out'
 import { tileUrlFor } from '@/core/jobs/job-view'
@@ -20,6 +21,8 @@ export type PhotoItem = {
   credits: number
   createdAt: string
   creditPool: CreditPool
+  // How its copies are marked (storage/rules workMarkFor): the corner mark, a sample, or clean.
+  mark: WorkMark | null
   visibility: JobVisibility
   // A poster work (gallery-excluded, §9 第 7 条): private even when free; its edits are too.
   privateOnly?: boolean
@@ -58,6 +61,7 @@ export function toPhotoItem(job: Job, templates: TemplateLookup, fileUrl: string
     credits: job.creditsCost,
     createdAt: job.createdAt.toISOString(),
     creditPool: job.creditPool,
+    mark: workMarkFor(job),
     visibility: job.visibility,
     privateOnly: job.galleryExcluded ?? false,
     fileUrl,

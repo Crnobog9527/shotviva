@@ -49,7 +49,7 @@ async function decide(r2: ReturnType<typeof createMemoryStore>, jobIds: string[]
   return changed
 }
 
-// The copies a work is served from (free works: the protected -p1 copies, 2026-11-22).
+// The copies a work is served from (free works: the marked -p2 copies, 2026-11-29).
 const hasVariants = (r2: ReturnType<typeof createMemoryStore>, w: { outputKey: string; creditPool: 'free' | 'paid' }) => galleryVariantKeysFor(w).map((key) => r2.objects.has(key))
 
 beforeAll(async () => {

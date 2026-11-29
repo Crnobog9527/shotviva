@@ -61,7 +61,7 @@ export function ResultView({ item, detail, shareText, edit, parent, parentDelete
       <div className={viewer.side}>
         <DetailHead item={item} />
         <div className="mt-4 grid gap-2">
-          <ShareButton fileUrl={fileUrl} name={`shotviva-${item.templateId}`} shareText={shareText} px={savedLongEdge(item.creditPool, tierPx(item.resolution, item.aspect))} work={{ pool: item.creditPool, transparent: item.transparent }} watermarked={item.creditPool === 'free'} />
+          <ShareButton fileUrl={fileUrl} name={`shotviva-${item.templateId}`} shareText={shareText} px={savedLongEdge(item.mark, tierPx(item.resolution, item.aspect))} work={{ pool: item.creditPool, transparent: item.transparent }} watermarked={item.creditPool === 'free'} />
           {/* Edit and Make again side by side (B comp photo.html .acts .two); alone, full width. */}
           <QuietActions edit={edit} again={again} />
           {viewer.clean}
