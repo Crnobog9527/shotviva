@@ -14,12 +14,18 @@
 -- whole price, else the member's own credits of that pool. Which pool paid decides the work, as
 -- before: a free-pool 2K / 4K job is a free work, a paid-pool 1K job a paid work.
 --
--- Unchanged: reserve_batch_cell still refuses a free cell except for affiliate org members (2036);
--- 作品编辑, partner calls and poster photo extraction still go through _reserve_pool (paid first),
--- and the web never sends a choice for them.
+-- Batch (Owner 2026-11-29 「批量也放开」): reserve_batch_cell no longer refuses a free cell, so
+-- personal free credits and promotion credits make batch cells at any tier like single photos
+-- (2036's affiliate-only 1K exception goes; _batch_promo_allowed stays, unused). The web asks
+-- once per batch and sends the same pool_choice with every cell; a cell paid from another pool
+-- than the batch's live cells is refused (INVALID_INPUT), so a batch never mixes pools.
+-- Unchanged: 作品编辑, partner calls and poster photo extraction still go through _reserve_pool
+-- (paid first), and the web never sends a choice for them.
 --
--- Expand-only: _reserve_pool_for_tier is re-created from its 2034 body with the same signature,
--- grants and return type; reserve_credits is not touched. No page in production sends a choice for
+-- Expand-only: _reserve_pool_for_tier is re-created from its 2034 body and reserve_batch_cell
+-- from its 2036 body, with the same signatures, grants and return types; reserve_credits is not
+-- touched. Batch pages in production refuse a 1K batch before sending it (preflight) and send no
+-- choice, so their cells stay paid as before. No page in production sends a choice for
 -- an image job (1996 removed the picker), so the site behaves exactly as before. POST /api/generate
 -- still accepts pool_choice 'paid' / 'promo' for a single web job (generation-request.ts); a
 -- hand-made request may now use it at any tier, which is the new rule, paid at the tier's price.
@@ -57,3 +63,40 @@ begin
 end;
 $$;
 revoke all on function public._reserve_pool_for_tier(public.profiles, integer, text, text, text) from public, anon, authenticated, service_role;
+
+create or replace function public.reserve_batch_cell(
+  p_job_id uuid, p_user_id uuid, p_module text, p_template_id text,
+  p_credits_cost integer, p_inputs jsonb, p_provider text, p_visibility text
+) returns public.generation_jobs language plpgsql security definer set search_path = '' as $$
+declare
+  job public.generation_jobs;
+  batch uuid := (p_inputs->>'batch_id')::uuid;
+  position_in_batch integer := (p_inputs->>'batch_position')::integer;
+begin
+  job := public.reserve_credits(p_job_id,p_user_id,p_module,p_template_id,p_credits_cost,'web',
+    p_inputs,p_provider,null,p_visibility,null);
+  if job.inputs->>'attempt_id' is distinct from p_inputs->>'attempt_id' then return job; end if;
+  -- Legacy single-template batch clients do not have a preflight ID.
+  if batch is null then return job; end if;
+  -- One pool per batch (2042): a cell paid from the other pool than the batch's live cells is
+  -- refused; the raise rolls back the reservation made above, so it charges nothing.
+  if exists (
+    select 1 from public.generation_jobs j where j.user_id=p_user_id and j.batch_id=batch
+      and j.status<>'failed' and j.id<>p_job_id and j.credit_pool<>job.credit_pool
+  ) then raise exception 'INVALID_INPUT' using detail = 'one pool per batch'; end if;
+  if position_in_batch is null then raise exception 'INVALID_INPUT'; end if;
+  if job.credits_cost is distinct from p_credits_cost then raise exception 'TEMPLATE_QUOTE_CHANGED'; end if;
+  if (p_inputs->>'batch_templates')::integer > 1
+     and (p_inputs->>'batch_templates')::integer > (public.effective_limits(p_user_id)->>'multi_template_max')::integer then
+    raise exception 'BATCH_MAX_REQUIRED';
+  end if;
+  if exists (
+    select 1 from public.generation_jobs j where j.user_id=p_user_id and j.batch_id=batch
+      and j.status<>'failed' and (j.inputs->>'batch_position')::integer=position_in_batch and j.id<>p_job_id
+  ) then raise exception 'IDEMPOTENCY_CONFLICT'; end if;
+  update public.generation_jobs set batch_id=batch where id=p_job_id returning * into job;
+  return job;
+end;
+$$;
+revoke all on function public.reserve_batch_cell(uuid,uuid,text,text,integer,jsonb,text,text) from public, anon, authenticated;
+grant execute on function public.reserve_batch_cell(uuid,uuid,text,text,integer,jsonb,text,text) to service_role;

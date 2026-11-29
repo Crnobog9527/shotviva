@@ -7,10 +7,9 @@ import { seedTemplate } from './generation-fixtures'
 import { connectAdmin, createUser } from './helpers'
 import { adminActor, months, partner, refused } from './partner-promo-fixtures'
 
-// Batch create with promotion credits (Owner 2026-11-28, migration 2036): reserve_batch_cell lets a
-// 1K (free-pool) cell through only for an active member of an active org with the affiliate
-// program on, paid from the org's promotion share. Everyone else keeps the paid-only batch: a
-// plain account's free credits never pay a batch cell.
+// Batch cells and the free pool. 2036 (Owner 2026-11-28) let a 1K free cell through only for an
+// affiliate org member; since 2042 (Owner 2026-11-29 「批量也放开」) any account's free credits and
+// any seat's promotion share pay batch cells at any tier, as single photos, one pool per batch.
 let db: Client
 let actor: string
 let template: string
@@ -47,12 +46,11 @@ async function member(ownFree = 0) {
   return { orgId, staff }
 }
 
-it('refuses a 1K batch cell paid from a plain account’s free credits, charging nothing', async () => {
+it('pays a plain account’s 1K batch cell from its free credits now (2042)', async () => {
   const user = await createUser(db, { credits: 500, freeCredits: 500 })
-  await refused(db, () => cell(user, '1k'), 'CREDITS_INSUFFICIENT')
-  expect(await row(db, 'select credits, free_credits from profiles where id=$1', [user])).toMatchObject({ credits: 500, free_credits: 500 })
-  expect(await jobs(user)).toBe(0)
+  expect(await cell(user, '1k')).toMatchObject({ credit_pool: 'free', credits_cost: PRICE['1k'] })
   expect(await cell(user, '2k')).toMatchObject({ credit_pool: 'paid', credits_cost: PRICE['2k'] })
+  expect(await row(db, 'select credits, free_credits from profiles where id=$1', [user])).toMatchObject({ credits: 480, free_credits: 490 })
 })
 
 it('pays an affiliate org member’s 1K batch cell from the promotion share and 2K from the paid share', async () => {
@@ -62,15 +60,14 @@ it('pays an affiliate org member’s 1K batch cell from the promotion share and 
   expect(await seat(orgId, staff)).toMatchObject({ held_credits: 80, held_promo_credits: 90 })
 })
 
-// With the workspace off a seat's 1K could draw the member's own free credits (2034), which a
-// batch never takes: refused, nothing charged, own credits untouched.
-it('refuses the 1K batch cell once the org turns the affiliate program off, or its workspace off', async () => {
+// The affiliate switch no longer matters (2042); with the workspace off the cell follows 2034 like
+// a single photo: the promotion share when it covers the cell, else the member's own free credits.
+it('pays the 1K batch cell whether or not the org runs the affiliate program, and with its workspace off', async () => {
   const { orgId, staff } = await member(500)
   await db.query('update orgs set affiliate_enabled=false where id=$1', [orgId])
-  await refused(db, () => cell(staff, '1k'), 'CREDITS_INSUFFICIENT')
-  expect(await seat(orgId, staff)).toMatchObject({ held_credits: 100, held_promo_credits: 100 })
+  expect(await cell(staff, '1k')).toMatchObject({ credit_pool: 'free' })
+  expect(await seat(orgId, staff)).toMatchObject({ held_credits: 100, held_promo_credits: 90 })
   await db.query('update orgs set affiliate_enabled=true, status=$2 where id=$1', [orgId, 'suspended'])
-  await refused(db, () => cell(staff, '1k'), 'CREDITS_INSUFFICIENT')
-  expect(await jobs(staff)).toBe(0)
-  expect(await row(db, 'select free_credits from profiles where id=$1', [staff])).toMatchObject({ free_credits: 600 })
+  expect(await cell(staff, '1k')).toMatchObject({ credit_pool: 'free' })
+  expect(await jobs(staff)).toBe(2)
 })

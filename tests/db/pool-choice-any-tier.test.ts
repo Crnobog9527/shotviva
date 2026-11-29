@@ -128,13 +128,48 @@ it('with the workspace off, pays a paid choice from the member’s own credits w
   expect(await balances(staff)).toMatchObject({ credits: 25 })
 })
 
-it('keeps a plain account’s batch paid only, whatever choice a cell sends', async () => {
-  const user = await createUser(db, { credits: 100, freeCredits: 100 })
-  const cell = (tier: Tier, choice: string) => row(db, "select credit_pool from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)",
-    [randomUUID(), user, template, PRICE[tier], { resolution: tier, attempt_id: randomUUID(), batch_size: 2, pool_choice: choice }])
-  await refused(db, () => cell('2k', 'free'), 'CREDITS_INSUFFICIENT')
-  expect(await cell('1k', 'paid')).toEqual({ credit_pool: 'paid' })
-  expect(await balances(user)).toMatchObject({ credits: 90, free_credits: 100 })
+// 批量也放开 (Owner 2026-11-29): a batch cell takes the batch's choice at any tier, one pool per batch.
+async function batchCell(user: string, tier: Tier, choice: string, batch: string, position: number) {
+  const inputs = { resolution: tier, attempt_id: randomUUID(), batch_id: batch, batch_position: position, batch_size: 3, batch_templates: 1, pool_choice: choice }
+  return row(db, "select credit_pool, org_id from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)", [randomUUID(), user, template, PRICE[tier], inputs])
+}
+
+it('pays a plain account’s batch from its free credits at 2K / 4K when the batch chose free', async () => {
+  const user = await createUser(db, { credits: 500, freeCredits: 50 })
+  const batch = randomUUID()
+  expect(await batchCell(user, '2k', 'free', batch, 1)).toEqual({ credit_pool: 'free', org_id: null })
+  expect(await batchCell(user, '4k', 'free', batch, 2)).toEqual({ credit_pool: 'free', org_id: null })
+  // Free credits now short: the cell is refused, never charged to the paid credits.
+  await refused(db, () => batchCell(user, '2k', 'free', batch, 3), 'CREDITS_INSUFFICIENT')
+  expect(await balances(user)).toMatchObject({ credits: 500, free_credits: 0 })
+})
+
+it('pays a 1K batch from paid credits when the batch chose paid', async () => {
+  const user = await createUser(db, { credits: 50, freeCredits: 50 })
+  const batch = randomUUID()
+  expect(await batchCell(user, '1k', 'paid', batch, 1)).toMatchObject({ credit_pool: 'paid' })
+  expect(await balances(user)).toMatchObject({ credits: 40, free_credits: 50 })
+})
+
+it('refuses a cell from the other pool than the batch’s live cells, charging nothing', async () => {
+  const user = await createUser(db, { credits: 500, freeCredits: 500 })
+  const batch = randomUUID()
+  expect(await batchCell(user, '2k', 'paid', batch, 1)).toMatchObject({ credit_pool: 'paid' })
+  await refused(db, () => batchCell(user, '2k', 'free', batch, 2), 'INVALID_INPUT')
+  expect(await balances(user)).toMatchObject({ credits: 480, free_credits: 500 })
+  expect(await batchCell(user, '4k', 'paid', batch, 2)).toMatchObject({ credit_pool: 'paid' })
+})
+
+it('pays a seat’s batch from the org’s promotion share at any tier, as org works', async () => {
+  const { orgId, staff } = await member(100, 100)
+  const batch = randomUUID()
+  expect(await batchCell(staff, '4k', 'free', batch, 1)).toEqual({ credit_pool: 'free', org_id: orgId })
+  expect(await batchCell(staff, '2k', 'free', batch, 2)).toEqual({ credit_pool: 'free', org_id: orgId })
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 100, held_promo_credits: 50 })
+  expect(await batchCell(staff, '4k', 'free', batch, 3)).toEqual({ credit_pool: 'free', org_id: orgId })
+  // 20 promotion credits left: another 4K is refused, never the 100 paid ones.
+  await refused(db, () => batchCell(staff, '4k', 'free', randomUUID(), 1), 'ORG_CREDITS_INSUFFICIENT')
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 100, held_promo_credits: 20 })
 })
 
 it('keeps partner calls on the 1897 rule: paid first, then free', async () => {
