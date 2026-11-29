@@ -20368,9 +20368,12 @@ begin
   if job.inputs->>'attempt_id' is distinct from p_inputs->>'attempt_id' then return job; end if;
   -- Legacy single-template batch clients do not have a preflight ID.
   if batch is null then return job; end if;
-  -- One pool per batch (2042): a cell paid from the other pool than the batch's live cells is
-  -- refused; the raise rolls back the reservation made above, so it charges nothing.
-  if exists (
+  -- One pool per batch (2042), for batches that chose one: a cell that sent pool_choice and was
+  -- paid from the other pool than the batch's live cells is refused; the raise rolls back the
+  -- reservation made above, so it charges nothing. Cells without a choice (batch pages already in
+  -- production) keep the 1996 tier rule, where an affiliate seat's batch may mix 1K promotion
+  -- cells with 2K / 4K paid ones (2036).
+  if p_inputs ? 'pool_choice' and exists (
     select 1 from public.generation_jobs j where j.user_id=p_user_id and j.batch_id=batch
       and j.status<>'failed' and j.id<>p_job_id and j.credit_pool<>job.credit_pool
   ) then raise exception 'INVALID_INPUT' using detail = 'one pool per batch'; end if;
