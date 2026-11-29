@@ -73,7 +73,7 @@ function FormBar({ placement = 'page', chooseTier = false, ...props }: Props) {
   const notice = { addFirst: null, limit: 1, error: null, privateOnly: false, examplesLeft: [], ...props }
   return (
     <ActionBar inline={placement === 'sheet'} className={placement === 'page' ? PAGE : undefined}>
-      {chooseTier && props.state.kind === 'get-credits' ? null : <BarNotice {...notice} />}
+      {chooseTier && props.state.kind === 'get-credits' ? null : <BarNotice {...notice} orgOnly={props.orgOnly === true} />}
       <Primary state={props.state} batch={props.batch} onGenerate={props.onGenerate} chooseTier={chooseTier} />
     </ActionBar>
   )
@@ -92,14 +92,14 @@ function OrgShortBar({ placement }: { placement: 'page' | 'sheet' }) {
 
 // The bar's one line: the refusal, what Make again costs once its photo is in, the cover's text
 // still in the shop / phone / address fields, or the usual notice.
-function BarNotice({ state, resolution, addFirst, limit, error, privateOnly, examplesLeft }: Required<Pick<Props, 'state' | 'resolution' | 'addFirst' | 'limit' | 'error' | 'privateOnly' | 'examplesLeft'>>) {
+function BarNotice({ state, resolution, addFirst, limit, error, privateOnly, examplesLeft, orgOnly }: Required<Pick<Props, 'state' | 'resolution' | 'addFirst' | 'limit' | 'error' | 'privateOnly' | 'examplesLeft' | 'orgOnly'>>) {
   const t = useTranslations('app.workspace')
   if (error) return <ActionNotice><span role="alert">{error}</span></ActionNotice>
   if (state.kind === 'need-photo' && addFirst !== null) return <ActionNotice>{t.rich('again.addFirst', { ...rich, count: addFirst })}</ActionNotice>
   if (state.kind === 'generate' && examplesLeft.length > 0) {
     return <ActionNotice><span role="status" className="text-primary">{t('examples.left', { fields: examplesLeft.join(t('examples.joiner')) })}</span></ActionNotice>
   }
-  return <Notice state={state} resolution={resolution} limit={limit} privateOnly={privateOnly} />
+  return <Notice state={state} resolution={resolution} limit={limit} privateOnly={privateOnly} orgOnly={orgOnly} />
 }
 
 // The one primary: Get credits (opens the paywall), Generate, or a disabled label saying what is
@@ -144,11 +144,11 @@ const BATCH_LABELS: typeof LABELS = { ...LABELS, 'need-photo': 'needPhotos', upl
 // both kinds the generate dialog asks and says it there.
 const onlyFree = (state: CtaState) => state.kind === 'generate' && state.count === 1 && state.pools.join() === 'free'
 
-function Notice({ state, resolution, limit, privateOnly }: { state: CtaState; resolution: Resolution; limit: number; privateOnly: boolean }) {
+function Notice({ state, resolution, limit, privateOnly, orgOnly }: { state: CtaState; resolution: Resolution; limit: number; privateOnly: boolean; orgOnly: boolean }) {
   const t = useTranslations('app')
-  if (state.kind === 'generate' && state.count > 1) return <BatchNotice state={state} limit={limit} />
+  if (state.kind === 'generate' && state.count > 1) return <BatchNotice state={state} limit={limit} privacy={freePrivacy(privateOnly, orgOnly)} />
   if (onlyFree(state)) {
-    return <ActionNotice>{t.rich(privateOnly ? 'workspace.freeNoticePrivate' : 'workspace.freeNotice', rich)}</ActionNotice>
+    return <ActionNotice>{t.rich(FREE_NOTICE.single[freePrivacy(privateOnly, orgOnly)], rich)}</ActionNotice>
   }
   if (state.kind === 'get-credits' && state.count > 1) {
     return <ActionNotice>{t.rich('workspace.batchNeedsPaid', { ...rich, count: state.count, total: state.cost })}</ActionNotice>
@@ -159,10 +159,19 @@ function Notice({ state, resolution, limit, privateOnly }: { state: CtaState; re
   return <HoldNotice state={state} />
 }
 
+// What a free-pool work will be (§6.2, §9): public with the corner mark; private with it (a poster
+// template); or an org's promotion sample, private to the org (an active member).
+type FreePrivacy = 'public' | 'private' | 'promo'
+const freePrivacy = (privateOnly: boolean, orgOnly: boolean): FreePrivacy => (orgOnly ? 'promo' : privateOnly ? 'private' : 'public')
+const FREE_NOTICE = {
+  single: { public: 'workspace.freeNotice', private: 'workspace.freeNoticePrivate', promo: 'workspace.freeNoticePromo' },
+  batch: { public: 'workspace.batchFreeNotice', private: 'workspace.batchFreeNoticePrivate', promo: 'workspace.batchPromoNotice' },
+} as const
+
 // A batch paid from free credits only says so; otherwise its own line (count, cost, limit).
-function BatchNotice({ state, limit }: { state: Extract<CtaState, { kind: 'generate' }>; limit: number }) {
+function BatchNotice({ state, limit, privacy }: { state: Extract<CtaState, { kind: 'generate' }>; limit: number; privacy: FreePrivacy }) {
   const t = useTranslations('app')
-  if (state.pools.join() === 'free') return <ActionNotice>{t.rich('workspace.batchFreeNotice', rich)}</ActionNotice>
+  if (state.pools.join() === 'free') return <ActionNotice>{t.rich(FREE_NOTICE.batch[privacy], rich)}</ActionNotice>
   return <ActionNotice>{t.rich('workspace.batch.notice', { ...rich, count: state.count, each: state.cost / state.count, limit })}</ActionNotice>
 }
 

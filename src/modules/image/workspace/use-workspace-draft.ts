@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-import { defaultChoiceTier, orgBalance, type Balance, type CreditPool, type PoolChoiceOffer } from '@/core/billing/pools'
+import { defaultTier, orgBalance, type Balance, type CreditPool, type PoolChoiceOffer } from '@/core/billing/pools'
 import { batchMaxFor, type BatchLimits } from '@/core/billing/tier-limits'
 import type { MembershipTier } from '@/core/config'
 
@@ -174,9 +174,11 @@ function useOutputValues(template: CatalogueTemplate, again: AgainStart | null, 
   return { options, values, change }
 }
 
-// A fresh form starts on 2K when some pool covers it, else 1K when one does (either pool pays any tier, 2042).
+// A fresh form starts where it always has (DESIGN §4.3 3b, unchanged by 2042): 2K when paid
+// credits cover it, else 1K when free credits do. The default tier moves revenue, so it changes
+// only by its own decision.
 function freshValues(template: CatalogueTemplate, balance: Balance): FormValues {
-  const resolution = defaultChoiceTier(balance, template.creditsCost, templateOptions(template).resolutions) ?? DEFAULTS.resolution
+  const resolution = defaultTier(balance, template.creditsCost, templateOptions(template).resolutions) ?? DEFAULTS.resolution
   return { ...DEFAULTS, resolution, copy: copyExamples(template.copyFields) }
 }
 

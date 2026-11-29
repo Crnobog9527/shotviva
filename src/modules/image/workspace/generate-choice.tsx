@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import { useRef, useState, type ReactNode } from 'react'
 
-import { PaywallButton } from '@/core/billing/paywall'
+import { usePaywall } from '@/core/billing/paywall'
 import type { CreditPool } from '@/core/billing/pools'
 import { buttonVariants } from '@/core/ui/button'
 import { cn } from '@/core/ui/cn'
@@ -76,7 +76,7 @@ function GenerateSheet({ open, onOpenChange, template, draft, pickTier, nested, 
   const [picked, setPicked] = useState<CreditPool | null>(null)
   // A pick only stands while that pool still covers the run (a tier change can take it away).
   const chosen = pools.length === 1 ? pools[0]! : picked && pools.includes(picked) ? picked : null
-  const footer = <Footer state={state} chosen={chosen} orgOnly={draft.choice.orgOnly} onConfirm={onConfirm} />
+  const footer = <Footer state={state} chosen={chosen} orgOnly={draft.choice.orgOnly} onConfirm={onConfirm} onClose={() => onOpenChange(false)} />
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange} title={t('title')} description={template.name} nested={nested} footer={footer}>
       {pickTier ? (
@@ -131,17 +131,26 @@ const HOLD_LABELS = { wait: 'wait', 'need-photo': 'needPhoto', uploading: 'uploa
 
 const rich = { cost: (chunks: ReactNode) => <span className="font-mono text-caption font-medium opacity-[.72]">{chunks}</span> }
 
-function Footer({ state, chosen, orgOnly, onConfirm }: { state: WorkspaceDraft['state']; chosen: CreditPool | null; orgOnly: boolean; onConfirm(pool: CreditPool): void }) {
+type FooterProps = { state: WorkspaceDraft['state']; chosen: CreditPool | null; orgOnly: boolean; onConfirm(pool: CreditPool): void; onClose(): void }
+
+function Footer({ state, chosen, orgOnly, onConfirm, onClose }: FooterProps) {
   const t = useTranslations('app')
+  const paywall = usePaywall()
   const wrap = (child: ReactNode) => <div className="border-t border-border px-4 pt-3 pb-[max(12px,var(--sab))] md:px-6 md:pb-5">{child}</div>
   if (state.kind === 'get-credits' && orgOnly) {
     return wrap(<p role="status" className="text-caption text-muted-foreground">{t('workspace.orgNeedsCredits')}</p>)
   }
   if (state.kind === 'get-credits') {
+    // The paywall opens under a nested sheet (it sits below z-120): close this one first.
+    const needed = state.needed
+    const getCredits = () => {
+      onClose()
+      paywall.open('insufficient_credits', { moment: 'credits', needed })
+    }
     return wrap(
-      <PaywallButton trigger="insufficient_credits" options={{ moment: 'credits', needed: state.needed }} className={buttonVariants({ variant: 'cta-neutral', size: 'cta', className: 'w-full' })}>
-        <span>{t.rich('workspace.getCreditsCta', { ...rich, count: state.needed })}</span>
-      </PaywallButton>,
+      <button type="button" onClick={getCredits} className={buttonVariants({ variant: 'cta-neutral', size: 'cta', className: 'w-full' })}>
+        <span>{t.rich('workspace.getCreditsCta', { ...rich, count: needed })}</span>
+      </button>,
     )
   }
   if (state.kind !== 'generate') {

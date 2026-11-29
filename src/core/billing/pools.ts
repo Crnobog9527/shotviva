@@ -51,13 +51,6 @@ export function defaultTier<T extends string>(balance: Balance, costs: Partial<R
   return (['2k', '1k'] as T[]).find(fits) ?? null
 }
 
-// The tier a fresh form starts on where the user picks the pool (2042): 2K when some pool covers
-// it, else 1K when one does, else null. Only tiers the template offers count.
-export function defaultChoiceTier<T extends string>(balance: Balance, costs: Partial<Record<T, number>>, tiers: readonly T[]): T | null {
-  const fits = (tier: T) => tiers.includes(tier) && costs[tier] !== undefined && coveringPools(balance, costs[tier]!).length > 0
-  return (['2k', '1k'] as T[]).find(fits) ?? null
-}
-
 // 在职成员只用企业积分 (ARCHITECTURE §6.5): an active org member pays only with the org's shares.
 // 'promo' is the free pool (a free work), 'paid' the paid pool.
 export type PoolChoice = 'paid' | 'promo'
