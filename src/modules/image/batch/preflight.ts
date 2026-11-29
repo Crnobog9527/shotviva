@@ -7,7 +7,7 @@ import type { StartInput } from '../generation/job-store'
 // server checks the tier, the whole grid, every template's sale and the paid balance, and signs
 // each cell. Every batch of two or more cells goes through it, single-template ones too, so each
 // batch has an id: its ZIP, its group on Photos and its by-template / by-photo views hang on it.
-export type PreflightCell = Pick<GenerateBody, 'template_id' | 'inputs' | 'expected_credits'> & { input_key: string; photo_name: string }
+export type PreflightCell = Pick<GenerateBody, 'template_id' | 'inputs' | 'expected_credits' | 'pool_choice'> & { input_key: string; photo_name: string }
 
 export type PreflightResult = {
   batch_id: string
@@ -29,7 +29,7 @@ export function preflightCells(inputs: readonly StartInput[], names: readonly st
   for (const [index, input] of inputs.entries()) {
     const body = input.body
     if (!('template_id' in body) || !body.input_key) return null
-    cells.push({ template_id: body.template_id, input_key: body.input_key, inputs: body.inputs, expected_credits: body.expected_credits, photo_name: names[index] ?? photoNameFor(undefined, index) })
+    cells.push({ template_id: body.template_id, input_key: body.input_key, inputs: body.inputs, expected_credits: body.expected_credits, photo_name: names[index] ?? photoNameFor(undefined, index), ...(body.pool_choice ? { pool_choice: body.pool_choice } : {}) })
   }
   return cells
 }

@@ -15,7 +15,7 @@ describe('homeCta', () => {
 
   it('allows an explicitly empty optional photo and still waits for a chosen upload', () => {
     const optional = { ...base, photoOptional: true, viewer: viewer(6, 0) }
-    expect(homeCta({ ...optional, photo: 'none' })).toMatchObject({ kind: 'generate', pool: 'free', count: 1 })
+    expect(homeCta({ ...optional, photo: 'none' })).toMatchObject({ kind: 'generate', pools: ['free'], count: 1 })
     expect(homeCta({ ...optional, viewer: null, photo: 'none' })).toEqual({ kind: 'sign-up', cost: 2 })
     expect(homeCta({ ...optional, photo: 'uploading' })).toEqual({ kind: 'uploading' })
     expect(homeCta({ ...optional, photo: 'error' })).toEqual({ kind: 'pick-photo', cost: 2 })
@@ -23,7 +23,7 @@ describe('homeCta', () => {
   })
 
   it('uses the free credits of a new account like the workspace does', () => {
-    expect(homeCta({ ...base, viewer: viewer(6, 0), photo: 'ready' })).toMatchObject({ kind: 'generate', pool: 'free', cost: 2 })
+    expect(homeCta({ ...base, viewer: viewer(6, 0), photo: 'ready' })).toMatchObject({ kind: 'generate', pools: ['free'], cost: 2 })
   })
 
   it('opens the paywall with the shortfall when the balance is too low, before asking for a photo', () => {
@@ -33,7 +33,7 @@ describe('homeCta', () => {
   it('asks for a photo, waits for the upload, then generates', () => {
     expect(homeCta({ ...paidTier, viewer: viewer(0, 10), photo: 'none' })).toEqual({ kind: 'pick-photo', cost: 2 })
     expect(homeCta({ ...paidTier, viewer: viewer(0, 10), photo: 'uploading' })).toEqual({ kind: 'uploading' })
-    expect(homeCta({ ...paidTier, viewer: viewer(0, 10), photo: 'ready' })).toMatchObject({ kind: 'generate', pool: 'paid' })
+    expect(homeCta({ ...paidTier, viewer: viewer(0, 10), photo: 'ready' })).toMatchObject({ kind: 'generate', pools: ['paid'] })
     // 1K is free credits only (1996): paid credits never pay it.
     expect(homeCta({ ...base, viewer: viewer(0, 10), photo: 'ready' })).toMatchObject({ kind: 'tier-pool', reason: 'free-only' })
   })

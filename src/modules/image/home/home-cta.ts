@@ -51,6 +51,8 @@ export function homeCta({ viewer, cost, tier, photo: status, photoOptional, runn
   if (!viewer) return photo === 'none' || photo === 'error' ? { kind: 'pick-photo', cost } : { kind: 'sign-up', cost }
   if (needsCopy) return { kind: 'needs-copy' }
   const state = ctaState({
+    // The home bar sends no choice yet: the server picks by tier (1996).
+    byTier: true,
     balance: viewer.balance,
     cost,
     tier,

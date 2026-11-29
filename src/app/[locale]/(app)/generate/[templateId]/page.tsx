@@ -1,6 +1,6 @@
 import { orgBalance } from '@/core/billing/pools'
 import { notFound, redirect } from 'next/navigation'
-import { readPoolChoiceOffer } from '@/core/org'
+import { idleSeatBalance, readPoolChoiceOffer } from '@/core/org'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import { Suspense, type ReactNode } from 'react'
@@ -58,7 +58,8 @@ async function Workspace({ params, searchParams }: RouteProps) {
   const reuseId = !againId && typeof query.reuse === 'string' ? query.reuse : undefined
   const admin = createAdminSupabase()
   const [balance, limits, runningIds, again, reuse, editOffer, poolChoice] = await Promise.all([
-    readBalance(supabase, user.id),
+    // A seat of an org whose workspace is off: per kind, the org's share or the member's own (2034).
+    readBalance(supabase, user.id).then((own) => idleSeatBalance(admin, user.id, own)),
     // effective_limits() (tier, an unbanned admin as Max, plus the org lift) is service-role only; the user's own id comes from the session.
     effectiveLimits(admin, user.id),
     listRunningJobIds(admin, user.id, new Date()),
