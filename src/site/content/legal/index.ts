@@ -1,5 +1,6 @@
 import type { FooterLink } from '@/core/content'
 
+import { site } from '../../site.config'
 import { acceptableUsePage } from './acceptable-use'
 import { privacyPage } from './privacy'
 import { refundPolicyPage } from './refund-policy'
@@ -9,10 +10,9 @@ import { termsPage } from './terms'
 // map CSV, so the global indexing switch renders all of them noindex (AGENTS §9).
 export const legalPages = [termsPage, privacyPage, refundPolicyPage, acceptableUsePage] as const
 
-// "Contact" opens Help & feedback's New ticket tab, a dialog on the account page (T27, T68):
-// signed out, the login page brings the visitor back to it. The email address stays in the
-// footer's operator line.
-export const contactLink: FooterLink = { href: '/account?help=new', label: 'Contact' }
+// "Contact" is a mailto to the public support address (Owner 2026-11-29): the footer never links
+// to a sign-in page (建站规格 R8), and /account?help=new needs one.
+export const contactLink: FooterLink = { href: `mailto:${site.brand.contactEmail}`, label: 'Contact' }
 
 export const footerLinks: readonly FooterLink[] = [
   ...legalPages.map((page) => ({ href: page.path, label: page.label })),
