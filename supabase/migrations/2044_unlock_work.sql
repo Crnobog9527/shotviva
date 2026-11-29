@@ -6,11 +6,13 @@
 --  - Price: the work's own credits_cost (what its tier cost when it was made); none (null, or not
 --    above 0) → UNLOCK_UNAVAILABLE. The template's current price is never read, so a delisted,
 --    repriced or deleted template changes nothing.
---  - Paid credits only: an account outside an org pays from its own paid pool; an active seat of an
---    org whose workspace is on from the org's paid share (ORG_CREDITS_INSUFFICIENT otherwise); a
---    seat of an org whose workspace is off from the org's paid share when it covers the whole
---    price, else its own paid credits (2034). The held-share trigger spends the org's share first
---    for an 'unlock' as for a 'reserve'. credit_pool is not changed (accounting stays as it was).
+--  - Paid credits only, and whoever owns the work pays: an org work (org_id set, 1941) only from
+--    that org's paid share held by the seat, whether its workspace is on or off
+--    (ORG_CREDITS_INSUFFICIENT otherwise; the held-share trigger draws it, all or nothing when the
+--    workspace is off, as for a 'reserve'); a personal work only from its owner's own paid credits,
+--    so a seat cannot unlock a personal work while it is a seat (UNLOCK_UNAVAILABLE: the org would
+--    pay for a work it does not own, and a seat's own credits are the org's to draw first).
+--    credit_pool is not changed (accounting stays as it was).
 --  - Once per work: the ledger key unlock:<job_id>; a second call returns the first unlock and
 --    charges nothing. One transaction: the charge and unlocked_at land together or not at all.
 --
@@ -32,10 +34,12 @@ comment on column public.generation_jobs.unlock_credits is
   'Paid credits the unlock cost (2044): the work''s credits_cost at that time.';
 
 -- A free work may be private once unlocked (the 1320 check widened).
+-- not valid + validate: the table is checked without holding the exclusive lock (as 2033).
 alter table public.generation_jobs
   drop constraint generation_jobs_free_work_public,
   add constraint generation_jobs_free_work_public
-    check (credit_pool = 'paid' or visibility = 'public' or gallery_excluded or unlocked_at is not null);
+    check (credit_pool = 'paid' or visibility = 'public' or gallery_excluded or unlocked_at is not null) not valid;
+alter table public.generation_jobs validate constraint generation_jobs_free_work_public;
 
 do $$
 declare
@@ -51,9 +55,10 @@ begin
   if not 'unlock' = any(v_kinds) then v_kinds := array_append(v_kinds, 'unlock'); end if;
   execute 'alter table public.credit_ledger drop constraint credit_ledger_kind_check';
   execute 'alter table public.credit_ledger add constraint credit_ledger_kind_check check (kind in ('
-    || (select string_agg(quote_literal(k), ',' order by o) from unnest(v_kinds) with ordinality u(k, o)) || '))';
+    || (select string_agg(quote_literal(k), ',' order by o) from unnest(v_kinds) with ordinality u(k, o)) || ')) not valid';
 end;
 $$;
+alter table public.credit_ledger validate constraint credit_ledger_kind_check;
 
 create or replace function public._org_held_follows_ledger() returns trigger
 language plpgsql security definer set search_path = '' as $_$
@@ -168,12 +173,14 @@ begin
   v_cost := v_job.credits_cost;
   if v_cost is null or v_cost <= 0 then raise exception 'UNLOCK_UNAVAILABLE'; end if;
   select * into s from public._org_seat_shares(v_profile);
-  if not found then
-    v_short := case when v_profile.credits < v_cost then 'CREDITS_INSUFFICIENT' end;
-  elsif s.active_org then
-    v_short := case when s.org_paid < v_cost then 'ORG_CREDITS_INSUFFICIENT' end;
+  if v_job.org_id is not null then
+    -- An org work: its maker is still a seat of that org (org_access_ended_at is null), so the
+    -- seat found is that org's; only its paid share pays.
+    v_short := case when not found or s.org_paid < v_cost then 'ORG_CREDITS_INSUFFICIENT' end;
+  elsif found then
+    raise exception 'UNLOCK_UNAVAILABLE' using detail = 'a personal work cannot be unlocked while a company seat';
   else
-    v_short := case when greatest(s.org_paid, s.own_paid) < v_cost then 'CREDITS_INSUFFICIENT' end;
+    v_short := case when v_profile.credits < v_cost then 'CREDITS_INSUFFICIENT' end;
   end if;
   if v_short is not null then raise exception '%', v_short; end if;
   perform public._apply_credit_change(p_user_id, 'paid', 'unlock', -v_cost, 'unlock ' || p_job_id::text,

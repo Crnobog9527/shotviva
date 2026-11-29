@@ -104,25 +104,47 @@ it('lets an unlocked free work be private, and only then', async () => {
   expect(await job(work)).toMatchObject({ visibility: 'private' })
 })
 
-it('charges an active seat’s unlock to the org’s paid share, never its own credits', async () => {
+it('charges an org work’s unlock to the org’s paid share, never the seat’s own credits', async () => {
   const { orgId, staff } = await member(100, { credits: 7 })
   const work = await freeWork(staff)
+  expect(await row(db, 'select org_id from generation_jobs where id=$1', [work])).toEqual({ org_id: orgId })
   expect(await unlock(staff, work)).toMatchObject({ applied: true })
   expect(await row(db, 'select held_credits from org_members where org_id=$1 and user_id=$2', [orgId, staff])).toEqual({ held_credits: 90 })
-  expect(await row(db, "select drawn from org_held_draws where debit_key=$1", ['unlock:' + work])).toEqual({ drawn: 10 })
+  expect(await row(db, 'select drawn from org_held_draws where debit_key=$1', ['unlock:' + work])).toEqual({ drawn: 10 })
   expect(await balances(staff)).toMatchObject({ credits: 97 })
   const short = await member(5, { credits: 500 })
   const other = await freeWork(short.staff)
   await refused(db, () => unlock(short.staff, other), 'ORG_CREDITS_INSUFFICIENT')
 })
 
-it('with the workspace off, charges the org’s paid share when it covers, else the seat’s own', async () => {
-  const { orgId, staff } = await member(5, { credits: 50 })
+it('with the workspace off, still charges an org work to the org’s paid share only', async () => {
+  const { orgId, staff } = await member(30, { credits: 50 })
   const work = await freeWork(staff)
+  const second = await freeWork(staff)
   await db.query("update orgs set status='suspended' where id=$1", [orgId])
   expect(await unlock(staff, work)).toMatchObject({ applied: true })
-  expect(await row(db, 'select held_credits from org_members where org_id=$1 and user_id=$2', [orgId, staff])).toEqual({ held_credits: 5 })
-  expect(await balances(staff)).toMatchObject({ credits: 45 })
+  expect(await row(db, 'select held_credits from org_members where org_id=$1 and user_id=$2', [orgId, staff])).toEqual({ held_credits: 20 })
+  await db.query('update org_members set held_credits = 5 where org_id=$1 and user_id=$2', [orgId, staff])
+  // 50 own paid credits would cover it, but an org work is the org's to pay for.
+  await refused(db, () => unlock(staff, second), 'ORG_CREDITS_INSUFFICIENT')
+})
+
+it('refuses to unlock a personal work while its owner is a company seat', async () => {
+  const user = await createUser(db, { credits: 100, freeCredits: 100 })
+  const work = await freeWork(user)
+  const { orgId, owner } = await partner(db, actor)
+  await db.query('select org_join($1,(select invite_token from orgs where id=$2))', [user, orgId])
+  await db.query('select admin_org_grant($1,$2)', [actor, { org_id: orgId, kind: 'bank_grant', credits: 500, request_id: 'bank:' + randomUUID() }])
+  await db.query('select org_allocate($1,$2,$3,$4)', [owner, user, 100, randomUUID()])
+  await refused(db, () => unlock(user, work), 'UNLOCK_UNAVAILABLE')
+  expect(await ledger(user)).toEqual({ n: 0, total: 0 })
+})
+
+it('refuses a banned account', async () => {
+  const user = await createUser(db, { credits: 100, freeCredits: 100 })
+  const work = await freeWork(user)
+  await db.query('update profiles set banned_at = now() where id=$1', [user])
+  await refused(db, () => unlock(user, work), 'USER_BANNED')
 })
 
 it('counts an unlock as credits used for a refund', async () => {
