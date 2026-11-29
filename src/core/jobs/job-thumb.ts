@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { AppError } from '../errors'
 import { logger } from '../logger'
 import { workThumbKeyFor, workTileKeyFor, writeWorkThumb, writeWorkTile, type ObjectStore } from '../storage'
+import { workMarkFor } from '../storage/rules'
 import { findOwnJob } from './job-lookup'
 import type { Job } from './job-schema'
 import { fileUrlFor } from './job-view'
@@ -12,12 +13,12 @@ import { fileUrlFor } from './job-view'
 // Same short life as the full file's signed URL (job-file.ts).
 const SIGNED_GET_SECONDS = 300
 
-type Owned = Pick<Job, 'id' | 'userId' | 'creditPool'>
+type Owned = Pick<Job, 'id' | 'userId' | 'creditPool' | 'orgId'>
 
 // An R2 error reads as "not there" (logged): the caller then makes the copy or shows the full file.
 async function hasThumb(store: ObjectStore, job: Owned): Promise<boolean> {
   try {
-    return (await store.head(workThumbKeyFor(job.userId, job.id, job.creditPool))) !== null
+    return (await store.head(workThumbKeyFor(job.userId, job.id, workMarkFor(job)))) !== null
   } catch (error) {
     logger.warn('work thumbnail head failed', { jobId: job.id, error })
     return false
@@ -30,7 +31,7 @@ async function hasThumb(store: ObjectStore, job: Owned): Promise<boolean> {
 async function makeThumb(store: ObjectStore, job: Owned, outputKey: string): Promise<boolean> {
   try {
     const bytes = await store.get(outputKey)
-    return await writeWorkThumb(store, { userId: job.userId, jobId: job.id, bytes, pool: job.creditPool })
+    return await writeWorkThumb(store, { userId: job.userId, jobId: job.id, bytes, mark: workMarkFor(job) })
   } catch (error) {
     logger.warn('work thumbnail source not read', { jobId: job.id, error })
     return false
@@ -39,7 +40,7 @@ async function makeThumb(store: ObjectStore, job: Owned, outputKey: string): Pro
 
 // Which small copy: the list copy (480 px), or the tile Photos' grid shows (320 px, 2026-11-28).
 export type ThumbSize = 'thumb' | 'tile'
-const keyOf = (job: Owned, size: ThumbSize) => (size === 'tile' ? workTileKeyFor : workThumbKeyFor)(job.userId, job.id, job.creditPool)
+const keyOf = (job: Owned, size: ThumbSize) => (size === 'tile' ? workTileKeyFor : workThumbKeyFor)(job.userId, job.id, workMarkFor(job))
 
 async function has(store: ObjectStore, job: Owned, size: ThumbSize): Promise<boolean> {
   if (size === 'thumb') return hasThumb(store, job)
@@ -69,7 +70,7 @@ async function copyToServe(store: ObjectStore, job: Owned, outputKey: string, si
   if (size === 'tile' && (await has(store, job, 'tile'))) return 'tile'
   if (!(await hasThumb(store, job)) && !(await makeThumb(store, job, outputKey))) return null
   if (size === 'thumb') return 'thumb'
-  return (await writeWorkTile(store, { userId: job.userId, jobId: job.id, pool: job.creditPool })) ? 'tile' : 'thumb'
+  return (await writeWorkTile(store, { userId: job.userId, jobId: job.id, mark: workMarkFor(job) })) ? 'tile' : 'thumb'
 }
 
 // How many of Photos' newest works get their signed URL written into the page: the first screen

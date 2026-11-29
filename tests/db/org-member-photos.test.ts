@@ -144,7 +144,7 @@ describe('leaving and the workspace switch', () => {
     const c = await company()
     const { store, upload } = createMemoryStore()
     upload(`outputs/${c.peer}/${c.works.peer}.png`, new Uint8Array([1]), 'image/png')
-    upload(workThumbKeyFor(c.peer, c.works.peer, 'paid'), new Uint8Array([2]), 'image/webp')
+    upload(workThumbKeyFor(c.peer, c.works.peer, null), new Uint8Array([2]), 'image/webp')
     await archiveOrgWorksOf({ db: rest, store }, c.peer)
     await db.query('delete from auth.users where id = $1', [c.peer])
     const rows = (await listCompanyPhotos(rest, c.veteran)).works

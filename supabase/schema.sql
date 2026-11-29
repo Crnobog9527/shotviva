@@ -19530,6 +19530,7 @@ CREATE OR REPLACE FUNCTION "public"."read_work_share"("p_share_id" "text") RETUR
                'job_id', j.id,
                'template_id', j.template_id,
                'credit_pool', j.credit_pool,
+               'org_id', j.org_id,
                'output_key', j.output_key,
                'aspect_ratio', j.inputs ->> 'aspect_ratio'
              ) order by k.ord)

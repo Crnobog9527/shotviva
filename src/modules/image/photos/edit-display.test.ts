@@ -15,7 +15,7 @@ const base: Job = {
   source: 'web',
   idempotencyKey: null,
   status: 'succeeded',
-  creditPool: 'free',
+  creditPool: 'free', orgId: null,
   visibility: 'public',
   creditsCost: 2,
   outputKey: 'outputs/u/src.png',

@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { workMarkFor, type WorkMark } from '../storage/rules'
 import type { RpcClient } from '../billing/rpc'
 import type { ObjectStore } from '../storage'
 import { sharedImagePath, worksWithBefore } from './share-images'
@@ -14,8 +15,8 @@ export type SharedWorkView = {
   afterUrl: string
   // Present only when the sharer opted in and the work still has its before photo.
   beforeUrl: string | null
-  // A free work: marked, and labelled as such on the page.
-  watermarked: boolean
+  // A free work's mark (corner, or a promotion sample), labelled as such on the page; null when clean.
+  mark: WorkMark | null
   aspectRatio: string | null
 }
 
@@ -44,7 +45,7 @@ export function shareViewOf(share: WorkShare, withBefore: ReadonlySet<string>, t
       templateName: templateName(item.templateId),
       afterUrl: sharedImagePath(share.id, item.jobId, 'after'),
       beforeUrl: withBefore.has(item.jobId) ? sharedImagePath(share.id, item.jobId, 'before') : null,
-      watermarked: item.creditPool === 'free',
+      mark: workMarkFor(item),
       aspectRatio: item.aspectRatio,
     })),
   }

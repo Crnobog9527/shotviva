@@ -53,7 +53,7 @@ export function SuccessView({ job, shareText, editable, onAgain, shareLink }: Su
   ) : null
   const bar = (
     <ActionBar className="md:px-0">
-      <ShareButton fileUrl={fileUrl} name={`shotviva-${job.templateId}`} shareText={shareText} px={savedLongEdge(job.creditPool, px)} work={{ pool: job.creditPool, transparent: job.transparent }} watermarked={job.creditPool === 'free'} link={shareLink ? { jobId: job.id, create: shareLink } : undefined} />
+      <ShareButton fileUrl={fileUrl} name={`shotviva-${job.templateId}`} shareText={shareText} px={savedLongEdge(job.mark ?? null, px)} work={{ pool: job.creditPool, transparent: job.transparent }} watermarked={job.creditPool === 'free'} link={shareLink ? { jobId: job.id, create: shareLink } : undefined} />
     </ActionBar>
   )
   return (

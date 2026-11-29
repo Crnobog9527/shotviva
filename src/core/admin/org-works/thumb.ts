@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { AppError } from '@/core/errors'
 import { workThumbKeyFor, type ObjectStore } from '@/core/storage'
+import { workMarkFor } from '@/core/storage/rules'
 
 // The admin 企业作品 list's small picture (/api/admin/org-works/[jobId]/thumb): where to redirect
 // for one org work. Only works stamped with an org (1941) are served here, so this is not a way
@@ -52,7 +53,7 @@ export async function resolveAdminOrgWorkThumb(deps: { db: SupabaseClient; store
   const id = z.uuid().safeParse(jobId)
   const row = id.success ? await servedWork(deps.db, id.data) : null
   if (!row) throw new AppError('NOT_FOUND', 'Not found')
-  const thumb = workThumbKeyFor(row.user_id, row.id, row.credit_pool)
+  const thumb = workThumbKeyFor(row.user_id, row.id, workMarkFor({ creditPool: row.credit_pool, orgId: row.org_id }))
   if (!(await exists(deps.store, thumb))) throw new AppError('NOT_FOUND', 'Not found')
   return deps.store.presignGet(thumb, { expiresInSeconds: SIGNED_GET_SECONDS })
 }

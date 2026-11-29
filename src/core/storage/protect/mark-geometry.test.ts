@@ -1,86 +1,108 @@
 import { describe, expect, it } from 'vitest'
 
-import { BAND, BAND_OPACITY, freeCopySize, labelPlacement, rowOpacity, tileFontPx, TILE_OPACITY } from './mark-geometry'
+import { MARK_CORNER, MARK_SAMPLE_LABEL } from './mark-assets.generated'
+import { CENTRE_OPACITY, centrePlacement, CORNER_OPACITY, cornerPlacement, freeCopySize } from './mark-geometry'
 import { overlayFor } from './visible-mark'
 
-// The shapes the templates offer, plus an extreme banner: the mark must read the same on all.
+// The shapes the templates offer, plus an extreme banner: the marks must read the same on all.
 const SHAPES = [
-  { width: 1080, height: 1080 },
-  { width: 864, height: 1080 },
-  { width: 608, height: 1080 },
-  { width: 1080, height: 608 },
-  { width: 1080, height: 360 },
+  { width: 1024, height: 1024 },
+  { width: 912, height: 1136 },
+  { width: 1360, height: 768 },
+  { width: 768, height: 1360 },
+  { width: 1728, height: 576 },
   { width: 480, height: 600 },
 ]
 
-const alphaAt = (overlay: { width: number; rgba: Uint8Array }, x: number, y: number) => overlay.rgba[(y * overlay.width + x) * 4 + 3]!
+type Layer = { left: number; top: number; width: number; height: number; size: { width: number; height: number }; rgba: Uint8Array }
+// The layer's alpha at a picture pixel (0 outside the area the layer covers).
+const alphaAt = (overlay: Layer, x: number, y: number) =>
+  x < overlay.left || y < overlay.top || x >= overlay.left + overlay.width || y >= overlay.top + overlay.height
+    ? 0 : overlay.rgba[((y - overlay.top) * overlay.width + (x - overlay.left)) * 4 + 3]!
 
-describe('mark geometry (Owner 2026-11-22, sample C「中间 12%」)', () => {
-  it('scales with the picture: font 4% of the width, label line 3.2%, label inside the corner', () => {
+function inked(overlay: Layer) {
+  const { width, height } = overlay.size
+  let count = 0
+  let max = 0
+  let minX = width
+  let minY = height
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const a = alphaAt(overlay, x, y)
+      if (a === 0) continue
+      count++
+      max = Math.max(max, a)
+      minX = Math.min(minX, x)
+      minY = Math.min(minY, y)
+    }
+  }
+  return { share: count / (width * height), max, minX, minY }
+}
+
+describe('mark geometry (Owner 2026-11-29)', () => {
+  it('sets the corner marks inside the bottom-right corner at their share of the width', () => {
     for (const size of SHAPES) {
-      expect(tileFontPx(size)).toBeCloseTo(size.width * 0.04)
-      const label = labelPlacement(size, { width: 1097, height: 145, font: 64 })
-      expect(label.left + label.width).toBeLessThanOrEqual(size.width)
-      expect(label.top + label.height).toBeLessThanOrEqual(size.height)
-      expect(label.left).toBeGreaterThan(size.width * 0.3)
-      // Two lines, the first 3.2% of the width.
+      const corner = cornerPlacement(size, { width: 593, height: 66, font: 64 }, 0.024)
+      expect(corner.left + corner.width).toBeLessThanOrEqual(size.width)
+      expect(corner.top + corner.height).toBeLessThanOrEqual(size.height)
+      expect(corner.left).toBeGreaterThan(size.width * 0.5)
+      const label = cornerPlacement(size, { width: 1022, height: 145, font: 64 }, 0.032)
       expect(label.height / size.width).toBeCloseTo((145 / 64) * 0.032, 2)
     }
   })
 
-  it('calms the middle band only: 12% from 31% to 71% of the height, 20% elsewhere', () => {
-    const size = { width: 1000, height: 1000 }
-    expect(rowOpacity(size, 0)).toBe(TILE_OPACITY)
-    expect(rowOpacity(size, 309)).toBe(TILE_OPACITY)
-    expect(rowOpacity(size, 310)).toBe(BAND_OPACITY)
-    expect(rowOpacity(size, 709)).toBe(BAND_OPACITY)
-    expect(rowOpacity(size, 710)).toBe(TILE_OPACITY)
+  it('centres the sample’s mark at 46% of the width, never taller than 40% of the height', () => {
+    const square = centrePlacement({ width: 1000, height: 1000 }, { width: 1510, height: 329 })
+    expect(square.width).toBe(460)
+    expect(square.left).toBe(270)
+    expect(square.top + square.height / 2).toBeCloseTo(500, 0)
+    const banner = centrePlacement({ width: 1728, height: 576 }, { width: 1510, height: 329 })
+    expect(banner.height).toBeLessThanOrEqual(576 * 0.4 + 1)
   })
 
-  it('caps every free copy at 1080 px on the long edge, never enlarging', () => {
-    expect(freeCopySize({ width: 2048, height: 2560 }, { kind: 'cap' })).toEqual({ width: 864, height: 1080 })
-    expect(freeCopySize({ width: 3840, height: 2160 }, { kind: 'cap' })).toEqual({ width: 1080, height: 608 })
-    expect(freeCopySize({ width: 700, height: 500 }, { kind: 'cap' })).toEqual({ width: 700, height: 500 })
-    expect(freeCopySize({ width: 2048, height: 2560 }, { kind: 'width', width: 960 })).toEqual({ width: 864, height: 1080 })
-    expect(freeCopySize({ width: 2048, height: 2560 }, { kind: 'width', width: 480 })).toEqual({ width: 480, height: 600 })
-    expect(freeCopySize({ width: 3000, height: 1000 }, { kind: 'short-edge', shortEdge: 480 })).toEqual({ width: 1080, height: 360 })
+  it('keeps a corner copy at full size and caps a sample at 1600 px, never enlarging', () => {
+    expect(freeCopySize({ width: 2880, height: 2880 }, { kind: 'full' }, 'corner')).toEqual({ width: 2880, height: 2880 })
+    expect(freeCopySize({ width: 2880, height: 2880 }, { kind: 'full' }, 'sample')).toEqual({ width: 1600, height: 1600 })
+    expect(freeCopySize({ width: 3840, height: 2160 }, { kind: 'full' }, 'sample')).toEqual({ width: 1600, height: 900 })
+    expect(freeCopySize({ width: 700, height: 500 }, { kind: 'full' }, 'sample')).toEqual({ width: 700, height: 500 })
+    expect(freeCopySize({ width: 2048, height: 2560 }, { kind: 'width', width: 960 }, 'corner')).toEqual({ width: 960, height: 1200 })
+    expect(freeCopySize({ width: 3000, height: 1000 }, { kind: 'short-edge', shortEdge: 480 }, 'sample')).toEqual({ width: 1440, height: 480 })
+  })
+
+  it('ships the bitmaps it was measured with', () => {
+    expect(MARK_CORNER.font).toBe(64)
+    expect(MARK_SAMPLE_LABEL.font).toBe(64)
   })
 })
 
-describe('the drawn mark at several shapes', () => {
-  it('covers the whole picture: every block of a 4 × 4 grid carries some of it', async () => {
+describe('the drawn marks at several shapes', () => {
+  it('draws the corner mark in the bottom-right corner only, at 70% at most, a sliver of the picture', async () => {
     for (const size of SHAPES) {
-      const overlay = await overlayFor(size)
-      for (let by = 0; by < 4; by++) {
-        for (let bx = 0; bx < 4; bx++) {
-          let hit = false
-          for (let y = Math.floor((by * size.height) / 4); y < ((by + 1) * size.height) / 4 && !hit; y++) {
-            for (let x = Math.floor((bx * size.width) / 4); x < ((bx + 1) * size.width) / 4 && !hit; x++) hit = alphaAt(overlay, x, y) > 0
-          }
-          expect(hit, `${size.width}×${size.height} block ${bx},${by}`).toBe(true)
-        }
-      }
+      const ink = inked(await overlayFor(size, 'corner'))
+      expect(ink.minX, `${size.width}×${size.height}`).toBeGreaterThan(size.width * 0.5)
+      expect(ink.minY).toBeGreaterThan(size.height * 0.8)
+      expect(ink.max).toBeLessThanOrEqual(Math.ceil(CORNER_OPACITY * 255) + 1)
+      expect(ink.share).toBeLessThan(0.03)
     }
+    // Only the mark's own area is held, not a layer the size of the picture.
+    const big = await overlayFor({ width: 2880, height: 2880 }, 'corner')
+    expect(big.rgba.length).toBeLessThan(2880 * 2880 * 4 * 0.05)
   })
 
-  it('stays at 12% inside the band and 20% outside it, away from the label', async () => {
+  it('draws the sample’s centre mark faintly in the middle and its label in the corner', async () => {
     for (const size of SHAPES) {
-      const overlay = await overlayFor(size)
-      const label = labelPlacement(size, { width: 1097, height: 145, font: 64 })
-      let band = 0
-      let outside = 0
-      for (let y = 0; y < label.top; y++) {
-        const inBand = y >= size.height * BAND.top && y < size.height * BAND.bottom
-        for (let x = 0; x < size.width; x++) {
-          const a = alphaAt(overlay, x, y)
-          if (inBand) band = Math.max(band, a)
-          else outside = Math.max(outside, a)
-        }
+      const overlay = await overlayFor(size, 'sample')
+      const centre = centrePlacement(size, { width: 1510, height: 329 })
+      let middle = 0
+      for (let y = centre.top; y < centre.top + centre.height; y++) {
+        for (let x = centre.left; x < centre.left + centre.width; x++) middle = Math.max(middle, alphaAt(overlay, x, y))
       }
-      expect(band, `${size.width}×${size.height} band`).toBeLessThanOrEqual(Math.ceil(BAND_OPACITY * 255) + 1)
-      expect(band).toBeGreaterThan(BAND_OPACITY * 255 * 0.8)
-      expect(outside, `${size.width}×${size.height} outside`).toBeLessThanOrEqual(Math.ceil(TILE_OPACITY * 255) + 1)
-      expect(outside).toBeGreaterThan(BAND_OPACITY * 255 + 2)
+      expect(middle, `${size.width}×${size.height}`).toBeGreaterThan(0)
+      expect(middle).toBeLessThanOrEqual(Math.ceil(CENTRE_OPACITY * 255) + 1)
+      // Nothing in the top-left quarter: one mark, not a tiled one.
+      for (let y = 0; y < Math.min(centre.top, size.height / 4); y++) {
+        for (let x = 0; x < size.width / 4; x++) expect(alphaAt(overlay, x, y)).toBe(0)
+      }
     }
   })
 })

@@ -64,6 +64,7 @@ function colleagueItem(row: CompanyPhoto, deps: Deps): PhotoItem {
     createdAt: new Date(row.createdAt).toISOString(),
     // An org work is always private; whether it carries a watermark shows in the picture.
     creditPool: 'paid',
+    mark: null,
     visibility: 'private',
     fileUrl: orgFileUrl(row.id),
     // Photos' tile copy: signed straight to storage for the first screen, else through the route.

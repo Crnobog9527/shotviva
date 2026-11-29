@@ -1,4 +1,5 @@
 import type { CreditPool } from '../billing/pools'
+import { workMarkFor, type WorkMark } from '../storage/rules'
 import { isCutOut } from './job-cut-out'
 import type { Job, JobStatus, JobVisibility } from './job-schema'
 
@@ -10,6 +11,8 @@ export type JobView = {
   status: JobStatus
   // 'free' works are watermarked and stay public; 'paid' works are clean and may be private.
   credit_pool: CreditPool
+  // How its copies are marked (storage/rules workMarkFor): 'corner', 'sample' or null (clean).
+  mark?: WorkMark | null
   visibility: JobVisibility
   template_id: string
   credits_cost: number
@@ -34,6 +37,7 @@ export function toJobView(job: Job): JobView {
     ...(job.batchId ? { batch_id: job.batchId } : {}),
     status: job.status,
     credit_pool: job.creditPool,
+    mark: workMarkFor(job),
     visibility: job.visibility,
     template_id: job.templateId,
     credits_cost: job.creditsCost,

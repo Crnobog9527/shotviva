@@ -17,7 +17,7 @@ export type PartnerGenerateRequest = {
   body: z.infer<typeof generateRequestSchema>
 }
 
-export type PartnerGenerateOutcome = Pick<Job, 'id' | 'userId' | 'status' | 'creditsCost' | 'outputKey' | 'creditPool'>
+export type PartnerGenerateOutcome = Pick<Job, 'id' | 'userId' | 'status' | 'creditsCost' | 'outputKey' | 'creditPool' | 'orgId'>
 
 // A replayed key whose job failed answers with that failure again (already refunded).
 // The answer to a replayed Idempotency-Key whose job failed. A job refunded because the image
@@ -74,12 +74,16 @@ export async function partnerGenerate(deps: PartnerGenerateDeps, req: PartnerGen
   })
   // A concurrent request with the same key may have created the job; it settles it.
   if (view.status === 'failed') throw replayFailure(await mustFind(deps, req))
+  // The job as stored: a free one paid with an org's promotion share (org_id, 1941) is served as
+  // a sample, never the corner copy (storage/rules workMarkFor), so its image_url needs org_id.
+  const job = await mustFind(deps, req)
   return {
-    id: view.id,
+    id: job.id,
     userId: req.userId,
     status: view.status,
-    creditsCost: view.credits_cost,
-    creditPool: view.credit_pool,
+    creditsCost: job.creditsCost,
+    creditPool: job.creditPool,
+    orgId: job.orgId,
     outputKey: view.status === 'succeeded' ? outputKeyFor(req.userId, view.id) : null,
   }
 }
