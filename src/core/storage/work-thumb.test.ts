@@ -7,7 +7,7 @@ import { WORK_THUMB_PX, writeWorkThumb } from './work-thumb'
 
 const owner = { userId: 'u1', jobId: '9e8d7c6b-5a49-4382-a716-152433445566' }
 const KEY = `outputs/u1/${owner.jobId}-thumb.webp`
-const FREE_KEY = `outputs/u1/${owner.jobId}-thumb-p2.webp`
+const FREE_KEY = `outputs/u1/${owner.jobId}-thumb-p2c.webp`
 
 // ARCHITECTURE §8.3「作品小图」: written next to the result, and never in the way of settling it.
 describe('writeWorkThumb', () => {

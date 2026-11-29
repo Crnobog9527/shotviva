@@ -50,7 +50,7 @@ describe('resolveJobFile', () => {
     const { userId, jobId, view, deps, r2 } = await finishedJob(FREE)
     expect(view).toMatchObject({ credit_pool: 'free', mark: 'corner', visibility: 'public' })
     const file = await resolveJobFile(deps, { userId, jobId, download: true })
-    const staged = `inputs/${userId}/downloads/${jobId}-marked-p2-white.jpg`
+    const staged = `inputs/${userId}/downloads/${jobId}-marked-p2c-white.jpg`
     expect(file.url).toContain(staged)
     expect(file.url).toContain(`shotviva-${jobId}.jpg`)
     expect((await sharp(r2.objects.get(staged)!.body).metadata()).format).toBe('jpeg')
@@ -60,7 +60,7 @@ describe('resolveJobFile', () => {
   it('keeps a free work watermarked after the owner becomes a paying member', async () => {
     const { userId, jobId, deps } = await finishedJob(FREE)
     await db.query('update public.profiles set credits = 30, paid_until = $2 where id = $1', [userId, memberUntil(30)])
-    expect((await resolveJobFile(deps, { userId, jobId, download: false })).url).toContain('-marked-p2-white.jpg')
+    expect((await resolveJobFile(deps, { userId, jobId, download: false })).url).toContain('-marked-p2c-white.jpg')
   })
 
   it('serves a paid work clean, private by default', async () => {

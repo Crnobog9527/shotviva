@@ -70,7 +70,7 @@ describe('POST /api/partner/generate: success', () => {
     const response = await handleGenerate(partnerRequest('/api/partner/generate', { method: 'POST', account: userId, idempotencyKey: randomUUID(), body: freeform }), deps)
     const body = await response.json()
     expect(body).toMatchObject({ status: 'succeeded', free_credits_remaining: 1 })
-    const key = `outputs/${userId}/${body.job_id}-protected-p2.jpg`
+    const key = `outputs/${userId}/${body.job_id}-protected-p2c.jpg`
     expect(body.image_url).toBe(`memory://get/${key}?expires=604800`)
     const copy = r2.objects.get(key)!.body
     expect(Buffer.from(copy).equals(Buffer.from(r2.objects.get(`outputs/${userId}/${body.job_id}.png`)!.body))).toBe(false)
@@ -92,7 +92,7 @@ describe('POST /api/partner/generate: success', () => {
     const body = await (await handleGenerate(partnerRequest('/api/partner/generate', { method: 'POST', account: userId, idempotencyKey: randomUUID(), body: freeform }), deps)).json()
     expect(body).toMatchObject({ status: 'succeeded' })
     expect((await db.query('select org_id, credit_pool from public.generation_jobs where id = $1', [body.job_id])).rows[0]).toEqual({ org_id: orgId, credit_pool: 'free' })
-    const key = `outputs/${userId}/${body.job_id}-protected-p2.jpg`
+    const key = `outputs/${userId}/${body.job_id}-protected-p2s.jpg`
     expect(body.image_url).toBe(`memory://get/${key}?expires=604800`)
     const sample = await applyWatermark(r2.objects.get(`outputs/${userId}/${body.job_id}.png`)!.body, 'sample')
     expect(Buffer.from(r2.objects.get(key)!.body).equals(Buffer.from(sample))).toBe(true)

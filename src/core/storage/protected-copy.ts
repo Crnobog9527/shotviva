@@ -14,7 +14,7 @@ import { applyWatermark } from './watermark'
 // (jobs/kept-inputs.ts workFileKeys). Sign the key you get; never sign a marked work's outputKey.
 // A clean work has no protected copy: use its outputKey.
 export async function protectedWorkCopy(store: ObjectStore, work: { id: string; userId: string; outputKey: string; mark: WorkMark }): Promise<string> {
-  const key = protectedCopyKeyFor(work.userId, work.id)
+  const key = protectedCopyKeyFor(work.userId, work.id, work.mark)
   await stageVariant(store, { sourceKey: work.outputKey, key, contentType: 'image/jpeg', make: (source) => applyWatermark(source, work.mark) })
   return key
 }

@@ -18,9 +18,10 @@ export type VariantSource = { id: string; outputKey: string; creditPool: 'free' 
 // whenever that changes: copies made before then are simply not found, so each work is rendered
 // once more with the new settings and stored under the new key, instead of serving stale bytes.
 // Free works moved to the protected copy (storage/protect) on 2026-11-22: 'p1'; to the corner mark
-// at full size on 2026-11-29: 'p2'. Older copies are never read again, only deleted with the work.
-const VERSION = { paid: 'v1', free: 'p2' } as const
-const ALL_VERSIONS = ['v1', 'p1', 'p2'] as const
+// at full size on 2026-11-29: 'p2c' (a public work is never an org work, so never a sample). Older
+// copies are never read again, only deleted with the work.
+const VERSION = { paid: 'v1', free: 'p2c' } as const
+const ALL_VERSIONS = ['v1', 'p1', 'p2c'] as const
 export const galleryVariantVersion = (pool: 'free' | 'paid'): string => VERSION[pool]
 
 // Next to the work's own output in the PRIVATE bucket (§8.3: user works never go in the public

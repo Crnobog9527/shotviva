@@ -36,7 +36,7 @@ describe('企业作品 file route', () => {
     const memory = createMemoryStore()
     memory.upload(`outputs/${STAFF}/${JOB}.png`, await png(2048, 2048), 'image/png')
     const url = await resolveOrgWorkFile({ db: db({ credit_pool: 'free' }), store: memory.store }, { user: OWNER, jobId: JOB, size: 'full', download: true })
-    const key = `outputs/${STAFF}/${JOB}-protected-p2.jpg`
+    const key = `outputs/${STAFF}/${JOB}-protected-p2s.jpg`
     expect(keyOf(url)).toBe(key)
     expect(url).toContain(`download=shotviva-${JOB}.jpg`)
     expect(await sharp(memory.objects.get(key)!.body).metadata()).toMatchObject({ width: 1600, height: 1600 })
@@ -75,9 +75,9 @@ describe('企业作品 file route', () => {
     const sharp = (await import('sharp')).default
     const { store } = createMemoryStore()
     const thumb = await sharp({ create: { width: 480, height: 600, channels: 3, background: '#888' } }).webp().toBuffer()
-    await store.put(`outputs/${STAFF}/${JOB}-thumb-p2.webp`, new Uint8Array(thumb), 'image/webp')
+    await store.put(`outputs/${STAFF}/${JOB}-thumb-p2s.webp`, new Uint8Array(thumb), 'image/webp')
     const url = await resolveOrgWorkFile({ db: db({ credit_pool: 'free' }), store }, { user: OWNER, jobId: JOB, size: 'tile', download: false })
-    expect(keyOf(url)).toBe(`outputs/${STAFF}/${JOB}-tile-p2.webp`)
+    expect(keyOf(url)).toBe(`outputs/${STAFF}/${JOB}-tile-p2s.webp`)
   })
 })
 

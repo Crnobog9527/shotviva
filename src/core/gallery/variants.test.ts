@@ -17,7 +17,7 @@ describe('gallery variants', () => {
     expect(galleryVariantKey('outputs/u.v/job', 960, 'v1')).toBe('outputs/u.v/job-gallery-v1-960.webp')
     // Free works are served from their marked copies (2026-11-29: p2), under keys of their own, so
     // an older copy (the 2026-11-22 tiled one) is never served again.
-    expect(galleryVariantKeysFor(work('free'))).toEqual([OUTPUT.replace('.png', '-gallery-p2-480.webp'), OUTPUT.replace('.png', '-gallery-p2-960.webp')])
+    expect(galleryVariantKeysFor(work('free'))).toEqual([OUTPUT.replace('.png', '-gallery-p2c-480.webp'), OUTPUT.replace('.png', '-gallery-p2c-960.webp')])
     expect(galleryVariantKeysFor(work('paid'))).toEqual([OUTPUT.replace('.png', '-gallery-v1-480.webp'), OUTPUT.replace('.png', '-gallery-v1-960.webp')])
     // Deleting a work removes every version, the retired ones included.
     expect(galleryVariantKeys(OUTPUT)).toEqual([

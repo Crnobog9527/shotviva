@@ -71,7 +71,7 @@ describe('no clean free path', { timeout: 60_000 }, () => {
       expect(Buffer.from(body).equals(original), key).toBe(false)
     }
     for (const body of bodies) expect(Buffer.from(body).equals(original)).toBe(false)
-    const display = memory.objects.get(signed.find((key) => key.endsWith('-marked-p2-white.jpg'))!)!.body
+    const display = memory.objects.get(signed.find((key) => key.endsWith('-marked-p2c-white.jpg'))!)!.body
     expect(await sharp(display).metadata()).toMatchObject({ format: 'jpeg', width: 2048, height: 2560 })
   })
 

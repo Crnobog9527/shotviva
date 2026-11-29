@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { toRpcError, type RpcClient } from '../billing/rpc'
 import { AppError, type ErrorCode } from '../errors'
+import { logger } from '../logger'
 import {
   createShareSchema,
   isWorkShareId,
@@ -88,5 +89,12 @@ export async function readWorkShare(client: RpcClient, shareId: string): Promise
   if (!isWorkShareId(shareId)) return null
   const data = await rpc(client, 'read_work_share', { p_share_id: shareId })
   if (data === null) return null
-  return toWorkShare(sharedRowSchema.parse(data))
+  // A row that does not parse (read_work_share before 2043 has no org_id) is no link: a 404, never
+  // a guess at which mark a free work carries.
+  const row = sharedRowSchema.safeParse(data)
+  if (!row.success) {
+    logger.warn('work_share.row_unreadable', { shareId })
+    return null
+  }
+  return toWorkShare(row.data)
 }

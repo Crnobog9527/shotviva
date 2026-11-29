@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { contentTypeOfKey, inputPreviewKeyFor, isKeptInputKey, isOwnInputKey, isStoreQrKey, keptInputKeyFor, newInputKey, newRequestImageKey, newStoreQrKey, outputKeyFor, workThumbKeyFor } from './keys'
+import { contentTypeOfKey, downloadVariantKeyFor, inputPreviewKeyFor, isKeptInputKey, isOwnInputKey, isStoreQrKey, keptInputKeyFor, newInputKey, newRequestImageKey, newStoreQrKey, outputKeyFor, protectedCopyKeyFor, workThumbKeyFor } from './keys'
 
 const USER = '0b6f3f0e-5d1c-4c47-9a49-6a3f6f8d2e11'
 const OTHER = '7d1e2c3b-0000-4000-8000-000000000000'
@@ -13,9 +13,9 @@ describe('storage keys', () => {
     // Under outputs/{user}/ so account deletion's prefix sweep takes it with the result.
     expect(inputPreviewKeyFor(USER, 'job-1')).toBe(`outputs/${USER}/job-1-input.webp`)
     expect(workThumbKeyFor(USER, 'job-1', null)).toBe(`outputs/${USER}/job-1-thumb.webp`)
-    // A marked work's list copy is the protected one (2026-11-29: -p2), under a key of its own.
-    expect(workThumbKeyFor(USER, 'job-1', 'corner')).toBe(`outputs/${USER}/job-1-thumb-p2.webp`)
-    expect(workThumbKeyFor(USER, 'job-1', 'sample')).toBe(`outputs/${USER}/job-1-thumb-p2.webp`)
+    // A marked work's list copy is the protected one, its key naming the mark (2026-11-29: p2c / p2s).
+    expect(workThumbKeyFor(USER, 'job-1', 'corner')).toBe(`outputs/${USER}/job-1-thumb-p2c.webp`)
+    expect(workThumbKeyFor(USER, 'job-1', 'sample')).toBe(`outputs/${USER}/job-1-thumb-p2s.webp`)
     expect(newRequestImageKey(USER)).toMatch(new RegExp(`^requests/${USER}/[0-9a-f-]{36}\\.jpg$`))
   })
 
@@ -59,7 +59,16 @@ describe('work tile keys', () => {
   it('keeps a free work\'s tile under its own key, and deletes every copy with the work', async () => {
     const { workTileKeyFor, workThumbKeysFor } = await import('./keys')
     expect(workTileKeyFor('u', 'j', null)).toBe('outputs/u/j-tile.webp')
-    expect(workTileKeyFor('u', 'j', 'corner')).toBe('outputs/u/j-tile-p2.webp')
-    expect(workThumbKeysFor('u', 'j')).toEqual(['outputs/u/j-thumb.webp', 'outputs/u/j-thumb-p2.webp', 'outputs/u/j-tile.webp', 'outputs/u/j-tile-p2.webp', 'outputs/u/j-thumb-p1.webp', 'outputs/u/j-tile-p1.webp'])
+    expect(workTileKeyFor('u', 'j', 'corner')).toBe('outputs/u/j-tile-p2c.webp')
+    expect(workThumbKeysFor('u', 'j')).toEqual(['outputs/u/j-thumb.webp', 'outputs/u/j-thumb-p2c.webp', 'outputs/u/j-thumb-p2s.webp', 'outputs/u/j-tile.webp', 'outputs/u/j-tile-p2c.webp', 'outputs/u/j-tile-p2s.webp', 'outputs/u/j-thumb-p1.webp', 'outputs/u/j-tile-p1.webp'])
+  })
+})
+
+describe('marked copies name their mark (2026-11-29)', () => {
+  it('never lets a corner copy and a sample share a key', () => {
+    expect(protectedCopyKeyFor('u', 'j', 'corner')).toBe('outputs/u/j-protected-p2c.jpg')
+    expect(protectedCopyKeyFor('u', 'j', 'sample')).toBe('outputs/u/j-protected-p2s.jpg')
+    expect(downloadVariantKeyFor('u', 'j', 'marked-white', 'corner')).not.toBe(downloadVariantKeyFor('u', 'j', 'marked-white', 'sample'))
+    expect(() => downloadVariantKeyFor('u', 'j', 'marked')).toThrow()
   })
 })

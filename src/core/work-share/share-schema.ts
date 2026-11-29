@@ -33,8 +33,9 @@ const itemSchema = z.object({
   job_id: z.uuid(),
   template_id: z.string(),
   credit_pool: z.enum(CREDIT_POOLS),
-  // The org whose credits paid (2043); absent before that migration.
-  org_id: z.uuid().nullable().optional(),
+  // The org whose credits paid (2043). Required: without it a promotion sample could not be told
+  // from a personal free work, so a row missing it is not served at all (share-store.ts).
+  org_id: z.uuid().nullable(),
   output_key: z.string().min(1),
   aspect_ratio: z.string().nullable(),
 })
@@ -77,7 +78,7 @@ export function toWorkShare(row: z.infer<typeof sharedRowSchema>): WorkShare {
       jobId: item.job_id,
       templateId: item.template_id,
       creditPool: item.credit_pool,
-      orgId: item.org_id ?? null,
+      orgId: item.org_id,
       outputKey: item.output_key,
       aspectRatio: item.aspect_ratio,
     })),

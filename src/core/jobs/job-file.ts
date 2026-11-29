@@ -81,7 +81,7 @@ function markOrThrow(mark: WorkMark | null): WorkMark {
 
 async function stage(store: ObjectStore, job: Job, variant: ImageVariant, mark: WorkMark | null): Promise<string> {
   const spec = VARIANTS[variant]
-  const key = downloadVariantKeyFor(job.userId, job.id, variant)
+  const key = downloadVariantKeyFor(job.userId, job.id, variant, mark)
   await stageVariant(store, { sourceKey: job.outputKey as string, key, contentType: spec.contentType, make: (source) => spec.make(source, mark) })
   return key
 }
@@ -100,7 +100,7 @@ export async function resolveJobPair(deps: PairDeps, req: { userId: string; jobI
     { key: white, name: `shotviva-${job.id}-white.jpg` },
     { key: transparent, name: `shotviva-${job.id}.png` },
   ]
-  const zip = { key: downloadVariantKeyFor(job.userId, job.id, free ? 'marked-both' : 'both'), name: `shotviva-${job.id}.zip`, files }
+  const zip = { key: downloadVariantKeyFor(job.userId, job.id, free ? 'marked-both' : 'both', mark), name: `shotviva-${job.id}.zip`, files }
   return { kind: 'redirect', url: await (deps.zip ?? signBatchZip)(zip) }
 }
 

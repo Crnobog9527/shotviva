@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createShareSchema, isWorkShareId, type WorkShare } from './share-schema'
+import { createShareSchema, isWorkShareId, sharedRowSchema, type WorkShare } from './share-schema'
 import { shareViewOf } from './share-view'
 
 const owner = '11111111-1111-4111-8111-111111111111'
@@ -55,5 +55,14 @@ describe('share requests', () => {
     expect(isWorkShareId('a'.repeat(32))).toBe(true)
     expect(isWorkShareId('A'.repeat(32))).toBe(false)
     expect(isWorkShareId('../etc')).toBe(false)
+  })
+})
+
+describe('a share row without org_id (read_work_share before 2043)', () => {
+  it('does not parse, so the link reads as missing instead of guessing a free work’s mark', () => {
+    const item = { job_id: '22222222-2222-4222-8222-222222222222', template_id: 'tpl', credit_pool: 'free', output_key: 'outputs/x.png', aspect_ratio: null }
+    const row = { id: 'a'.repeat(32), user_id: owner, title: null, note: null, show_before: false, created_at: '2026-11-29T00:00:00Z', ref: null }
+    expect(sharedRowSchema.safeParse({ ...row, items: [item] }).success).toBe(false)
+    expect(sharedRowSchema.safeParse({ ...row, items: [{ ...item, org_id: null }] }).success).toBe(true)
   })
 })

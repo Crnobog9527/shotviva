@@ -34,8 +34,8 @@ async function setup(pool: 'free' | 'paid', background?: string) {
 }
 
 const WHITE_KEY = `inputs/${USER}/downloads/${JOB}-white.jpg`
-const MARKED_KEY = `inputs/${USER}/downloads/${JOB}-marked-p2.png`
-const MARKED_WHITE = `inputs/${USER}/downloads/${JOB}-marked-p2-white.jpg`
+const MARKED_KEY = `inputs/${USER}/downloads/${JOB}-marked-p2c.png`
+const MARKED_WHITE = `inputs/${USER}/downloads/${JOB}-marked-p2c-white.jpg`
 
 describe('download files for a cut-out (白底 / 透明底)', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -118,7 +118,7 @@ describe('白底 + 透明 pair ZIP', () => {
     const archive = zip.mock.calls[0]?.[0] as unknown as { key: string; files: { key: string }[] }
     expect(archive.files.map((f) => f.key)).toEqual([MARKED_WHITE_KEY, MARKED_KEY])
     // Its own ZIP name: a pair packed before 2026-11-29 (the tiled mark) is never handed out again.
-    expect(archive.key).toBe(`inputs/${USER}/downloads/${JOB}-marked-p2-both.zip`)
+    expect(archive.key).toBe(`inputs/${USER}/downloads/${JOB}-marked-p2c-both.zip`)
     expect(await sharp(memory.objects.get(MARKED_WHITE_KEY)?.body).metadata()).toMatchObject({ format: 'jpeg', hasAlpha: false })
     expect(await sharp(memory.objects.get(MARKED_KEY)?.body).metadata()).toMatchObject({ format: 'png', hasAlpha: true })
   })
