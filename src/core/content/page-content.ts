@@ -101,6 +101,8 @@ export type PageBasics = {
 // demo is optional; `factsNote` says where the fact numbers come from (G4: verifiable).
 // `templates.defaultId`: the template the generator opens on when it is live, instead of the first
 // featured one (e.g. /transparent-background opens on the cut-out template). `compare`: an
+// `templates.source: 'category'`: list the page's categories' live templates, featured first, instead
+// of only the featured ones (the home page's flag). `compare`: an
 // optional H2 with one comparison table, right before the FAQ (SEO launch handbook 04-P1 H2-5).
 // A hero pair read live from a published template's covers (Owner 2026-11-25): the template's
 // current phone photo and result, so a cover changed in admin shows on the page once the
@@ -112,7 +114,7 @@ export type LandingParts = {
   // fallback for when that template is not live.
   liveHero?: LiveHeroPair
   factsNote: string
-  templates?: { heading: string; intro: string; categoryKeys: readonly [string, ...string[]]; defaultId?: string }
+  templates?: { heading: string; intro: string; categoryKeys: readonly [string, ...string[]]; defaultId?: string; source?: 'featured' | 'category' }
   compare?: { heading: string; intro: string; table: FaqTable }
   shoot?: ShootDemo
   edits?: EditCases
