@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { png } from '../../../../tests/fakes/images'
 import { createMemoryStore } from '../../../../tests/fakes/memory-store'
-import { applyWatermark } from '../../storage'
+import sharp from 'sharp'
+
+import { embedTrackingMark } from '../../storage/protect/tracking-mark'
 import { stageTrace, traceUpload } from './trace'
 
 const JOB = '5d6e7f80-91a2-4b3c-8d4e-5f6071829304'
@@ -27,6 +29,13 @@ function fakeDb() {
   return { db: { from: () => query, auth: { admin: { getUserById } } } as never, range }
 }
 
+// A free copy as made before 2026-11-29, tracking mark included: the ones the trace still reads.
+async function legacyCopy(image: Uint8Array): Promise<Uint8Array> {
+  const { data, info } = await sharp(image).resize(1080, 1080, { fit: 'inside' }).flatten({ background: '#fff' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  embedTrackingMark(new Uint8Array(data.buffer, data.byteOffset, data.length), info.width, info.height, JOB)
+  return new Uint8Array(await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).removeAlpha().jpeg({ quality: 86 }).toBuffer())
+}
+
 describe('水印追查', { timeout: 60_000 }, () => {
   it('stages only still images up to 20MB', async () => {
     const r2 = createMemoryStore()
@@ -38,7 +47,7 @@ describe('水印追查', { timeout: 60_000 }, () => {
   it('names the work and its owner from a free copy, then deletes the upload', async () => {
     const r2 = createMemoryStore()
     const key = `uploads-admin/trace/${UPLOAD}`
-    r2.upload(key, await applyWatermark(await png(1200, 1500), { jobId: JOB }), 'image/jpeg')
+    r2.upload(key, await legacyCopy(await png(1200, 1500)), 'image/jpeg')
     const { db, range } = fakeDb()
     const result = await traceUpload({ db, store: r2.store }, { uploadId: UPLOAD })
     expect(result).toMatchObject({ found: true, prefix: '5d6e7f8091a2', works: [{ jobId: JOB, userId: OWNER, ownerEmail: 'owner@example.com', creditPool: 'free', deleted: false }] })

@@ -39,7 +39,7 @@ async function finishedJob(profile: TestProfile) {
   // The tier decides the pool (1996): paid credits make a 2K work, free credits a 1K one.
   const resolution = profile.credits ? '2k' : '1k'
   const view = await runGeneration({ ...deps, provider: fakeProvider().provider }, { userId, source: 'web', templateId, inputKey, resolution })
-  const thumbKey = workThumbKeyFor(userId, view.id, view.credit_pool)
+  const thumbKey = workThumbKeyFor(userId, view.id, view.mark ?? null)
   return { userId, jobId: view.id, view, deps, r2, thumbKey, signed: `memory://get/${thumbKey}?expires=300` }
 }
 
@@ -50,7 +50,7 @@ describe('work thumbnails', () => {
     expect(await sharp(r2.objects.get(thumbKey)?.body).metadata()).toMatchObject({ format: 'webp', width: 480, height: 598 })
     expect(r2.objects.get(thumbKey)?.contentType).toBe('image/webp')
     expect(await resolveJobThumb(deps, { userId, jobId })).toBe(signed)
-    expect(await firstThumbUrls(() => r2.store, [{ id: jobId, userId, creditPool: 'paid' }])).toEqual(new Map([[jobId, signed]]))
+    expect(await firstThumbUrls(() => r2.store, [{ id: jobId, userId, creditPool: 'paid', orgId: null }])).toEqual(new Map([[jobId, signed]]))
   })
 
   it('protects a free work’s copy and leaves a paid work’s clean; the stored result stays clean', async () => {
@@ -59,7 +59,11 @@ describe('work thumbnails', () => {
     expect(free.view.credit_pool).toBe('free')
     expect(paid.view.credit_pool).toBe('paid')
     expect(free.thumbKey).not.toBe(paid.thumbKey)
-    const corner = (bytes?: Uint8Array) => sharp(bytes).extract({ left: 0, top: 0, width: 240, height: 300 }).raw().toBuffer()
+    // The corner mark sits bottom right.
+    const corner = async (bytes?: Uint8Array) => {
+      const { width = 0, height = 0 } = await sharp(bytes).metadata()
+      return sharp(bytes).extract({ left: width - 200, top: height - 60, width: 200, height: 60 }).raw().toBuffer()
+    }
     // Same provider image for both, so only the protection can differ.
     expect((await corner(free.r2.objects.get(free.thumbKey)?.body)).equals(await corner(paid.r2.objects.get(paid.thumbKey)?.body))).toBe(false)
     const full = (job: typeof free) => Buffer.from(job.r2.objects.get(`outputs/${job.userId}/${job.jobId}.png`)!.body)
@@ -70,7 +74,7 @@ describe('work thumbnails', () => {
     const { userId, jobId, deps, r2, thumbKey, signed } = await finishedJob(FREE)
     const settled = Buffer.from(r2.objects.get(thumbKey)!.body)
     r2.objects.delete(thumbKey)
-    expect((await firstThumbUrls(() => r2.store, [{ id: jobId, userId, creditPool: 'free' }])).size).toBe(0)
+    expect((await firstThumbUrls(() => r2.store, [{ id: jobId, userId, creditPool: 'free', orgId: null }])).size).toBe(0)
     expect(await resolveJobThumb(deps, { userId, jobId })).toBe(signed)
     expect(Buffer.from(r2.objects.get(thumbKey)!.body).equals(settled)).toBe(true)
   })

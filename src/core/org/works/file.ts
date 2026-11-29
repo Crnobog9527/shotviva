@@ -4,7 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { AppError } from '../../errors'
 import { logger } from '../../logger'
-import { workThumbKeyFor, workTileKeyFor, writeWorkTile, type ObjectStore } from '../../storage'
+import { protectedWorkCopy, workThumbKeyFor, workTileKeyFor, writeWorkTile, type ObjectStore } from '../../storage'
+import type { WorkMark } from '../../storage/rules'
 import { archiveThumbKey } from './archive'
 import { findOrgWork, type OrgWorkFile } from './reads'
 
@@ -19,22 +20,35 @@ type Request = { user: string; jobId: string; size: OrgWorkSize; download: boole
 // staff) for one of its works. Anything that is not a finished work of the org they are an active
 // member of is the same 404 as a missing one.
 // A list asks for the small copy and falls back to the full file when there is none. The full
-// file is the clean original; a free-pool work (none is expected: org credits are paid) only ever
-// gets its protected small copy, as everywhere else no clean free work is signed.
+// file is the clean original for a paid work; a free-pool work (made with the org's promotion
+// credits) is a sample (ARCHITECTURE §6.2): its full file is the protected sample copy, and an
+// archived one only ever has its protected small copy. No clean free work is signed.
 export async function resolveOrgWorkFile(deps: { db: SupabaseClient; store: ObjectStore }, req: Request): Promise<string> {
   const found = await findOrgWork(deps.db, req.user, req.jobId)
   if (!found) throw new AppError('NOT_FOUND', 'Not found')
   const work = await servedCopy(deps.store, found)
-  // A work of a deleted account (no maker), or one already copied for it, has its small copy in
-  // the archive (1971).
-  const thumb = work.userId ? workThumbKeyFor(work.userId, work.id, work.creditPool) : archiveThumbKey(work.outputKey)
-  const tile = req.size === 'tile' ? await tileOf(deps.store, work, thumb) : null
-  if (tile) return deps.store.presignGet(tile, { expiresInSeconds: SIGNED_GET_SECONDS })
-  if (work.creditPool === 'free' || (req.size !== 'full' && (await exists(deps.store, thumb)))) {
-    return deps.store.presignGet(thumb, { expiresInSeconds: SIGNED_GET_SECONDS })
-  }
-  const downloadName = req.download ? `shotviva-${work.id}.png` : undefined
-  return deps.store.presignGet(work.outputKey, { expiresInSeconds: SIGNED_GET_SECONDS, downloadName })
+  const mark = markOf(work)
+  if (mark && req.size === 'full' && work.userId) return signedSample(deps.store, { ...work, userId: work.userId }, mark, req.download)
+  const key = await smallOrFull(deps.store, work, req.size, mark)
+  const downloadName = key === work.outputKey && req.download ? `shotviva-${work.id}.png` : undefined
+  return deps.store.presignGet(key, { expiresInSeconds: SIGNED_GET_SECONDS, downloadName })
+}
+
+// The small copy a list asks for (the tile, else the list copy), or the clean original of a paid
+// work asked for in full or without a small copy. A work of a deleted account (no maker), or one
+// already copied for it, has its small copy in the archive (1971).
+async function smallOrFull(store: ObjectStore, work: OrgWorkFile, size: OrgWorkSize, mark: WorkMark | null): Promise<string> {
+  const thumb = work.userId ? workThumbKeyFor(work.userId, work.id, mark) : archiveThumbKey(work.outputKey)
+  const tile = size === 'tile' ? await tileOf(store, work, thumb) : null
+  if (tile) return tile
+  if (mark || (size !== 'full' && (await exists(store, thumb)))) return thumb
+  return work.outputKey
+}
+
+// A live promotion work's full picture: its protected sample (storage/protected-copy.ts).
+async function signedSample(store: ObjectStore, work: OrgWorkFile & { userId: string }, mark: WorkMark, download: boolean): Promise<string> {
+  const sample = await protectedWorkCopy(store, { id: work.id, userId: work.userId, outputKey: work.outputKey, mark })
+  return store.presignGet(sample, { expiresInSeconds: SIGNED_GET_SECONDS, downloadName: download ? `shotviva-${work.id}.jpg` : undefined })
 }
 
 // The tile copy of a live work (its maker's account exists): the one that is there, or one cut
@@ -43,10 +57,10 @@ export async function resolveOrgWorkFile(deps: { db: SupabaseClient; store: Obje
 // copy to cut from: the caller then answers the small copy or the full file as for 'thumb'.
 async function tileOf(store: ObjectStore, work: OrgWorkFile, thumb: string): Promise<string | null> {
   if (!work.userId) return null
-  const key = workTileKeyFor(work.userId, work.id, work.creditPool)
+  const key = workTileKeyFor(work.userId, work.id, markOf(work))
   if (await exists(store, key)) return key
   if (!(await exists(store, thumb))) return null
-  return (await writeWorkTile(store, { userId: work.userId, jobId: work.id, pool: work.creditPool })) ? key : null
+  return (await writeWorkTile(store, { userId: work.userId, jobId: work.id, mark: markOf(work) })) ? key : null
 }
 
 // Photos' company view, first screen: the signed tile address of each of these works that the
@@ -60,7 +74,7 @@ export async function signedOrgTiles(deps: { db: SupabaseClient; store: () => Ob
       jobIds.map(async (jobId) => {
         const work = await findOrgWork(deps.db, user, jobId)
         if (!work?.userId || work.archiveKey) return null
-        const key = workTileKeyFor(work.userId, work.id, work.creditPool)
+        const key = workTileKeyFor(work.userId, work.id, markOf(work))
         return (await exists(store, key)) ? ([jobId, await store.presignGet(key, { expiresInSeconds: SIGNED_GET_SECONDS })] as const) : null
       }),
     )
@@ -78,6 +92,11 @@ async function servedCopy(store: ObjectStore, found: OrgWorkFile): Promise<OrgWo
   if (!key || !(await exists(store, key))) return found
   if (found.creditPool === 'free' && !(await exists(store, archiveThumbKey(key)))) return found
   return { ...found, userId: null, outputKey: key }
+}
+
+// Every work here was paid with the org's credits, so a free-pool one is a promotion sample.
+function markOf(work: Pick<OrgWorkFile, 'creditPool'>): WorkMark | null {
+  return work.creditPool === 'free' ? 'sample' : null
 }
 
 async function exists(store: ObjectStore, key: string): Promise<boolean> {

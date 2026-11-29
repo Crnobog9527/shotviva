@@ -3,7 +3,8 @@ import 'server-only'
 import { logger } from '../logger'
 import { workThumbKeyFor, workTileKeyFor } from './keys'
 import type { ObjectStore } from './object-store'
-import { shouldWatermark, workThumbImage, workTileFromThumb } from './watermark'
+import type { WorkMark } from './rules'
+import { workThumbImage, workTileFromThumb } from './watermark'
 
 // ARCHITECTURE §8.3「作品小图」: lists show this instead of the full output (a 1K PNG is about
 // 1MB, a 2K one over 5MB; this is about 20KB). 480 on the short edge fills a Photos tile on a
@@ -19,11 +20,11 @@ const CACHE_CONTROL = 'private, max-age=31536000, immutable'
 
 // Never throws: a work without its small copy is shown from the full file (job-thumb.ts), which
 // must not turn a finished, paid result into an error.
-// pool: the work's credit_pool; a free work's copy is the protected one, under its own key.
-export async function writeWorkThumb(store: Pick<ObjectStore, 'put'>, input: { userId: string; jobId: string; bytes: Uint8Array; pool: 'free' | 'paid' }): Promise<boolean> {
+// mark: the work's mark (rules workMarkFor); a marked work's copy is the protected one, under its own key.
+export async function writeWorkThumb(store: Pick<ObjectStore, 'put'>, input: { userId: string; jobId: string; bytes: Uint8Array; mark: WorkMark | null }): Promise<boolean> {
   try {
-    const thumb = await workThumbImage(input.bytes, WORK_THUMB_PX, shouldWatermark(input.pool) ? { jobId: input.jobId } : null)
-    await store.put(workThumbKeyFor(input.userId, input.jobId, input.pool), thumb, 'image/webp', { cacheControl: CACHE_CONTROL })
+    const thumb = await workThumbImage(input.bytes, WORK_THUMB_PX, input.mark)
+    await store.put(workThumbKeyFor(input.userId, input.jobId, input.mark), thumb, 'image/webp', { cacheControl: CACHE_CONTROL })
     return true
   } catch (error) {
     logger.warn('work thumbnail not written', { jobId: input.jobId, error })
@@ -31,15 +32,15 @@ export async function writeWorkThumb(store: Pick<ObjectStore, 'put'>, input: { u
   }
 }
 
-type Copy = { userId: string; jobId: string; pool: 'free' | 'paid' }
+type Copy = { userId: string; jobId: string; mark: WorkMark | null }
 
 // The list copy and the tile copy of a new work, the tile cut from the list copy (one decode of
 // the full output, and the tile inherits a free work's protection). Never throws.
 export async function writeWorkCopies(store: Pick<ObjectStore, 'put'>, input: Copy & { bytes: Uint8Array }): Promise<boolean> {
   try {
-    const thumb = await workThumbImage(input.bytes, WORK_THUMB_PX, shouldWatermark(input.pool) ? { jobId: input.jobId } : null)
+    const thumb = await workThumbImage(input.bytes, WORK_THUMB_PX, input.mark)
     await Promise.all([
-      store.put(workThumbKeyFor(input.userId, input.jobId, input.pool), thumb, 'image/webp', { cacheControl: CACHE_CONTROL }),
+      store.put(workThumbKeyFor(input.userId, input.jobId, input.mark), thumb, 'image/webp', { cacheControl: CACHE_CONTROL }),
       putTile(store, input, thumb),
     ])
     return true
@@ -53,7 +54,7 @@ export async function writeWorkCopies(store: Pick<ObjectStore, 'put'>, input: Co
 // Never throws.
 export async function writeWorkTile(store: Pick<ObjectStore, 'put' | 'get'>, input: Copy): Promise<boolean> {
   try {
-    await putTile(store, input, await store.get(workThumbKeyFor(input.userId, input.jobId, input.pool)))
+    await putTile(store, input, await store.get(workThumbKeyFor(input.userId, input.jobId, input.mark)))
     return true
   } catch (error) {
     logger.warn('work tile not written', { jobId: input.jobId, error })
@@ -62,5 +63,5 @@ export async function writeWorkTile(store: Pick<ObjectStore, 'put' | 'get'>, inp
 }
 
 async function putTile(store: Pick<ObjectStore, 'put'>, input: Copy, thumb: Uint8Array): Promise<void> {
-  await store.put(workTileKeyFor(input.userId, input.jobId, input.pool), await workTileFromThumb(thumb, WORK_TILE_PX), 'image/webp', { cacheControl: CACHE_CONTROL })
+  await store.put(workTileKeyFor(input.userId, input.jobId, input.mark), await workTileFromThumb(thumb, WORK_TILE_PX), 'image/webp', { cacheControl: CACHE_CONTROL })
 }

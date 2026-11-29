@@ -33,7 +33,7 @@ export async function shareItems(locale: Locale, view: WorkShareView): Promise<S
     beforeUrl: work.beforeUrl,
     alt: t('workAlt', { name: work.templateName }),
     caption: work.templateName,
-    notes: [work.watermarked ? t('demo') : null, view.showBefore && !work.beforeUrl ? t('noBefore') : null].filter((note): note is string => note !== null),
+    notes: [work.mark ? t(work.mark === 'sample' ? 'sample' : 'demo') : null, view.showBefore && !work.beforeUrl ? t('noBefore') : null].filter((note): note is string => note !== null),
   }))
 }
 

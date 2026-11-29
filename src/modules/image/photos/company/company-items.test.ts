@@ -13,7 +13,7 @@ const row = (id: string, userId: string | null, extra: Partial<CompanyPhoto> = {
 })
 const job = (id: string): Job => ({
   id, userId: ME, module: 'image', templateId: 'pure-white', parentJobId: null, inputs: { aspect_ratio: '1:1', resolution: '2k' },
-  provider: 'openai', source: 'web', idempotencyKey: null, status: 'succeeded', creditPool: 'paid', visibility: 'private',
+  provider: 'openai', source: 'web', idempotencyKey: null, status: 'succeeded', creditPool: 'paid', orgId: null, visibility: 'private',
   creditsCost: 4, outputKey: `outputs/${ME}/${id}.png`, errorCode: null, createdAt: new Date('2026-11-28T06:00:00Z'), finishedAt: null, deletedAt: null,
 })
 const deps = (own: Job[]) => ({

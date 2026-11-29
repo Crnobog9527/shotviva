@@ -3,7 +3,8 @@ import 'server-only'
 import type { RpcClient } from '../billing/rpc'
 import { AppError } from '../errors'
 import { logger } from '../logger'
-import { inputPreviewKeyFor, protectedWorkCopy, shouldWatermark, type ObjectStore } from '../storage'
+import { inputPreviewKeyFor, protectedWorkCopy, type ObjectStore } from '../storage'
+import { workMarkFor } from '../storage/rules'
 import type { SharedItem, WorkShare } from './share-schema'
 import { readWorkShare } from './share-store'
 
@@ -21,12 +22,13 @@ export const isShareImageSide = (value: string): value is ShareImageSide => valu
 type Deps = { db: RpcClient; store: ObjectStore }
 
 // The result as anyone but its owner may see it. A free work is never served clean: it is the
-// free-work protected copy (protectedWorkCopy: at most 1080px, tiled mark, label and tracking
-// mark), made the first time it is asked for and kept and deleted with the work, then signed. A
-// paid work is the clean file.
+// free-work protected copy (protectedWorkCopy: the corner mark at full size, or a promotion
+// sample), made the first time it is asked for and kept and deleted with the work, then signed.
+// A paid work is the clean file.
 async function protectedResultKey(store: ObjectStore, ownerId: string, item: SharedItem): Promise<string> {
-  if (!shouldWatermark(item.creditPool)) return item.outputKey
-  return protectedWorkCopy(store, { id: item.jobId, userId: ownerId, outputKey: item.outputKey })
+  const mark = workMarkFor(item)
+  if (!mark) return item.outputKey
+  return protectedWorkCopy(store, { id: item.jobId, userId: ownerId, outputKey: item.outputKey, mark })
 }
 
 // The photo the work was made from: the 768px, metadata-free preview (T32), never the upload

@@ -1,7 +1,8 @@
 import 'server-only'
 
 import { logger } from '../logger'
-import { galleryImage, shouldWatermark, type ObjectStore } from '../storage'
+import { galleryImage, type ObjectStore } from '../storage'
+import { workMarkFor } from '../storage/rules'
 
 // The gallery's ready-made copies of a work (ARCHITECTURE §9 第 9 条): one WebP per size the
 // gallery asks for, made once when the work is approved, so the image route only reads a small
@@ -16,10 +17,11 @@ export type VariantSource = { id: string; outputKey: string; creditPool: 'free' 
 // The version of what galleryImage draws (size rule, protection, WebP quality), per pool. Bump it
 // whenever that changes: copies made before then are simply not found, so each work is rendered
 // once more with the new settings and stored under the new key, instead of serving stale bytes.
-// Free works moved to the protected copy (storage/protect) on 2026-11-22: 'p1'; their 'v1' copies
-// (a small corner mark only) are never read again, only deleted with the work.
-const VERSION = { paid: 'v1', free: 'p1' } as const
-const ALL_VERSIONS = ['v1', 'p1'] as const
+// Free works moved to the protected copy (storage/protect) on 2026-11-22: 'p1'; to the corner mark
+// at full size on 2026-11-29: 'p2c' (a public work is never an org work, so never a sample). Older
+// copies are never read again, only deleted with the work.
+const VERSION = { paid: 'v1', free: 'p2c' } as const
+const ALL_VERSIONS = ['v1', 'p1', 'p2c'] as const
 export const galleryVariantVersion = (pool: 'free' | 'paid'): string => VERSION[pool]
 
 // Next to the work's own output in the PRIVATE bucket (§8.3: user works never go in the public
@@ -52,7 +54,8 @@ export async function storeGalleryVariants(
   ready: Partial<Record<GalleryWidth, Uint8Array>> = {},
 ): Promise<boolean> {
   try {
-    const mark = shouldWatermark(work.creditPool) ? { jobId: work.id } : null
+    // A public work is never an org work (1941), so a free one carries the corner mark.
+    const mark = workMarkFor({ creditPool: work.creditPool })
     const version = galleryVariantVersion(work.creditPool)
     for (const width of GALLERY_WIDTHS) {
       const body = ready[width] ?? (await galleryImage(original, width, mark))

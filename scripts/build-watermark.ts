@@ -1,11 +1,13 @@
 // Renders the free-work marks once, on a machine with fonts, into PNGs embedded as base64.
 // Vercel's function image has no usable system fonts, so rendering SVG <text> at request time
 // would come out blank; compositing pre-rendered bitmaps does not depend on fonts.
-//   - the tile: "Made with Shotviva", white fill over a faint dark stroke (paint-order stroke),
-//     drawn at full opacity; the request side scales it, repeats it on the −30° grid and sets
-//     the opacity (src/core/storage/protect/visible-mark.ts);
-//   - the label: 「仅供演示 · 未授权商用」 over "Demo only · Not licensed for commercial use",
-//     right-aligned, white with a soft dark halo, for the bottom-right corner.
+// The two marks (Owner 2026-11-29, ARCHITECTURE §6.2「免费作品保护」):
+//   - corner: "Made with Shotviva", white with a soft dark halo, for a personal free work's
+//     bottom-right corner (src/core/storage/protect/visible-mark.ts scales it and sets the opacity);
+//   - sample label: 「样片 · 未授权商用」 over "Sample · Not licensed for commercial use",
+//     right-aligned, the same halo, for an org promotion work's bottom-right corner;
+//   - sample centre: 「样片」 and "SAMPLE" under "Shotviva", centred, white over a faint dark
+//     stroke, drawn once in the middle of a promotion work at a low opacity.
 // Chinese needs a CJK face: Hiragino Sans GB / PingFang ship with macOS; the text is rasterised
 // here, so no font file ever leaves the build machine or reaches a served image as a font.
 // Run: pnpm tsx scripts/build-watermark.ts
@@ -13,70 +15,73 @@ import { writeFileSync } from 'node:fs'
 
 import sharp from 'sharp'
 
-const TILE_TEXT = 'Made with Shotviva'
-const LABEL_ZH = '仅供演示 · 未授权商用'
-const LABEL_EN = 'Demo only · Not licensed for commercial use'
+const CORNER_TEXT = 'Made with Shotviva'
+const LABEL_ZH = '样片 · 未授权商用'
+const LABEL_EN = 'Sample · Not licensed for commercial use'
+const CENTRE_TOP = 'Shotviva'
+const CENTRE_MAIN = '样片 SAMPLE'
 
-// The tile's font size in pixels; the request side scales the bitmap to 4% of the image width.
-const TILE_FONT = 100
-// Stroke width ÷ font size: 0.16% of the width ÷ 4% of the width.
-const TILE_STROKE = TILE_FONT * 0.04
-// Stroke opacity ≈ 0.7 × the fill's (both are scaled together at request time).
-const TILE_STROKE_OPACITY = 0.7
 const LATIN = 'Helvetica Neue, Helvetica, Arial, sans-serif'
 const CJK = 'Hiragino Sans GB, PingFang SC, STHeiti, sans-serif'
-
-// Generous canvas; trimmed afterwards. The baseline-left anchor is tracked through the trim.
 const PAD = 40
-const TILE_W = 1400
-const TILE_H = TILE_FONT * 2
-const BASELINE = PAD + TILE_FONT
 
-const tileSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE_W}" height="${TILE_H}">
-  <text x="${PAD}" y="${BASELINE}" font-family="${LATIN}" font-size="${TILE_FONT}" font-weight="600"
-    fill="#ffffff" stroke="#000000" stroke-opacity="${TILE_STROKE_OPACITY}" stroke-width="${TILE_STROKE}"
-    stroke-linejoin="round" paint-order="stroke">${TILE_TEXT}</text>
-</svg>`
-
-// The label's two lines share one font size (the request side scales the bitmap so a line is
-// ≈ 3.2% of the width); right-aligned so the corner margin holds for both.
-const LABEL_FONT = 64
-const LABEL_W = 2800
-const LABEL_H = Math.round(LABEL_FONT * 2.9)
-const labelSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_W}" height="${LABEL_H}">
-  <defs>
-    <filter id="halo" x="-10%" y="-40%" width="120%" height="180%">
+const halo = `<filter id="halo" x="-10%" y="-40%" width="120%" height="180%">
       <feGaussianBlur in="SourceAlpha" stdDeviation="4.5"/>
       <feComponentTransfer><feFuncA type="linear" slope="0.6"/></feComponentTransfer>
       <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
+    </filter>`
+
+// The corner mark's font size in pixels; the request side scales it to 2.4% of the width.
+const CORNER_FONT = 64
+const cornerSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="${CORNER_FONT * 2}">
+  <defs>${halo}</defs>
+  <g filter="url(#halo)" fill="#ffffff" font-weight="600" text-anchor="end">
+    <text x="${1400 - PAD}" y="${PAD + CORNER_FONT}" font-family="${LATIN}" font-size="${CORNER_FONT}">${CORNER_TEXT}</text>
+  </g>
+</svg>`
+
+// The sample label's two lines share one font size (scaled so a line is ≈ 3.2% of the width).
+const LABEL_FONT = 64
+const LABEL_W = 2800
+const labelSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_W}" height="${Math.round(LABEL_FONT * 2.9)}">
+  <defs>${halo}</defs>
   <g filter="url(#halo)" fill="#ffffff" fill-opacity="0.94" font-weight="600" text-anchor="end">
     <text x="${LABEL_W - PAD}" y="${PAD + LABEL_FONT}" font-family="${CJK}" font-size="${LABEL_FONT}">${LABEL_ZH}</text>
     <text x="${LABEL_W - PAD}" y="${PAD + LABEL_FONT * 2.2}" font-family="${LATIN}" font-size="${LABEL_FONT * 0.82}">${LABEL_EN}</text>
   </g>
 </svg>`
 
+// The centre mark, drawn large; the request side scales its width to 46% of the picture's.
+const CENTRE_FONT = 220
+const CENTRE_W = 2400
+const centreSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CENTRE_W}" height="${Math.round(CENTRE_FONT * 2.2)}">
+  <g fill="#ffffff" stroke="#000000" stroke-opacity="0.7" stroke-width="${CENTRE_FONT * 0.04}" stroke-linejoin="round"
+    paint-order="stroke" font-weight="700" text-anchor="middle">
+    <text x="${CENTRE_W / 2}" y="${PAD + CENTRE_FONT * 0.55}" font-family="${LATIN}" font-size="${CENTRE_FONT * 0.5}">${CENTRE_TOP}</text>
+    <text x="${CENTRE_W / 2}" y="${PAD + CENTRE_FONT * 1.55}" font-family="${CJK}" font-size="${CENTRE_FONT}">${CENTRE_MAIN}</text>
+  </g>
+</svg>`
+
 async function trimmed(svg: string) {
   const { data, info } = await sharp(Buffer.from(svg)).png().trim({ threshold: 1 }).toBuffer({ resolveWithObject: true })
   const png = await sharp(data).png({ compressionLevel: 9 }).toBuffer()
-  return { png, width: info.width, height: info.height, left: -(info.trimOffsetLeft ?? 0), top: -(info.trimOffsetTop ?? 0) }
+  return { png, width: info.width, height: info.height }
 }
 
 async function main() {
-  const tile = await trimmed(tileSvg)
+  const corner = await trimmed(cornerSvg)
   const label = await trimmed(labelSvg)
+  const centre = await trimmed(centreSvg)
   const target = new URL('../src/core/storage/protect/mark-assets.generated.ts', import.meta.url)
   writeFileSync(
     target,
     `// Generated by scripts/build-watermark.ts — do not edit by hand.\n` +
-      `// tile: the font size it was drawn at and where its baseline-left anchor sits in the bitmap.\n` +
-      `export const MARK_TILE = {\n  font: ${TILE_FONT},\n  anchorX: ${PAD - tile.left},\n  anchorY: ${BASELINE - tile.top},\n` +
-      `  png: '${tile.png.toString('base64')}',\n}\n\n` +
-      `// label: the font size of its (Chinese) first line.\n` +
-      `export const MARK_LABEL = {\n  font: ${LABEL_FONT},\n  png: '${label.png.toString('base64')}',\n}\n`,
+      `// font: the size the (first) line was drawn at, so the request side can scale it.\n` +
+      `export const MARK_CORNER = {\n  font: ${CORNER_FONT},\n  png: '${corner.png.toString('base64')}',\n}\n\n` +
+      `export const MARK_SAMPLE_LABEL = {\n  font: ${LABEL_FONT},\n  png: '${label.png.toString('base64')}',\n}\n\n` +
+      `export const MARK_SAMPLE_CENTRE = {\n  png: '${centre.png.toString('base64')}',\n}\n`,
   )
-  process.stdout.write(`tile ${tile.width}x${tile.height} (${tile.png.length} B), label ${label.width}x${label.height} (${label.png.length} B)\n`)
+  process.stdout.write(`corner ${corner.width}x${corner.height}, label ${label.width}x${label.height}, centre ${centre.width}x${centre.height}\n`)
 }
 
 void main()

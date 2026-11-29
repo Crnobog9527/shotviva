@@ -34,7 +34,8 @@ async function setup(pool: 'free' | 'paid', background?: string) {
 }
 
 const WHITE_KEY = `inputs/${USER}/downloads/${JOB}-white.jpg`
-const MARKED_KEY = `inputs/${USER}/downloads/${JOB}-marked-p1.png`
+const MARKED_KEY = `inputs/${USER}/downloads/${JOB}-marked-p2c.png`
+const MARKED_WHITE = `inputs/${USER}/downloads/${JOB}-marked-p2c-white.jpg`
 
 describe('download files for a cut-out (白底 / 透明底)', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -57,10 +58,11 @@ describe('download files for a cut-out (白底 / 透明底)', () => {
     expect(memory.objects.size).toBe(1)
   })
 
-  it('free 白底: the marked JPEG on white, as before, named -white.jpg', async () => {
-    const { resolve } = await setup('free', 'transparent')
+  it('free 白底: the marked JPEG on white, staged and signed, named -white.jpg', async () => {
+    const { memory, resolve } = await setup('free', 'transparent')
     const file = await resolve({ background: 'white' })
-    expect(file).toMatchObject({ kind: 'bytes', contentType: 'image/jpeg', filename: `shotviva-${JOB}-white.jpg` })
+    expect(file).toEqual({ kind: 'redirect', url: `memory://get/${MARKED_WHITE}?expires=300&download=shotviva-${JOB}-white.jpg` })
+    expect(await sharp(memory.objects.get(MARKED_WHITE)?.body).metadata()).toMatchObject({ format: 'jpeg', width: 400, height: 300 })
   })
 
   it('free 透明底: the same mark on a PNG with alpha, staged and signed', async () => {
@@ -74,8 +76,9 @@ describe('download files for a cut-out (白底 / 透明底)', () => {
     const opaque = await setup('paid', 'opaque')
     expect(await opaque.resolve({ background: 'white' })).toEqual({ kind: 'redirect', url: `memory://get/${OUTPUT}?expires=300&download=shotviva-${JOB}.png` })
     const plain = await setup('free', 'transparent')
-    expect(await plain.resolve({ download: false })).toMatchObject({ kind: 'bytes', filename: `shotviva-${JOB}.jpg` })
-    expect(plain.memory.objects.size).toBe(1)
+    expect(await plain.resolve({ download: false })).toEqual({ kind: 'redirect', url: `memory://get/${MARKED_WHITE}?expires=300` })
+    expect(await plain.resolve({ download: true })).toEqual({ kind: 'redirect', url: `memory://get/${MARKED_WHITE}?expires=300&download=shotviva-${JOB}.jpg` })
+    expect(plain.memory.objects.size).toBe(2)
   })
 
   it('honours the choice when the record is unknown (the browser found the transparency)', async () => {
@@ -86,7 +89,7 @@ describe('download files for a cut-out (白底 / 透明底)', () => {
 })
 
 describe('白底 + 透明 pair ZIP', () => {
-  const MARKED_WHITE_KEY = `inputs/${USER}/downloads/${JOB}-marked-p1-white.jpg`
+  const MARKED_WHITE_KEY = MARKED_WHITE
   const BOTH_KEY = `inputs/${USER}/downloads/${JOB}-both.zip`
 
   async function pair(pool: 'free' | 'paid', background?: string) {
@@ -114,8 +117,8 @@ describe('白底 + 透明 pair ZIP', () => {
     const { memory, zip } = await pair('free', 'transparent')
     const archive = zip.mock.calls[0]?.[0] as unknown as { key: string; files: { key: string }[] }
     expect(archive.files.map((f) => f.key)).toEqual([MARKED_WHITE_KEY, MARKED_KEY])
-    // Its own ZIP name: a pair packed before 2026-11-22 (corner mark only) is never handed out again.
-    expect(archive.key).toBe(`inputs/${USER}/downloads/${JOB}-marked-p1-both.zip`)
+    // Its own ZIP name: a pair packed before 2026-11-29 (the tiled mark) is never handed out again.
+    expect(archive.key).toBe(`inputs/${USER}/downloads/${JOB}-marked-p2c-both.zip`)
     expect(await sharp(memory.objects.get(MARKED_WHITE_KEY)?.body).metadata()).toMatchObject({ format: 'jpeg', hasAlpha: false })
     expect(await sharp(memory.objects.get(MARKED_KEY)?.body).metadata()).toMatchObject({ format: 'png', hasAlpha: true })
   })

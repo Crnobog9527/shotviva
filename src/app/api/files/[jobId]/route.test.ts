@@ -45,14 +45,13 @@ describe('GET /api/files/[jobId]', () => {
     expect(mocks.recordJobDownload).not.toHaveBeenCalled()
   })
 
-  it('streams watermarked bytes, as an attachment on ?download=1', async () => {
-    mocks.resolveJobFile.mockResolvedValue({ kind: 'bytes', body: new Uint8Array([1, 2]), contentType: 'image/jpeg', filename: 'shotviva-j1.jpg' })
+  it('records an explicit download with the caller’s IP, and still redirects', async () => {
+    mocks.resolveJobFile.mockResolvedValue({ kind: 'redirect', url: 'https://r2.example/marked' })
     const response = await call('?download=1')
     expect(mocks.resolveJobFile).toHaveBeenCalledWith(expect.anything(), { userId: 'u1', jobId: 'j1', download: true })
-    expect(response.headers.get('content-type')).toBe('image/jpeg')
+    expect(response.status).toBe(302)
     // Dispute evidence (T82): an explicit download is noted with the caller's IP.
     expect(mocks.recordJobDownload).toHaveBeenCalledWith(expect.anything(), { userId: 'u1', jobId: 'j1', ip: '203.0.113.7' })
-    expect(response.headers.get('content-disposition')).toBe('attachment; filename="shotviva-j1.jpg"')
   })
 
   it('passes a cut-out’s 白底 / 透明底 choice on, records the click once, and drops unknown values', async () => {

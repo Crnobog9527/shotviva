@@ -33,12 +33,24 @@ export const INPUT_PREVIEW_PX = 768
 
 export { MATTE_DARK, MATTE_WHITE, matteCss, matteFor, type Matte } from './alpha-matte'
 
-// Every copy of a free work that leaves the server has its long edge capped here (Owner
-// 2026-11-22, storage/protect): about a phone screen, too small for print or a menu board. The
-// browser reads it to say what a free download really is.
-export const FREE_MAX_EDGE = 1080
+// How a work's copies are marked (Owner 2026-11-29, ARCHITECTURE §6.2「免费作品保护」), decided by
+// the work alone, never by its owner's membership: a paid work is never marked; a free-pool work is
+// marked 'corner' (a personal free work: "Made with Shotviva" in the corner, full size) or 'sample'
+// (made with an org's promotion credits, org_id set at insert: a 1600 px sample with a centre mark
+// and the 「样片 · 未授权商用」 label). Client-safe: the views read it to label a work.
+export type WorkMark = 'corner' | 'sample'
+// orgId: required wherever an org work can reach (public gallery works are never org works, 1941).
+export type MarkedWork = { creditPool: 'free' | 'paid' | null | undefined; orgId?: string | null }
 
-// The long edge of the file a work's download gives: the tier's size, capped for a free work.
-export function savedLongEdge(pool: 'free' | 'paid' | null | undefined, px: number): number {
-  return pool === 'free' && px > FREE_MAX_EDGE ? FREE_MAX_EDGE : px
+export function workMarkFor(work: MarkedWork): WorkMark | null {
+  if (work.creditPool !== 'free') return null
+  return work.orgId ? 'sample' : 'corner'
+}
+
+// A sample's long edge never passes this (the corner copy is the work's own size).
+export const SAMPLE_MAX_EDGE = 1600
+
+// The long edge of the file a work's download gives: the tier's size, capped for a sample.
+export function savedLongEdge(mark: WorkMark | null, px: number): number {
+  return mark === 'sample' && px > SAMPLE_MAX_EDGE ? SAMPLE_MAX_EDGE : px
 }

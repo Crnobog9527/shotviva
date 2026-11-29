@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { AppError } from '../errors'
 import { galleryVariantKeys } from '../gallery/variants'
 import { logger } from '../logger'
-import { copyBackKeptInputs, DOWNLOAD_VARIANTS, downloadVariantKeyFor, inputPreviewKeyFor, protectedCopyKeyFor, retiredVariantKeysFor, workThumbKeysFor, type ObjectStore } from '../storage'
+import { copyBackKeptInputs, downloadVariantKeysFor, inputPreviewKeyFor, protectedCopyKeysFor, retiredProtectedCopyKeyFor, retiredVariantKeysFor, workThumbKeysFor, type ObjectStore } from '../storage'
 import { EDIT_TEMPLATE_ID } from '../templates/edit-params'
 import { keptSlotIndex, storedSlotOrder } from '../templates/image-slots'
 import type { Job } from './job-schema'
@@ -57,12 +57,13 @@ export async function photosForAgain(store: ObjectStore, job: Job): Promise<Agai
 // gallery's copies (§9 第 9 条; only approved works have them). For deleting one work; account
 // deletion clears both user prefixes.
 export function workFileKeys(job: Pick<Job, 'id' | 'userId' | 'outputKey' | 'inputs'>): string[] {
-  const staged = DOWNLOAD_VARIANTS.map((variant) => downloadVariantKeyFor(job.userId, job.id, variant))
+  const staged = downloadVariantKeysFor(job.userId, job.id)
   const gallery = job.outputKey ? galleryVariantKeys(job.outputKey) : []
   return [
     ...(job.outputKey ? [job.outputKey] : []),
     ...workThumbKeysFor(job.userId, job.id),
-    protectedCopyKeyFor(job.userId, job.id),
+    ...protectedCopyKeysFor(job.userId, job.id),
+    retiredProtectedCopyKeyFor(job.userId, job.id),
     inputPreviewKeyFor(job.userId, job.id),
     ...keptInputsOf(job),
     ...staged,

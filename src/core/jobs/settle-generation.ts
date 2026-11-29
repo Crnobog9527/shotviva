@@ -10,6 +10,7 @@ import { keepJobInputs, opaquePng, writeWorkCopies, type ObjectStore } from '../
 import { classifyFailure, GenerationFailure, type FailureStage } from './generation-failure'
 import { keepsAlpha } from './job-background'
 import { estimatedRouterCost, jobCostUsd } from './job-cost'
+import { workMarkFor } from '../storage/rules'
 import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
 import { confirmJob, refundJob, type JobCost } from './settlement'
@@ -114,7 +115,7 @@ async function storeOutput(deps: SettleDeps, job: Job, output: { key: string; by
   const [, kept] = await Promise.all([
     deps.store.put(output.key, output.bytes, output.contentType),
     keepJobInputs(deps.store, owner, inputKeys),
-    writeWorkCopies(deps.store, { ...owner, bytes: output.bytes, pool: job.creditPool }),
+    writeWorkCopies(deps.store, { ...owner, bytes: output.bytes, mark: workMarkFor(job) }),
   ])
   return kept
 }

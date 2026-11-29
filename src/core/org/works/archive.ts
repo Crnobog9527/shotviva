@@ -79,7 +79,7 @@ async function keepWork(store: ObjectStore, userId: string, row: Pair) {
 type Pair = z.infer<typeof pairs>[number]
 
 async function keepPaidThumb(store: ObjectStore, userId: string, row: Pair) {
-  const thumb = workThumbKeyFor(userId, row.job_id, 'paid')
+  const thumb = workThumbKeyFor(userId, row.job_id, null)
   try {
     if (await store.head(thumb)) await store.copy(thumb, archiveThumbKey(row.archive_key))
   } catch {
@@ -90,9 +90,9 @@ async function keepPaidThumb(store: ObjectStore, userId: string, row: Pair) {
 async function keepFreeThumb(store: ObjectStore, userId: string, row: Pair) {
   const target = archiveThumbKey(row.archive_key)
   if (await store.head(target)) return
-  const thumb = workThumbKeyFor(userId, row.job_id, 'free')
+  const thumb = workThumbKeyFor(userId, row.job_id, 'sample')
   if (!(await store.head(thumb))) {
-    const made = await writeWorkThumb(store, { userId, jobId: row.job_id, bytes: await store.get(row.archive_key), pool: 'free' })
+    const made = await writeWorkThumb(store, { userId, jobId: row.job_id, bytes: await store.get(row.archive_key), mark: 'sample' })
     if (!made) throw new Error(`protected copy of ${row.job_id} not made`)
   }
   await store.copy(thumb, target)
