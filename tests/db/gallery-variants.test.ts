@@ -78,8 +78,8 @@ describe('gallery copies', () => {
     for (const w of [free, paid]) expect(hasVariants(r2, w)).toEqual([true, true])
     const [small, large] = galleryVariantKeysFor(free).map((key) => r2.objects.get(key)!.body)
     expect(await sharp(small).metadata()).toMatchObject({ format: 'webp', width: 480 })
-    // A free work's large copy is capped at 1080 on the long edge (protected copy).
-    expect(await sharp(large).metadata()).toMatchObject({ format: 'webp', width: 864, height: 1080 })
+    // A free work's large copy keeps its size (the corner mark only, 2026-11-29).
+    expect(await sharp(large).metadata()).toMatchObject({ format: 'webp', width: 960, height: 1200 })
 
     expect(await decide(r2, [free.id], 'rejected')).toBe(1)
     expect(hasVariants(r2, free)).toEqual([false, false])

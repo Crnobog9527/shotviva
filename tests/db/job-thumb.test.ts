@@ -59,7 +59,11 @@ describe('work thumbnails', () => {
     expect(free.view.credit_pool).toBe('free')
     expect(paid.view.credit_pool).toBe('paid')
     expect(free.thumbKey).not.toBe(paid.thumbKey)
-    const corner = (bytes?: Uint8Array) => sharp(bytes).extract({ left: 0, top: 0, width: 240, height: 300 }).raw().toBuffer()
+    // The corner mark sits bottom right.
+    const corner = async (bytes?: Uint8Array) => {
+      const { width = 0, height = 0 } = await sharp(bytes).metadata()
+      return sharp(bytes).extract({ left: width - 200, top: height - 60, width: 200, height: 60 }).raw().toBuffer()
+    }
     // Same provider image for both, so only the protection can differ.
     expect((await corner(free.r2.objects.get(free.thumbKey)?.body)).equals(await corner(paid.r2.objects.get(paid.thumbKey)?.body))).toBe(false)
     const full = (job: typeof free) => Buffer.from(job.r2.objects.get(`outputs/${job.userId}/${job.jobId}.png`)!.body)
