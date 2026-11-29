@@ -186,3 +186,13 @@ it('copies the unlock into the org work archive when the job is deleted', async 
   await db.query('delete from generation_jobs where id=$1', [work])
   expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: true })
 })
+
+// 2045: an account deletion that archived the work and then stopped, and an unlock after it.
+it('copies a later unlock into an archive row that is already there', async () => {
+  const { staff } = await member(100)
+  const work = await freeWork(staff)
+  await db.query('select archive_org_works($1)', [staff])
+  expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: false })
+  await unlock(staff, work)
+  expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: true })
+})

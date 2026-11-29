@@ -2,7 +2,7 @@ import 'server-only'
 
 import { logger } from '../logger'
 import { galleryImage, type ObjectStore } from '../storage'
-import { workMarkFor } from '../storage/rules'
+import { copyKindFor, workMarkFor } from '../storage/rules'
 
 // The gallery's ready-made copies of a work (ARCHITECTURE §9 第 9 条): one WebP per size the
 // gallery asks for, made once when the work is approved, so the image route only reads a small
@@ -19,11 +19,15 @@ export type VariantSource = { id: string; outputKey: string; creditPool: 'free' 
 // once more with the new settings and stored under the new key, instead of serving stale bytes.
 // Free works moved to the protected copy (storage/protect) on 2026-11-22: 'p1'; to the corner mark
 // at full size on 2026-11-29: 'p2c' (a public work is never an org work, so never a sample). Older
-// copies are never read again, only deleted with the work.
-const VERSION = { paid: 'v1', free: 'p2c' } as const
-const ALL_VERSIONS = ['v1', 'p1', 'p2c'] as const
-// A free work unlocked with paid credits (2044) is clean: its copies are a paid work's.
-export const galleryVariantVersion = (work: Pick<VariantSource, 'creditPool' | 'unlockedAt'>): string => VERSION[workMarkFor(work) ? 'free' : 'paid']
+// copies are never read again, only deleted with the work. A free work unlocked with paid credits
+// (2044) is clean but under its own version 'u1': an old free work's v1 copies were drawn with the
+// corner mark of the time and must never be served as its clean copy.
+const VERSION = { paid: 'v1', free: 'p2c', unlocked: 'u1' } as const
+const ALL_VERSIONS = ['v1', 'p1', 'p2c', 'u1'] as const
+export const galleryVariantVersion = (work: Pick<VariantSource, 'creditPool' | 'unlockedAt'>): string => {
+  const kind = copyKindFor(work)
+  return VERSION[kind === 'unlocked' ? 'unlocked' : kind ? 'free' : 'paid']
+}
 
 // Next to the work's own output in the PRIVATE bucket (§8.3: user works never go in the public
 // bucket): outputs/{user_id}/{job_id}.png → outputs/{user_id}/{job_id}-gallery-v1-960.webp. Under

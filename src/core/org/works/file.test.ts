@@ -108,6 +108,14 @@ describe('an unlocked promotion work (2044)', () => {
     const url = await resolveOrgWorkFile({ db: db({ credit_pool: 'free', unlocked_at: '2026-11-29T00:00:00Z' }), store: createMemoryStore().store }, { user: OWNER, jobId: JOB, size: 'full', download: true })
     expect(url).toContain(`outputs/${STAFF}/${JOB}.png`)
   })
+
+  it('lists its clean u1 small copy, never an old marked copy under the plain key', async () => {
+    const memory = createMemoryStore()
+    memory.upload(`outputs/${STAFF}/${JOB}-thumb.webp`, new Uint8Array([7]), 'image/webp')
+    memory.upload(`outputs/${STAFF}/${JOB}-thumb-u1.webp`, new Uint8Array([8]), 'image/webp')
+    const url = await resolveOrgWorkFile({ db: db({ credit_pool: 'free', unlocked_at: '2026-11-29T00:00:00Z' }), store: memory.store }, { user: OWNER, jobId: JOB, size: 'thumb', download: false })
+    expect(keyOf(url)).toBe(`outputs/${STAFF}/${JOB}-thumb-u1.webp`)
+  })
 })
 
 describe('an archived unlocked promotion work (2045)', () => {

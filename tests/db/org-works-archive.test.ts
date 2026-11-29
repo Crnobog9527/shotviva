@@ -230,6 +230,26 @@ describe('account deletion', () => {
     expect(await store.head(archiveThumbKey(`org-works/${orgId}/${free}.png`))).not.toBeNull()
   })
 
+  // An old free work's plain -thumb.webp may be its corner-marked copy: an unlocked one keeps its
+  // clean u1 copy, never that one (storage/rules copyKindFor).
+  it('keeps an unlocked free org work’s clean u1 small copy, never the old marked one', async () => {
+    const { orgId, staff } = await staffed()
+    const parent = await made(staff)
+    const free = randomUUID()
+    await db.query(
+      `insert into public.generation_jobs (id, user_id, module, template_id, source, status, visibility, credits_cost, credit_pool, parent_job_id, output_key, finished_at, unlocked_at, unlock_credits)
+       values ($1, $2, 'image', $3, 'web', 'succeeded', 'public', 1, 'free', $4, $5, now(), now(), 1)`,
+      [free, staff, template, parent, `outputs/${staff}/${free}.png`],
+    )
+    const { store, upload, objects } = createMemoryStore()
+    upload(`outputs/${staff}/${parent}.png`, new Uint8Array([1]), 'image/png')
+    upload(`outputs/${staff}/${free}.png`, await jpeg(64, 80), 'image/png')
+    upload(`outputs/${staff}/${free}-thumb.webp`, new Uint8Array([7]), 'image/webp')
+    upload(`outputs/${staff}/${free}-thumb-u1.webp`, new Uint8Array([8]), 'image/webp')
+    await archiveOrgWorksOf({ db: rest, store }, staff)
+    expect(objects.get(archiveThumbKey(`org-works/${orgId}/${free}.png`))?.body).toEqual(new Uint8Array([8]))
+  })
+
   it('copies many works a few at a time, chunk by chunk, keeping the marks of a chunk that failed', async () => {
     const total = 50
     const { orgId, owner, token } = await orgWith(db, service, actor, { pool: cost * total })

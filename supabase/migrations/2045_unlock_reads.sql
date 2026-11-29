@@ -181,3 +181,20 @@ revoke all on function public._org_work_archive_unlocked() from public, anon, au
 
 create trigger org_work_archive_unlocked before insert on public.org_work_archive
   for each row execute function public._org_work_archive_unlocked();
+
+-- An org work archived by an account deletion that stopped half way (its job row still there) and
+-- unlocked afterwards: the archive row already exists, so the insert trigger above never sees the
+-- unlock. Copy it on the unlock itself, so the archived work is served clean once its maker is gone.
+create function public._org_work_archive_follows_unlock() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.org_work_archive a set unlocked_at = new.unlocked_at
+   where a.job_id = new.id and a.unlocked_at is null;
+  return null;
+end;
+$$;
+revoke all on function public._org_work_archive_follows_unlock() from public, anon, authenticated, service_role;
+
+create trigger org_work_archive_follows_unlock after update of unlocked_at on public.generation_jobs
+  for each row when (old.unlocked_at is null and new.unlocked_at is not null)
+  execute function public._org_work_archive_follows_unlock();
