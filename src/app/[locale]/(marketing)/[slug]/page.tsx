@@ -63,6 +63,15 @@ function pageLiveHero(page: ContentPage, live: Parameters<typeof liveHero>[2]) {
   return pair ? liveHero([pair], pair.caption, live) : null
 }
 
+// The page's template sections, and the template its generator opens on: the one the page names
+// (e.g. the cut-out one) while it is live, else the first of its templates.
+function pageSections(page: ContentPage, live: Parameters<typeof featuredSections>[0], series: Parameters<typeof featuredSections>[2]) {
+  const config = page.landing.templates
+  const { defaultId: firstFeatured, ...sections } = featuredSections(live, config?.categoryKeys, series, config?.source, config?.defaultId)
+  const wanted = config?.defaultId
+  return { sections, defaultId: wanted && live.some((template) => template.id === wanted) ? wanted : firstFeatured }
+}
+
 export async function generateMetadata({ params }: PageProps<'/[locale]/[slug]'>): Promise<Metadata> {
   const { locale, page } = await load(params)
   return pageMetadata(site, { ...pageGate(page), title: page.title, description: page.description }, locale)
@@ -81,11 +90,7 @@ export default async function ContentRoute({ params }: PageProps<'/[locale]/[slu
   // Offers: only the plans and packs this page's copy shows, price and credits (03-S2).
   if (page.module) ld.push(softwareApplicationLd(site, meta, offersShownIn(page, products), free))
   // The page's own categories' featured templates; the generator opens on the first of them.
-  const config = page.landing.templates
-  const { defaultId: firstFeatured, ...sections } = featuredSections(live, config?.categoryKeys, series, config?.source, config?.defaultId)
-  // A page may name the template to open on (e.g. the cut-out one); only while it is live.
-  const wanted = config?.defaultId
-  const defaultId = wanted && live.some((template) => template.id === wanted) ? wanted : firstFeatured
+  const { sections, defaultId } = pageSections(page, live, series)
   // As on home: the panel's opening template and rail in the page, the picker's catalogue on demand.
   const { templates, opening } = homePanelTemplates(live, defaultId)
   const [initialCovers, livePair] = await Promise.all([openingCovers(opening), pageLiveHero(page, live)])
