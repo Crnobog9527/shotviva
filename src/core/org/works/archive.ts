@@ -31,7 +31,7 @@ const MARK_EVERY = 48
 // Returns how many works it copied this time (0 on a pass after everything was copied).
 export async function archiveOrgWorksOf(deps: { db: SupabaseClient; store: ObjectStore }, userId: string): Promise<number> {
   const user = z.uuid().parse(userId)
-  const rows = await callRpc(deps.db, 'archive_org_works', { p_user_id: user }, pairs)
+  const rows = await unlockedFirst(deps.db, await callRpc(deps.db, 'archive_org_works', { p_user_id: user }, pairs))
   let copied = 0
   for (let at = 0; at < rows.length; at += MARK_EVERY) {
     const { done, failure } = await copyAll(deps.store, user, rows.slice(at, at + MARK_EVERY))
@@ -72,11 +72,22 @@ async function copyAll(store: ObjectStore, userId: string, rows: Pair[]): Promis
 async function keepWork(store: ObjectStore, userId: string, row: Pair) {
   // Already copied by an earlier try that stopped before marking it: the source may be gone.
   if (!(await store.head(row.archive_key))) await store.copy(row.source_key, row.archive_key)
-  if (row.credit_pool === 'free') await keepFreeThumb(store, userId, row)
+  if (row.credit_pool === 'free' && !row.unlocked) await keepFreeThumb(store, userId, row)
   else await keepPaidThumb(store, userId, row)
 }
 
-type Pair = z.infer<typeof pairs>[number]
+type Pair = z.infer<typeof pairs>[number] & { unlocked?: boolean }
+
+// A free org work the org unlocked with paid credits (2044) is kept like a paid one: its clean
+// small copy, never the sample. unlocked_at comes from the archive row (2045, copied from the job).
+async function unlockedFirst(db: SupabaseClient, rows: Pair[]): Promise<Pair[]> {
+  const free = rows.filter((row) => row.credit_pool === 'free').map((row) => row.job_id)
+  if (free.length === 0) return rows
+  const { data, error } = await db.from('org_work_archive').select('job_id').in('job_id', free).not('unlocked_at', 'is', null)
+  if (error) throw new Error(error.message)
+  const unlocked = new Set((data ?? []).map((row: { job_id: string }) => row.job_id))
+  return rows.map((row) => ({ ...row, unlocked: unlocked.has(row.job_id) }))
+}
 
 async function keepPaidThumb(store: ObjectStore, userId: string, row: Pair) {
   const thumb = workThumbKeyFor(userId, row.job_id, null)

@@ -177,3 +177,12 @@ it('shows an unlocked work as unlocked on the share pages, and counts it as paid
   const read = (await row(db, 'select read_work_share($1) r', [share])).r as { items: { unlocked_at: string | null }[] }
   expect(read.items[0]!.unlocked_at).not.toBeNull()
 })
+
+// 2045: an unlocked org work keeps its unlock in the archive once the job itself is gone.
+it('copies the unlock into the org work archive when the job is deleted', async () => {
+  const { staff } = await member(100)
+  const work = await freeWork(staff)
+  await unlock(staff, work)
+  await db.query('delete from generation_jobs where id=$1', [work])
+  expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: true })
+})

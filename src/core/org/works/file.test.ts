@@ -13,7 +13,7 @@ const JOB = '11111111-1111-4111-8111-111111111111'
 
 // The org_owner_work rpc as PostgREST answers it: the row when the owner's org made it, else none.
 // unlocked_at: what the live work's own row says (read for a free work, 2044 解锁原图).
-function db(row: { credit_pool: 'free' | 'paid'; archive_key?: string; unlocked_at?: string | null } | null): SupabaseClient {
+function db(row: { credit_pool: 'free' | 'paid'; archive_key?: string; unlocked_at?: string | null; user_id?: string | null } | null): SupabaseClient {
   const { unlocked_at = null, ...file } = row ?? { credit_pool: 'paid' }
   const rows = row ? [{ id: JOB, user_id: STAFF, output_key: `outputs/${STAFF}/${JOB}.png`, archive_key: null, ...file }] : []
   const jobs = { select: () => jobs, eq: () => jobs, maybeSingle: async () => ({ data: { unlocked_at }, error: null }) }
@@ -107,5 +107,16 @@ describe('an unlocked promotion work (2044)', () => {
   it('is served clean, its original in full', async () => {
     const url = await resolveOrgWorkFile({ db: db({ credit_pool: 'free', unlocked_at: '2026-11-29T00:00:00Z' }), store: createMemoryStore().store }, { user: OWNER, jobId: JOB, size: 'full', download: true })
     expect(url).toContain(`outputs/${STAFF}/${JOB}.png`)
+  })
+})
+
+describe('an archived unlocked promotion work (2045)', () => {
+  it('stays clean once its maker’s account is gone: the archive copy in full, no small copy needed', async () => {
+    const memory = createMemoryStore()
+    const archive = `org-works/org/${JOB}.png`
+    memory.upload(archive, new Uint8Array([1]), 'image/png')
+    const url = await resolveOrgWorkFile({ db: db({ credit_pool: 'free', user_id: null, archive_key: archive, unlocked_at: '2026-11-29T00:00:00Z' }), store: memory.store },
+      { user: OWNER, jobId: JOB, size: 'full', download: false })
+    expect(keyOf(url)).toBe(archive)
   })
 })

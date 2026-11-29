@@ -2,8 +2,13 @@
 --  - read_work_share also returns each item's unlocked_at, so a shared free work that its owner
 --    unlocked is served clean on the share pages (server-side only; the page gets the mark).
 --  - admin_dashboard_stats counts an unlock as credits spent (paid_credits_used), like a reserve.
--- Expand-only: both re-created from their current bodies (2043, 0864) with one change each; same
--- signatures, return types and grants. Code in production ignores the extra key.
+--  - org_work_archive.unlocked_at: an org work the org paid to unlock stays clean once its maker's
+--    account is deleted (or the job is deleted) and the work lives on in the archive. Filled by a
+--    trigger from the job row as the archive row is written, so the archive functions (1971, 1973)
+--    are not touched; the app reads it for an archived work's file.
+-- Expand-only: both functions re-created from their current bodies (2043, 0864) with one change
+-- each, same signatures, return types and grants; one nullable column and one trigger. Code in
+-- production ignores the extra key and column.
 
 create or replace function public.read_work_share(p_share_id text)
 returns jsonb
@@ -156,3 +161,23 @@ begin
   return v_result;
 end;
 $$;
+
+alter table public.org_work_archive add column unlocked_at timestamptz;
+comment on column public.org_work_archive.unlocked_at is
+  'When the org work was unlocked with paid credits (2044, copied from the job as it is archived, 2045): served clean.';
+
+-- The job row still exists when its archive row is written: account deletion archives before it
+-- deletes the jobs, and the job-deletion trigger (1971) runs before the row goes.
+create function public._org_work_archive_unlocked() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.unlocked_at is null then
+    new.unlocked_at := (select j.unlocked_at from public.generation_jobs j where j.id = new.job_id);
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public._org_work_archive_unlocked() from public, anon, authenticated, service_role;
+
+create trigger org_work_archive_unlocked before insert on public.org_work_archive
+  for each row execute function public._org_work_archive_unlocked();

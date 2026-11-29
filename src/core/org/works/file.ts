@@ -26,8 +26,9 @@ type Request = { user: string; jobId: string; size: OrgWorkSize; download: boole
 export async function resolveOrgWorkFile(deps: { db: SupabaseClient; store: ObjectStore }, req: Request): Promise<string> {
   const found = await findOrgWork(deps.db, req.user, req.jobId)
   if (!found) throw new AppError('NOT_FOUND', 'Not found')
-  const work = await servedCopy(deps.store, found)
-  const mark = await markOf(deps.db, work)
+  // The mark first: an unlocked work's archive copy counts like a paid one's (no small copy needed).
+  const mark = await markOf(deps.db, found)
+  const work = await servedCopy(deps.store, found, mark !== null)
   if (mark && req.size === 'full' && work.userId) return signedSample(deps.store, { ...work, userId: work.userId }, mark, req.download)
   const key = await smallOrFull(deps.store, work, req.size, mark)
   const downloadName = key === work.outputKey && req.download ? `shotviva-${work.id}.png` : undefined
@@ -85,22 +86,24 @@ export async function signedOrgTiles(deps: { db: SupabaseClient; store: () => Ob
   }
 }
 
-// An unfinished account deletion's copy, once it is complete; else the work as it is. A free
+// An unfinished account deletion's copy, once it is complete; else the work as it is. A marked
 // work is only ever served by its small copy, so for one the archive counts only with that copy.
-async function servedCopy(store: ObjectStore, found: OrgWorkFile): Promise<OrgWorkFile> {
+async function servedCopy(store: ObjectStore, found: OrgWorkFile, marked: boolean): Promise<OrgWorkFile> {
   const key = found.archiveKey
   if (!key || !(await exists(store, key))) return found
-  if (found.creditPool === 'free' && !(await exists(store, archiveThumbKey(key)))) return found
+  if (marked && !(await exists(store, archiveThumbKey(key)))) return found
   return { ...found, userId: null, outputKey: key }
 }
 
 // Every work here was paid with the org's credits, so a free-pool one is a promotion sample,
 // unless it was unlocked with the org's paid credits (2044). The file read (org_member_work_file)
-// does not carry unlocked_at, so a live free work reads it here; an archived one stays a sample.
+// does not carry unlocked_at, so it is read here: from the job of a live work, from the archive
+// row of an archived one (2045), so a work the org paid for stays clean after its maker is gone.
 async function markOf(db: SupabaseClient, work: Pick<OrgWorkFile, 'id' | 'userId' | 'creditPool'>): Promise<WorkMark | null> {
   if (work.creditPool !== 'free') return null
-  if (!work.userId) return 'sample'
-  const { data, error } = await db.from('generation_jobs').select('unlocked_at').eq('id', work.id).maybeSingle()
+  const { data, error } = work.userId
+    ? await db.from('generation_jobs').select('unlocked_at').eq('id', work.id).maybeSingle()
+    : await db.from('org_work_archive').select('unlocked_at').eq('job_id', work.id).maybeSingle()
   if (error) throw new AppError('INTERNAL', 'org work unlock read failed', { cause: new Error(error.message) })
   return workMarkFor({ creditPool: 'free', orgId: 'org', unlockedAt: (data as { unlocked_at: string | null } | null)?.unlocked_at ?? null })
 }
