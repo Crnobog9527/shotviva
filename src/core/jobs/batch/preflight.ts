@@ -18,7 +18,7 @@ import { assertBatchRoutes, BatchTemplateError, quoteBatchRoute } from './sale'
 import { assertBatchAllowed } from './limits'
 import { signCell } from './proof'
 
-const cell = generateBodySchema.pick({ template_id: true, inputs: true, expected_credits: true }).extend({
+const cell = generateBodySchema.pick({ template_id: true, inputs: true, expected_credits: true, pool_choice: true }).extend({
   input_key: z.string().min(1).max(200), photo_name: z.string().trim().min(1).max(255),
 })
 export const preflightSchema = z.object({ cells: z.array(cell).min(1).max(MAX_BATCH_SIZE) })
@@ -33,11 +33,19 @@ function checkGrid(userId: string, cells: Selected[], promo: boolean) {
   if (new Set(cells.map(c => c.inputs.aspect_ratio ?? 'original')).size > 1) {
     throw new AppError('INVALID_INPUT', 'Use one aspect ratio across the batch')
   }
-  // 1K is free credits only (1996), and a batch takes free credits only from an affiliate org's
-  // promotion share (2036): reserve_batch_cell would refuse anyone else's 1K cell, so say so first.
-  if (!promo && cells.some(c => tierPool(c.inputs.resolution ?? '1k') === 'free')) {
+  // One pool per batch (2042): every cell carries the same choice, or none (an older page: the
+  // tier decides, 1996, and only an affiliate org's promotion share may pay a 1K cell, 2036).
+  const pools = new Set(cells.map(c => choicePool(c)))
+  if (pools.size > 1) throw new AppError('INVALID_INPUT', 'Use one kind of credits across the batch')
+  if (!promo && cells.some(c => !c.pool_choice && tierPool(c.inputs.resolution ?? '1k') === 'free')) {
     throw new AppError('INVALID_INPUT', 'A batch is paid credits only: pick 2K or 4K')
   }
+}
+
+// The pool a cell is paid from: its choice ('promo' is the free pool), else its tier's (1996).
+function choicePool(c: Selected): CreditPool {
+  if (c.pool_choice) return c.pool_choice === 'paid' ? 'paid' : 'free'
+  return tierPool(c.inputs.resolution ?? '1k')
 }
 
 // What the batch needs from each pool against what the account can spend there: an active member
@@ -61,7 +69,7 @@ function quote(userId: string, selected: Selected, template: Template, position:
   const inputs = validateGenerationInputs(template.fields, { ...req, imageCount: 1, aspects: allowedWebAspects(template.imageOptions, resolution) })
   if (inputs.aspectRatio !== (req.aspectRatio ?? 'original')) throw new AppError('INVALID_INPUT', 'Select a supported batch aspect ratio')
   const names = { position, photo_name: selected.photo_name, template_name: template.name }
-  return { toggles: JSON.stringify(inputs.toggles), pool: tierPool(resolution),
+  return { toggles: JSON.stringify(inputs.toggles), pool: choicePool(selected),
     price: { expected_credits, batch_cell: { ...names, signature: signCell(req, names) } } }
 }
 

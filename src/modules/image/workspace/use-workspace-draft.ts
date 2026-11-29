@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-import { defaultTier, orgBalance, type Balance, type PoolChoiceOffer } from '@/core/billing/pools'
+import { defaultTier, orgBalance, type Balance, type CreditPool, type PoolChoiceOffer } from '@/core/billing/pools'
 import { batchMaxFor, type BatchLimits } from '@/core/billing/tier-limits'
 import type { MembershipTier } from '@/core/config'
 
@@ -80,13 +80,15 @@ export function useWorkspaceDraft({ template, balance, tier, batch, concurrency,
     paidOnly: again?.paidOnly === true,
   })
   const state: CtaState = run.checking || template.formDeferred ? { kind: 'checking' } : !hasOutputOptions(options) ? { kind: 'no-options' } : needsRatio ? { kind: 'need-size' } : ready()
-  const start = () => {
-    if (state.kind !== 'generate') return Promise.resolve(null)
+  // pool: the user's pick (generate-choice.tsx), sent with every job of the run (§6.1: every new
+  // page sends one, also when only one pool covers it). Not one the run's state allows: nothing.
+  const start = (pool: CreditPool) => {
+    if (state.kind !== 'generate' || !state.pools.includes(pool)) return Promise.resolve(null)
     // A dialog that starts here then moves to the template's workspace page, whose pending view
     // draws this template's head before the server answers (pending-template.ts).
     rememberTemplate(template)
-    if (slotted) return run.start(withAgainOf(slotInputs(template, values, slots), again), [])
-    return run.start(withAgainOf(startInputs(template, values, summary.ready), again), summary.ready)
+    if (slotted) return run.start(withPool(withAgainOf(slotInputs(template, values, slots), again), pool), [])
+    return run.start(withPool(withAgainOf(startInputs(template, values, summary.ready), again), pool), summary.ready)
   }
   const changeValues = (next: Partial<FormValues>) => {
     run.clearError()
@@ -100,8 +102,8 @@ export function useWorkspaceDraft({ template, balance, tier, batch, concurrency,
   }
 }
 
-// An org member spends the org's shares only (their own credits are frozen, §6.5); the tier picks
-// which share pays (1996), so there is no kind to choose. `balance` is what the action bar checks.
+// An org member spends the org's shares only (their own credits are frozen, §6.5): the paid share
+// and this month's promotion share stand for the two pools. `balance` is what the action bar checks.
 function orgSpend(offer: PoolChoiceOffer | null | undefined, balance: Balance) {
   return offer ? { balance: orgBalance(offer), orgOnly: true } : { balance, orgOnly: false }
 }
@@ -212,6 +214,11 @@ function photoCta(template: CatalogueTemplate, photos: PhotoBatch, slots: SlotPh
 const slotInputs = (template: CatalogueTemplate, values: FormValues, slots: SlotPhotos): StartInput[] => {
   const input = slotStartInput(template, values, slots.uploads)
   return input ? [input] : []
+}
+
+// Every job of a run carries the one pool the user chose (one pool per batch, 2042).
+export function withPool(inputs: StartInput[], pool: CreditPool): StartInput[] {
+  return inputs.map((input) => ('template_id' in input.body ? { ...input, body: { ...input.body, pool_choice: pool } } : input))
 }
 
 // Make again from the user's own work records where it came from (ARCHITECTURE §16.2c); 一键复用

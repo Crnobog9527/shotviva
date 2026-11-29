@@ -54,11 +54,10 @@ describe('tier pools', () => {
 
 describe('pool_choice on the request', () => {
   const body = (extra: object) => generateBodySchema.parse({ template_id: 't', ...extra })
-  it('passes a choice for a single web job only', () => {
+  it('passes a choice for every web job, batch cells included (2042)', () => {
     const req = toGenerationRequest('u', body({ pool_choice: 'promo' }))
     expect(choiceInput(req)).toEqual({ pool_choice: 'promo' })
-    expect(choiceInput({ ...req, batchSize: 3 })).toEqual({})
-    expect(choiceInput({ ...req, batchId: '00000000-0000-4000-8000-000000000001' })).toEqual({})
+    expect(choiceInput(toGenerationRequest('u', body({ pool_choice: 'free', batch_size: 3 })))).toEqual({ pool_choice: 'free' })
     expect(choiceInput({ ...req, source: 'graylum' })).toEqual({})
     expect(choiceInput(toGenerationRequest('u', body({})))).toEqual({})
   })

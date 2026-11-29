@@ -19,6 +19,7 @@ import { forgetWorkViews } from './use-work-view'
 import { BackToWork } from './viewer-bits'
 import { useViewer } from './viewer-context'
 import { VIEWER_GRID } from './viewer-frame'
+import { useGenerateChoice } from '../../workspace/generate-choice'
 
 type Loaded = { kind: 'loading' } | { kind: 'ready'; context: AgainContext } | { kind: 'failed' }
 
@@ -61,13 +62,14 @@ function AgainForm({ context: given }: { context: AgainContext }) {
   const template = useOfferedTemplate(given.template)
   const context = { ...given, template }
   const draft = useWorkspaceDraft({ ...context, single: true })
-  const generate = () => {
-    void draft.start()
+  const choice = useGenerateChoice({ template: context.template, draft, nested: true })
+  const generate = () => choice.request((pool) => {
+    void draft.start(pool)
     spendAgain(context.again.jobId)
     forgetWorkViews()
     viewer?.close()
     window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  })
   return (
     <>
       <div className="md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain [&>section:first-child]:pt-0">
@@ -83,7 +85,9 @@ function AgainForm({ context: given }: { context: AgainContext }) {
           onGenerate={generate}
           placement="sheet"
           privateOnly={context.template.privateOnly}
+          chooseTier={choice.chooseTier}
         />
+        {choice.dialog}
       </div>
     </>
   )
