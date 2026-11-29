@@ -76,9 +76,9 @@ it('refuses as for anyone else when neither the share nor the own credits cover 
   expect(await seat(staff)).toMatchObject({ credits: 15, held_credits: 5 })
 })
 
-it('uses a live promotion share first and own free credits otherwise, with no picker', async () => {
+it('uses a live promotion share first and own free credits otherwise', async () => {
   const { orgId, staff } = await idleSeat(100, 30, { free: 50 })
-  expect(await generate(staff, '1k', 'paid')).toMatchObject({ credit_pool: 'free', org_id: orgId })
+  expect(await generate(staff, '1k')).toMatchObject({ credit_pool: 'free', org_id: orgId })
   expect(await seat(staff)).toMatchObject({ free_credits: 70, held_promo_credits: 20 })
   await db.query('update org_members set held_promo_credits = 5 where user_id = $1', [staff])
   expect(await generate(staff, '1k')).toMatchObject({ credit_pool: 'free', org_id: null })

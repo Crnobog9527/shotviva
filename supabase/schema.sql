@@ -6440,22 +6440,27 @@ CREATE OR REPLACE FUNCTION "public"."_reserve_pool_for_tier"("p_profile" "public
     SET "search_path" TO ''
     AS $$
 declare
-  v_pool text := case when p_resolution = '1k' then 'free' else 'paid' end;
+  v_pool text;
   s record;
 begin
   if p_source <> 'web' then
     return public._reserve_pool(p_profile, p_cost, p_source, p_choice);
   end if;
-  if p_choice is not null and p_choice not in ('paid', 'promo') then
-    raise exception 'INVALID_INPUT' using detail = 'pool_choice must be paid or promo';
+  if p_choice is not null and p_choice not in ('paid', 'free', 'promo') then
+    raise exception 'INVALID_INPUT' using detail = 'pool_choice must be paid or free';
   end if;
+  v_pool := case
+    when p_choice = 'paid' then 'paid'
+    when p_choice in ('free', 'promo') then 'free'
+    when p_resolution = '1k' then 'free'
+    else 'paid' end;
   select * into s from public._org_seat_shares(p_profile);
   if not found then
     if (case when v_pool = 'paid' then p_profile.credits else p_profile.free_credits end) >= p_cost then return v_pool; end if;
     raise exception 'CREDITS_INSUFFICIENT';
   end if;
   if not s.active_org then
-    -- 2034: the workspace is off; wholly from the org's share of the tier's pool or the member's own.
+    -- 2034: the workspace is off; wholly from the org's share of the pool or the member's own.
     if (case when v_pool = 'paid' then greatest(s.org_paid, s.own_paid) else greatest(s.org_promo, s.own_free) end) >= p_cost then return v_pool; end if;
     raise exception 'CREDITS_INSUFFICIENT';
   end if;
@@ -20361,10 +20366,17 @@ begin
   job := public.reserve_credits(p_job_id,p_user_id,p_module,p_template_id,p_credits_cost,'web',
     p_inputs,p_provider,null,p_visibility,null);
   if job.inputs->>'attempt_id' is distinct from p_inputs->>'attempt_id' then return job; end if;
-  -- The raise rolls back the reservation made above, so a refused free cell charges nothing.
-  if job.credit_pool <> 'paid' and not public._batch_promo_allowed(p_user_id) then raise exception 'CREDITS_INSUFFICIENT'; end if;
   -- Legacy single-template batch clients do not have a preflight ID.
   if batch is null then return job; end if;
+  -- One pool per batch (2042), for batches that chose one: a cell that sent pool_choice and was
+  -- paid from the other pool than the batch's live cells is refused; the raise rolls back the
+  -- reservation made above, so it charges nothing. Cells without a choice (batch pages already in
+  -- production) keep the 1996 tier rule, where an affiliate seat's batch may mix 1K promotion
+  -- cells with 2K / 4K paid ones (2036).
+  if p_inputs ? 'pool_choice' and exists (
+    select 1 from public.generation_jobs j where j.user_id=p_user_id and j.batch_id=batch
+      and j.status<>'failed' and j.id<>p_job_id and j.credit_pool<>job.credit_pool
+  ) then raise exception 'INVALID_INPUT' using detail = 'one pool per batch'; end if;
   if position_in_batch is null then raise exception 'INVALID_INPUT'; end if;
   if job.credits_cost is distinct from p_credits_cost then raise exception 'TEMPLATE_QUOTE_CHANGED'; end if;
   if (p_inputs->>'batch_templates')::integer > 1
