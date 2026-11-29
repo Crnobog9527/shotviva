@@ -20,6 +20,7 @@ import type { PlanStanding } from "./standing-pick"
 import { TierCard } from "./tier-card"
 import { useMoney } from "./use-money"
 import { packNote } from "./pack-note"
+import "./tiers.css"
 
 const ghost = "w-full min-h-12 rounded-control"
 

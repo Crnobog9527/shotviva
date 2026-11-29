@@ -13,6 +13,7 @@ import { planStanding } from "./standing-pick"
 import { TierCard } from "./tier-card"
 import type { PaywallState } from "./use-paywall-state"
 import { packNote } from "./pack-note"
+import "./tiers.css"
 
 // The tiers and the packs are one choice: both radiogroups share the input name, so picking a
 // pack clears the tier and the other way round (comps-v3-b paywall.html).

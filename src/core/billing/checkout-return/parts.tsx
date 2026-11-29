@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 
 import { cn } from '../../ui/cn'
+import '../paywall/tiers.css'
+import './celebration/celebration.css'
 
 // The return page's shared pieces (comps-v3-b checkout.html): the plate on its safelight glow,
 // the glyph, the receipt rows. Presentational only.

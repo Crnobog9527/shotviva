@@ -7,6 +7,7 @@ import { usdPerHundredCredits, type PackProduct } from "../../config"
 import type { PackLook } from "./offer"
 import { useProductQuote } from "./discount-context"
 import { useMoney } from "./use-money"
+import "./tiers.css"
 
 type Props = { pack: PackProduct; look: PackLook; selected?: boolean; action?: ReactNode }
 
