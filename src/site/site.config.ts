@@ -160,6 +160,8 @@ export const site = defineSite({
       '/ai-restaurant-menu',
       // SEO launch handbook 04-P1 (Owner 2026-11-13), English only.
       '/transparent-background',
+      // Hospitality plan (2026-11-29), English only.
+      '/hospitality-photography',
       '/pricing',
       // The wishlist's public page (Owner 2026-11-25 SEO plan: "custom ai photo template"). Left
       // out of both sitemaps and noindex while the wishlist is switched off (template-requests-gate).

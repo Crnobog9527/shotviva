@@ -18,6 +18,7 @@ describe('Shotviva sitemap once indexing opens', () => {
       'https://shotviva.com/commercial-photography',
       'https://shotviva.com/ai-restaurant-menu',
       'https://shotviva.com/transparent-background',
+      'https://shotviva.com/hospitality-photography',
       'https://shotviva.com/pricing',
       'https://shotviva.com/template-requests',
       'https://shotviva.com/terms',
@@ -83,7 +84,7 @@ describe('sitemaps, robots meta, canonical and hreflang agree (SEO patch v5)', (
       expect(date! <= today, url).toBe(true)
     }
     const xml = urlsetXml(pageSitemapUrls(site), PAGE_LASTMOD)
-    expect(xml.match(/<lastmod>/g)).toHaveLength(11)
+    expect(xml.match(/<lastmod>/g)).toHaveLength(12)
     expect(xml).toContain('<url><loc>https://shotviva.com/</loc><lastmod>')
   })
 

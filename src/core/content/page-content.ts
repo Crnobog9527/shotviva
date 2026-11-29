@@ -210,7 +210,12 @@ export type EditCases = {
 // with both covers, the case shows them (cover_before_url / cover_after_url, home-spaces-live.ts)
 // and the pictures here are only the fallback.
 export type SpaceCase = EditCase & { template?: string }
-export type SpaceCases = Omit<EditCases, 'items'> & { items: readonly [SpaceCase, SpaceCase, ...SpaceCase[]]; more: string }
+export type SpaceCases = Omit<EditCases, 'items'> & {
+  items: readonly [SpaceCase, SpaceCase, ...SpaceCase[]]
+  more: string
+  // A plain in-body link to the page that goes deeper (/hospitality-photography, English only).
+  link?: { href: `/${string}`; anchor: string }
+}
 
 // Home block ③: what three product photos cost, as two bills (DESIGN §6.9 item 6, Owner
 // 2026-11-06 replaced the table). Every number is read from site.config.

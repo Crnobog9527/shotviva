@@ -141,6 +141,7 @@ export const makeCommercialPhotography = (offers: OfferFacts) => defineContentPa
       question: 'Can AI replace a product photographer?',
       answer:
         'For listing shots, lifestyle scenes and promo images of a product you can photograph on a phone, yes: the template does the styling and the retouching. For a campaign with models, props and art direction, a photographer still earns the fee.',
+      link: { href: '/hospitality-photography', anchor: 'Photographing a hotel or rental? See hospitality photography.' },
     },
     {
       question: 'Are AI product photos allowed on Amazon and Etsy?',
