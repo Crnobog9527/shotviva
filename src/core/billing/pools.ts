@@ -19,6 +19,14 @@ export function chargePool(balance: Balance, cost: number, tier: string): Credit
   return balance[pool] >= cost ? pool : null
 }
 
+// The user picks the pool at any tier (Owner 2026-11-29, ARCHITECTURE §6.1 「扣费规则」): every
+// pool that can pay `cost` whole, paid first. Two → the generate dialog asks; one → that one is
+// sent as the choice; none → the paywall. The pages that send no choice keep tierPool above (1996).
+export function coveringPools(balance: Balance, cost: number): CreditPool[] {
+  return CREDIT_POOLS_PAID_FIRST.filter((pool) => balance[pool] >= cost)
+}
+const CREDIT_POOLS_PAID_FIRST = ['paid', 'free'] as const satisfies readonly CreditPool[]
+
 // Paid credits still to buy before a 2K / 4K job of `cost` is affordable. Purchases only fill the
 // paid pool, so a 1K job (free credits only) is never made affordable by buying: 0.
 export function creditsNeeded(balance: Balance, cost: number, tier: string): number {

@@ -42,5 +42,5 @@ export {
   type PromoMove,
 } from './promo-actions'
 export { readBatchPromoAllowed } from './batch-promo'
-export { readPoolChoiceOffer, spendableBalance } from './pool-choice'
+export { idleSeatBalance, readPoolChoiceOffer, spendableBalance } from './pool-choice'
 export { bulkGrantOrgCredits, bulkSetOrgAllowance, setOrgDefaultAllowances } from './bulk-actions'

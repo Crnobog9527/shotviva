@@ -23,6 +23,8 @@ import { useWarmRoute } from './use-warm-route'
 import { useWorkspaceDraft, type CreateContext, type WorkspaceDraft } from './use-workspace-draft'
 import { WorkspaceForm } from './workspace-form'
 import type { TemplateSet } from './template-set'
+import { useGenerateChoice } from './generate-choice'
+import type { CreditPool } from '@/core/billing/pools'
 
 export type { TemplateSet } from './template-set'
 
@@ -91,7 +93,9 @@ function SetForm({ set, open, onClose, forms, startId, frame, initialFile, retur
     if (step.clearPhotos) draft.photos.clear()
   }
   const tall = isCompareSample(template)
-  const generate = useGenerate(template.id, open && guest === null, draft, onClose)
+  const start = useGenerate(template.id, open && guest === null, draft, onClose)
+  const choice = useGenerateChoice({ template, draft, nested: true, onStart: start })
+  const generate = choice.request
   return (
     <CreateSheet
       open={open}
@@ -106,7 +110,10 @@ function SetForm({ set, open, onClose, forms, startId, frame, initialFile, retur
       picker={<SetStrip set={set} value={template.id} onChange={choose} />}
       sample={<Sample template={template} tall={tall} />}
       form={<SetFormBody template={template} draft={draft} set={set} frame={frame} forms={forms} tier={context.tier} onClose={onClose} />}
-      bar={guest ? guest.bar(template) : <FormAction state={draft.state} resolution={draft.values.resolution} batch={draft.photos.batchMax > 1} onGenerate={generate} placement="sheet" limit={context.concurrency.limit} privateOnly={template.privateOnly} examplesLeft={draft.examplesLeft} orgOnly={draft.choice.orgOnly} />}
+      bar={guest ? guest.bar(template) : <>
+        <FormAction state={draft.state} resolution={draft.values.resolution} batch={draft.photos.batchMax > 1} onGenerate={generate} placement="sheet" limit={context.concurrency.limit} privateOnly={template.privateOnly} examplesLeft={draft.examplesLeft} orgOnly={draft.choice.orgOnly} chooseTier={choice.chooseTier} />
+        {choice.dialog}
+      </>}
     />
   )
 }
@@ -152,10 +159,10 @@ function useGenerate(templateId: string, warm: boolean, draft: WorkspaceDraft, o
   const workspace = `/generate/${templateId}`
   useWarmRoute(workspace, warm)
   const submitOnce = useSubmitOnce(warm)
-  return () => {
+  return (pool: CreditPool) => {
     // The dialog stays on screen while it closes: a second press must not queue a second photo.
     if (!submitOnce()) return
-    void draft.start()
+    void draft.start(pool)
     onClose()
     router.push(workspace, { transitionTypes: navTypesFor(workspace) })
   }

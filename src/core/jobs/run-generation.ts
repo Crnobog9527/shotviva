@@ -222,10 +222,10 @@ function jobInputs(req: GenerationRequest, prepared: Prepared, resolution: Resol
   }
 }
 
-// 出图时让员工自选 (§6.5): a batch is paid only (§6.2), so a choice goes along with a single web job only.
-export function choiceInput(req: Pick<GenerationRequest, 'poolChoice' | 'source' | 'batchId' | 'batchSize'>) {
-  const single = !req.batchId && (req.batchSize ?? 1) <= 1
-  return req.poolChoice && req.source === 'web' && single ? { pool_choice: req.poolChoice } : {}
+// The pool the user chose (ARCHITECTURE §6.1, 2042): web jobs only, batch cells included (a batch
+// sends one choice for every cell; reserve_batch_cell refuses a cell from another pool).
+export function choiceInput(req: Pick<GenerationRequest, 'poolChoice' | 'source'>) {
+  return req.poolChoice && req.source === 'web' ? { pool_choice: req.poolChoice } : {}
 }
 
 // What reserve_credits takes straight from the request.

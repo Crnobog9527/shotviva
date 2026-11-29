@@ -28,6 +28,7 @@ import { useSubmitOnce } from './use-submit-once'
 import { useWarmRoute } from './use-warm-route'
 import { useWorkspaceDraft, type CreateContext } from './use-workspace-draft'
 import { WorkspaceForm } from './workspace-form'
+import { useGenerateChoice } from './generate-choice'
 
 
 export type { CreateContext }
@@ -70,13 +71,17 @@ function CreateForm({ template, open, onClose, forms, ...context }: BodyProps & 
   const batch = batchMaxFor(context.tier, context.batch) > 1 && template.photoInput !== 'none' && !isSlotTemplate(template) && draft.photos.photos.length === 0
   const tall = isCompareSample(template)
   const submitOnce = useSubmitOnce(open)
-  const generate = () => {
-    // The dialog stays on screen while it closes: a second press must not queue a second photo.
-    if (!submitOnce()) return
-    void draft.start()
-    onClose()
-    router.push(workspace, { transitionTypes: navTypesFor(workspace) })
-  }
+  const choice = useGenerateChoice({
+    template, draft, nested: true,
+    onStart: (pool) => {
+      // The dialog stays on screen while it closes: a second press must not queue a second photo.
+      if (!submitOnce()) return
+      void draft.start(pool)
+      onClose()
+      router.push(workspace, { transitionTypes: navTypesFor(workspace) })
+    },
+  })
+  const generate = choice.request
   return (
     <CreateSheet
       open={open}
@@ -110,7 +115,10 @@ function CreateForm({ template, open, onClose, forms, ...context }: BodyProps & 
           photoExtra={batch ? <BatchLink templateId={template.id} onGo={onClose} /> : null}
         />
       </>}
-      bar={<FormAction state={draft.state} resolution={draft.values.resolution} batch={draft.photos.batchMax > 1} onGenerate={generate} placement="sheet" limit={context.concurrency.limit} privateOnly={template.privateOnly} examplesLeft={draft.examplesLeft} orgOnly={draft.choice.orgOnly} />}
+      bar={<>
+        <FormAction state={draft.state} resolution={draft.values.resolution} batch={draft.photos.batchMax > 1} onGenerate={generate} placement="sheet" limit={context.concurrency.limit} privateOnly={template.privateOnly} examplesLeft={draft.examplesLeft} orgOnly={draft.choice.orgOnly} chooseTier={choice.chooseTier} />
+        {choice.dialog}
+      </>}
     />
   )
 }
