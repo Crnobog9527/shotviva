@@ -2,7 +2,7 @@ import { after, connection, type NextRequest } from 'next/server'
 
 import { errorResponse } from '@/core/api-response'
 import { isGalleryEnabled } from '@/core/gallery'
-import { parseImageQuery, renderGalleryImage } from '@/core/gallery/image'
+import { imageVersionOf, parseImageQuery, renderGalleryImage, WRONG_VERSION } from '@/core/gallery/image'
 import { r2Store } from '@/core/storage'
 import { site } from '@/site/site.config'
 
@@ -15,6 +15,9 @@ const CACHE = 'public, max-age=300, s-maxage=600'
 // A 404 sits in the CDN for a minute, also while the gallery is closed: the switch is checked
 // first (a cached read), so a closed gallery costs no work lookup, and the CDN absorbs repeats.
 const NOT_FOUND = { status: 404, headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } }
+// An address naming a copy the work is not served from today (?v=u1 before the unlock): a 404 the
+// CDN keeps for seconds only, so the right address works almost at once after the copy changes.
+const WRONG_COPY = { status: 404, headers: { 'Cache-Control': 'public, max-age=0, s-maxage=10' } }
 
 export async function GET(request: NextRequest, { params }: RouteContext<'/api/gallery/[jobId]/image'>) {
   await connection()
@@ -23,7 +26,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/g
     if (!width) return new Response(null, { status: 404 })
     if (!(await isGalleryEnabled(site))) return new Response(null, NOT_FOUND)
     const { jobId } = await params
-    const body = await renderGalleryImage({ store: r2Store(), defer: (task) => after(task) }, jobId, width)
+    const body = await renderGalleryImage({ store: r2Store(), defer: (task) => after(task) }, jobId, width, imageVersionOf(request.nextUrl.searchParams))
+    if (body === WRONG_VERSION) return new Response(null, WRONG_COPY)
     if (!body) return new Response(null, NOT_FOUND)
     return new Response(body as BodyInit, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': CACHE, 'X-Robots-Tag': 'noindex' } })
   } catch (error) {

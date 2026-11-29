@@ -36,6 +36,9 @@ const itemSchema = z.object({
   // The org whose credits paid (2043). Required: without it a promotion sample could not be told
   // from a personal free work, so a row missing it is not served at all (share-store.ts).
   org_id: z.uuid().nullable(),
+  // When the free work was unlocked (2045); absent before that migration, which reads as not
+  // unlocked: the work stays marked (fails closed).
+  unlocked_at: z.string().nullable().optional(),
   output_key: z.string().min(1),
   aspect_ratio: z.string().nullable(),
 })
@@ -53,7 +56,7 @@ export const sharedRowSchema = z.object({
 
 // A link as the server reads it. ownerId and outputKey stay on the server (the image routes);
 // the page gets SharedWorkView, which has neither.
-export type SharedItem = { jobId: string; templateId: string; creditPool: 'free' | 'paid'; orgId: string | null; outputKey: string; aspectRatio: string | null }
+export type SharedItem = { jobId: string; templateId: string; creditPool: 'free' | 'paid'; orgId: string | null; unlockedAt: string | null; outputKey: string; aspectRatio: string | null }
 export type WorkShare = {
   id: string
   ownerId: string
@@ -79,6 +82,7 @@ export function toWorkShare(row: z.infer<typeof sharedRowSchema>): WorkShare {
       templateId: item.template_id,
       creditPool: item.credit_pool,
       orgId: item.org_id,
+      unlockedAt: item.unlocked_at ?? null,
       outputKey: item.output_key,
       aspectRatio: item.aspect_ratio,
     })),

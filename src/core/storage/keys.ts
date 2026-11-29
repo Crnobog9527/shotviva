@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { UploadContentType, WorkMark } from './rules'
+import type { CopyKind, UploadContentType, WorkMark } from './rules'
 
 // Key layout (ARCHITECTURE §8.3, T4 card): everything a user owns sits under a prefix
 // ending in their id, so account deletion can clear it by prefix (core/auth).
@@ -87,6 +87,10 @@ export const DOWNLOAD_VARIANTS = Object.keys(VARIANT_SUFFIX) as DownloadVariant[
 // The key tag of each mark: copies of the two marks never share a key.
 const MARK_TAG: Record<WorkMark, string> = { corner: 'p2c', sample: 'p2s' }
 const MARKS = ['corner', 'sample'] as const satisfies readonly WorkMark[]
+// The list and tile copies' tag of each kind (storage/rules copyKindFor): the marks', and u1 for an
+// unlocked work's clean copies, never the plain clean keys an old free work's marked copy may hold.
+const COPY_TAG: Record<CopyKind, string> = { ...MARK_TAG, unlocked: 'u1' }
+const COPY_KINDS = [...MARKS, 'unlocked'] as const satisfies readonly CopyKind[]
 // Names earlier versions staged; never served, only deleted with the work.
 const RETIRED_VARIANT_SUFFIXES = ['marked.png', 'marked-white.jpg', 'marked-p1.png', 'marked-p1-white.jpg', 'marked-p1-both.zip'] as const
 
@@ -112,22 +116,22 @@ export function inputPreviewKeyFor(userId: string, jobId: string): string {
   return `outputs/${userId}/${jobId}-input.webp`
 }
 
-// The list copy of a work: a marked work's is the protected one (storage/rules workMarkFor; a
-// work's mark never changes, so one key serves it).
-export function workThumbKeyFor(userId: string, jobId: string, mark: WorkMark | null): string {
-  return mark ? `outputs/${userId}/${jobId}-thumb-${MARK_TAG[mark]}.webp` : `outputs/${userId}/${jobId}-thumb.webp`
+// The list copy of a work: a marked work's is the protected one, an unlocked work's the clean one
+// under its own key (storage/rules copyKindFor).
+export function workThumbKeyFor(userId: string, jobId: string, kind: CopyKind | null): string {
+  return kind ? `outputs/${userId}/${jobId}-thumb-${COPY_TAG[kind]}.webp` : `outputs/${userId}/${jobId}-thumb.webp`
 }
 
 // The smaller copy Photos' dense grid shows (ARCHITECTURE §8.3「作品小图」), kept like the list copy:
 // a free work's is cut from its protected list copy, under its own key.
-export function workTileKeyFor(userId: string, jobId: string, mark: WorkMark | null): string {
-  return mark ? `outputs/${userId}/${jobId}-tile-${MARK_TAG[mark]}.webp` : `outputs/${userId}/${jobId}-tile.webp`
+export function workTileKeyFor(userId: string, jobId: string, kind: CopyKind | null): string {
+  return kind ? `outputs/${userId}/${jobId}-tile-${COPY_TAG[kind]}.webp` : `outputs/${userId}/${jobId}-tile.webp`
 }
 
 // Every list and tile copy a work may have (current and retired -p1 ones, 2026-11-22), for
 // deleting the work.
 export function workThumbKeysFor(userId: string, jobId: string): string[] {
-  const marks = [null, ...MARKS] as const
+  const marks = [null, ...COPY_KINDS] as const
   const retired = ['thumb-p1.webp', 'tile-p1.webp'].map((suffix) => `outputs/${userId}/${jobId}-${suffix}`)
   return [...marks.map((mark) => workThumbKeyFor(userId, jobId, mark)), ...marks.map((mark) => workTileKeyFor(userId, jobId, mark)), ...retired]
 }

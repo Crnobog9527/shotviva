@@ -20,24 +20,26 @@ const GALLERY_LIFE = { revalidate: 600, expire: 3600 } as const
 
 // Only the copy fields of inputs leave the database (§9 第 3 条), with the keys that were public
 // when the work was made (§5.1d): never the note or upload keys.
-const COLUMNS = 'id, template_id, credit_pool, parent_job_id, copy:inputs->copy, copy_public:inputs->copy_public, moderated_at'
+const COLUMNS = 'id, template_id, credit_pool, unlocked_at, parent_job_id, copy:inputs->copy, copy_public:inputs->copy_public, moderated_at'
 
 const rowSchema = z.object({
   id: z.string(),
   template_id: z.string(),
   credit_pool: z.enum(['free', 'paid']),
+  unlocked_at: z.string().nullable().optional(),
   parent_job_id: z.string().nullable(),
   copy: z.unknown(),
   copy_public: z.unknown(),
   moderated_at: z.string(),
 })
 
-export type GalleryRow = { id: string; templateId: string; creditPool: 'free' | 'paid'; parentJobId: string | null; inputs: Record<string, unknown> }
+export type GalleryRow = { id: string; templateId: string; creditPool: 'free' | 'paid'; unlockedAt: string | null; parentJobId: string | null; inputs: Record<string, unknown> }
 
 const toRow = (row: z.infer<typeof rowSchema>): GalleryRow => ({
   id: row.id,
   templateId: row.template_id,
   creditPool: row.credit_pool,
+  unlockedAt: row.unlocked_at ?? null,
   parentJobId: row.parent_job_id,
   inputs: { copy: row.copy, copy_public: row.copy_public },
 })
@@ -97,13 +99,13 @@ export async function cachedGalleryWork(id: string): Promise<GalleryRow | null> 
 
 // The stored image of a work the gallery shows, for the image route. Read per request (never
 // cached) so a hidden work's image stops at once on this side, whatever the CDN still holds.
-export type ShownImage = { outputKey: string; creditPool: 'free' | 'paid' }
+export type ShownImage = { outputKey: string; creditPool: 'free' | 'paid'; unlockedAt: string | null }
 
 export async function shownImage(id: string): Promise<ShownImage | null> {
   if (!isWorkId(id)) return null
   const { data, error } = await createAdminSupabase()
     .from('generation_jobs')
-    .select('output_key, credit_pool')
+    .select('output_key, credit_pool, unlocked_at')
     .eq('id', id)
     .eq('status', 'succeeded')
     .eq('visibility', 'public')
@@ -114,6 +116,6 @@ export async function shownImage(id: string): Promise<ShownImage | null> {
     .neq('template_id', 'edit')
     .maybeSingle()
   if (error) throw new Error(error.message)
-  const row = z.object({ output_key: z.string(), credit_pool: z.enum(['free', 'paid']) }).safeParse(data)
-  return row.success ? { outputKey: row.data.output_key, creditPool: row.data.credit_pool } : null
+  const row = z.object({ output_key: z.string(), credit_pool: z.enum(['free', 'paid']), unlocked_at: z.string().nullable() }).safeParse(data)
+  return row.success ? { outputKey: row.data.output_key, creditPool: row.data.credit_pool, unlockedAt: row.data.unlocked_at } : null
 }

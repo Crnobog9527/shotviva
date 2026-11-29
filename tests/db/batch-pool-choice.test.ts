@@ -53,6 +53,12 @@ describe('a batch paid from the pool it chose', () => {
     // The batch ZIP packs both free cells as their corner-marked copies, never the originals.
     const archive = await batchArchive(deps.db, userId, quote.batch_id)
     expect(archive.files.map((file) => file.key).sort()).toEqual(jobs.map((job) => `inputs/${userId}/downloads/${job.id}-marked-p2c-white.jpg`).sort())
+    // Unlocking one cell (2044) puts its clean original in the ZIP instead; the other stays marked.
+    await sql.query('select unlock_work($1, $2)', [userId, jobs[0]!.id])
+    const after = await batchArchive(deps.db, userId, quote.batch_id)
+    expect(after.files.map((file) => file.key).sort()).toEqual([
+      `outputs/${userId}/${jobs[0]!.id}.png`, `inputs/${userId}/downloads/${jobs[1]!.id}-marked-p2c-white.jpg`,
+    ].sort())
   })
 
   it('runs a 1K batch from paid credits when it chose paid', async () => {

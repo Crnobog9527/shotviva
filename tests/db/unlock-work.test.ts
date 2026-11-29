@@ -164,3 +164,46 @@ it('keeps unlock_work to the server', async () => {
   expect(await row(db, `select has_function_privilege('service_role',$1,'execute') s, has_function_privilege('authenticated',$1,'execute') u,
     has_function_privilege('anon',$1,'execute') a`, [fn])).toEqual({ s: true, u: false, a: false })
 })
+
+// 2045: what the pages read about an unlocked work.
+it('shows an unlocked work as unlocked on the share pages, and counts it as paid credits used', async () => {
+  const user = await createUser(db, { credits: 100, freeCredits: 100 })
+  const work = await freeWork(user)
+  const stats = async () => Number((await row(db, "select (admin_dashboard_stats(7) -> 'windows' -> 0 ->> 'paid_credits_used')::int n")).n ?? 0)
+  const before = await stats()
+  await unlock(user, work)
+  expect(await stats()).toBe(before + PRICE['1k'])
+  const share = (await row(db, 'select create_work_share($1, $2) id', [user, [work]])).id as string
+  const read = (await row(db, 'select read_work_share($1) r', [share])).r as { items: { unlocked_at: string | null }[] }
+  expect(read.items[0]!.unlocked_at).not.toBeNull()
+})
+
+// 2045: an unlocked org work keeps its unlock in the archive once the job itself is gone.
+it('copies the unlock into the org work archive when the job is deleted', async () => {
+  const { staff } = await member(100)
+  const work = await freeWork(staff)
+  await unlock(staff, work)
+  await db.query('delete from generation_jobs where id=$1', [work])
+  expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: true })
+})
+
+// 2046: Photos' 「带水印」 filter and its count leave an unlocked work out.
+it('stops listing and counting an unlocked work as watermarked', async () => {
+  const user = await createUser(db, { credits: 100, freeCredits: 100 })
+  const [locked, unlocked] = [await freeWork(user), await freeWork(user)]
+  await unlock(user, unlocked)
+  const listed = await db.query('select id from own_photos_filtered($1, null, true, 10, null, null, null, null, null)', [user])
+  expect(listed.rows.map((r: { id: string }) => r.id)).toEqual([locked])
+  const counts = await db.query('select coalesce(sum(works), 0)::int works, coalesce(sum(watermarked), 0)::int watermarked from own_photo_categories($1)', [user])
+  expect(counts.rows[0]).toEqual({ works: 2, watermarked: 1 })
+})
+
+// 2045: an account deletion that archived the work and then stopped, and an unlock after it.
+it('copies a later unlock into an archive row that is already there', async () => {
+  const { staff } = await member(100)
+  const work = await freeWork(staff)
+  await db.query('select archive_org_works($1)', [staff])
+  expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: false })
+  await unlock(staff, work)
+  expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: true })
+})

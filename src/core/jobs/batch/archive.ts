@@ -14,7 +14,7 @@ import { isCutOut } from '../job-cut-out'
 const entry = z.object({
   id: z.uuid(), output_key: z.string(), position: z.coerce.number().int().min(1).max(MAX_BATCH_SIZE),
   photo: z.string(), template: z.string(), background: z.string().nullable(),
-  credit_pool: z.enum(['free', 'paid']), org_id: z.uuid().nullable(),
+  credit_pool: z.enum(['free', 'paid']), org_id: z.uuid().nullable(), unlocked_at: z.string().nullable(),
 })
 
 // A copy staged before packing: a paid cut-out's white JPEG, or a free cell's protected copy
@@ -37,7 +37,7 @@ export function archiveFilename(photo: string, template: string, position: numbe
 // single download gives. `staged` lists the copies the caller makes before packing.
 export async function batchArchive(db: SupabaseClient, userId: string, batchId: string, background: DownloadBackground = 'white') {
   const { data, error } = await db.from('generation_jobs')
-    .select('id,output_key,credit_pool,org_id,position:inputs->>batch_position,photo:inputs->>batch_photo_name,template:inputs->>batch_template_name,background:inputs->>background')
+    .select('id,output_key,credit_pool,org_id,unlocked_at,position:inputs->>batch_position,photo:inputs->>batch_photo_name,template:inputs->>batch_template_name,background:inputs->>background')
     .eq('user_id', userId).eq('batch_id', batchId).eq('status', 'succeeded').is('deleted_at', null).is('org_access_ended_at', null)
     .limit(MAX_BATCH_SIZE)
   if (error) throw new AppError('INTERNAL', 'Batch lookup failed', { cause: error })
@@ -47,7 +47,8 @@ export async function batchArchive(db: SupabaseClient, userId: string, batchId: 
   const files = rows.map(r => {
     if (r.output_key !== outputKeyFor(userId, r.id)) throw new AppError('INTERNAL', 'Invalid batch output')
     const cutOut = isCutOut({ inputs: { background: r.background } })
-    const mark = workMarkFor({ creditPool: r.credit_pool, orgId: r.org_id })
+    // A free cell unlocked with paid credits (2044) goes in clean, like a paid one.
+    const mark = workMarkFor({ creditPool: r.credit_pool, orgId: r.org_id, unlockedAt: r.unlocked_at })
     if (mark) {
       const keepAlpha = background === 'transparent' && cutOut !== false
       const key = downloadVariantKeyFor(userId, r.id, keepAlpha ? 'marked' : 'marked-white', mark)

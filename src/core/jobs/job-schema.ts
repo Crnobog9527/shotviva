@@ -31,6 +31,8 @@ export type Job = {
   // The org whose credits paid (企业作品, 1941); with the free pool it makes a promotion sample
   // (storage/rules workMarkFor). Required, so no path can drop it and serve a sample as a corner copy.
   orgId: string | null
+  // When the owner unlocked this free work (2044): served clean from then on (storage/rules workMarkFor).
+  unlockedAt: Date | null
   visibility: JobVisibility
   // From a gallery-excluded category, or an edit of such a work (migration 1320): always private,
   // whichever pool paid. Decided when the job was reserved.
@@ -45,7 +47,7 @@ export type Job = {
 }
 
 export const JOB_COLUMNS = 'id,user_id,module,template_id,parent_job_id,inputs,provider,source,idempotency_key,' +
-  'status,credit_pool,org_id,visibility,gallery_excluded,credits_cost,output_key,error_code,created_at,finished_at,deleted_at'
+  'status,credit_pool,org_id,unlocked_at,visibility,gallery_excluded,credits_cost,output_key,error_code,created_at,finished_at,deleted_at'
 
 const toDate = (value: string | null): Date | null => (value === null ? null : new Date(value))
 
@@ -74,6 +76,8 @@ export const jobRowSchema = z
     credit_pool: z.enum(CREDIT_POOLS),
     // Absent on rows read before migration 1941.
     org_id: z.string().nullable().optional(),
+    // Absent on rows read before migration 2044.
+    unlocked_at: z.string().nullable().optional(),
     visibility: z.enum(JOB_VISIBILITIES),
     // Absent on rows read before migration 1320.
     gallery_excluded: z.boolean().optional(),
@@ -100,6 +104,7 @@ export const jobRowSchema = z
       status: row.status,
       creditPool: row.credit_pool,
       orgId: row.org_id ?? null,
+      unlockedAt: toDate(row.unlocked_at ?? null),
       visibility: row.visibility,
       galleryExcluded: row.gallery_excluded ?? false,
       creditsCost: row.credits_cost,

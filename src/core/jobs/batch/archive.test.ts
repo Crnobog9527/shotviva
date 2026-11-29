@@ -21,7 +21,7 @@ function db(rows: Record<string, unknown>[]) {
 const ORG = '44444444-4444-4444-8444-444444444444'
 const row = (n: number, background: string | null, pool: 'free' | 'paid' = 'paid', org: string | null = null) => ({
   id: id(n), output_key: `outputs/${USER}/${id(n)}.png`, position: String(n), photo: `IMG_${n}.jpg`, template: 'Main image', background,
-  credit_pool: pool, org_id: org,
+  credit_pool: pool, org_id: org, unlocked_at: null as string | null,
 })
 
 describe('batch ZIP with cut-outs (白底 / 透明底)', () => {
@@ -75,5 +75,19 @@ describe('batch ZIP with free cells', () => {
       `inputs/${USER}/downloads/${id(3)}-marked-p2s.png`,
     ])
     expect(archive.files.map((file) => file.name)).toEqual(['IMG_1_Main image_1.png', 'IMG_2_Main image_2.png', 'IMG_3_Main image_3.png'])
+  })
+})
+
+// 解锁原图 (2044): an unlocked free cell is the clean original, like a paid one.
+describe('batch ZIP with an unlocked free cell', () => {
+  it('packs the unlocked cell as its original and the locked one as its marked copy', async () => {
+    const rows = [{ ...row(1, null, 'free'), unlocked_at: '2026-11-29T00:00:00Z' }, row(2, null, 'free')]
+    const { client, seen } = db(rows)
+    const archive = await batchArchive(client, USER, BATCH)
+    expect(seen.select).toContain('unlocked_at')
+    expect(archive.files.map((file) => file.key)).toEqual([
+      `outputs/${USER}/${id(1)}.png`,
+      `inputs/${USER}/downloads/${id(2)}-marked-p2c-white.jpg`,
+    ])
   })
 })

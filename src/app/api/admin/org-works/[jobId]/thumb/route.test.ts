@@ -22,7 +22,7 @@ const user = '11111111-2222-4333-8444-555555555555'
 const org = '99999999-2222-4333-8444-555555555555'
 const get = (id = job) => GET(new NextRequest(`https://example.test/api/admin/org-works/${id}/thumb`), { params: Promise.resolve({ jobId: id }) })
 const row = (over: Record<string, unknown> = {}) => ({
-  id: job, user_id: user, org_id: org, status: 'succeeded', output_key: `outputs/${user}/${job}.png`, credit_pool: 'paid', deleted_at: null, ...over,
+  id: job, user_id: user, org_id: org, status: 'succeeded', output_key: `outputs/${user}/${job}.png`, credit_pool: 'paid', unlocked_at: null, deleted_at: null, ...over,
 })
 
 beforeEach(() => {
