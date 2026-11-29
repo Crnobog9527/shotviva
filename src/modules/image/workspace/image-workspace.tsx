@@ -51,13 +51,14 @@ export function ImageWorkspace({ shareText, editable, shareLink, ...given }: Wor
   useEffect(() => trackTemplateView({ id: templateId, category }, 'workspace'), [templateId, category])
 
   const refusal = useBatchRefusal()
-  const choice = useGenerateChoice({ template, draft })
-  const generate = () => choice.request((pool) => {
-    void draft.start(pool).then((error) => {
+  const choice = useGenerateChoice({
+    template, draft,
+    onStart: (pool) => void draft.start(pool).then((error) => {
       if (error) refusal.handle(error)
       else window.scrollTo({ top: 0 })
-    })
+    }),
   })
+  const generate = choice.request
   // retryJob puts the new job where the failed one was in this workspace's list.
   const retry = (id: string) => void retryJob(id, concurrency.limit)
   const backToForm = (clearPhotos: boolean) => {

@@ -25,9 +25,8 @@ export function offerOf(s: z.infer<typeof seat>, b: z.infer<typeof profile>, now
   return { paid: Math.min(s.held_credits, b.credits), promo: live ? Math.min(s.held_promo_credits, b.free_credits) : 0, last: b.org_pool_choice ?? 'paid' }
 }
 
-// A seat of an org whose workspace is off is not offered here (2034): the member then pays from the
-// org's share or their own credits, so the pages use their own balance and show no picker; the
-// database decides which pays.
+// A seat of an org whose workspace is off is not offered here (2034): it pays from the org's share
+// or its own credits, so the pages use idleSeatBalance below and ask the pool like anyone else.
 export async function readPoolChoiceOffer(db: SupabaseClient, user: string, now = new Date()): Promise<PoolChoiceOffer | null> {
   try {
     const [m, p] = await Promise.all([
@@ -42,10 +41,33 @@ export async function readPoolChoiceOffer(db: SupabaseClient, user: string, now 
   }
 }
 
+// A seat of an org whose workspace is off (2034, 总控 2026-11-29): per kind, what can pay a whole
+// job: the org's share of that kind or the member's own credits of it, whichever is larger (the
+// database uses the share when it covers the job, else the member's own). Not a seat of such an
+// org: their balance as it is.
+export function idleSeatBalanceOf(s: z.infer<typeof seat>, b: Balance, now: Date): Balance {
+  const expires = s.orgs.promo_expires_at
+  const live = expires !== null && Date.parse(expires) > now.getTime()
+  const orgPaid = Math.min(s.held_credits, b.paid)
+  const orgPromo = Math.min(s.held_promo_credits, b.free)
+  return { paid: Math.max(orgPaid, b.paid - orgPaid), free: Math.max(live ? orgPromo : 0, b.free - orgPromo) }
+}
+
+export async function idleSeatBalance(admin: SupabaseClient, user: string, own: Balance, now = new Date()): Promise<Balance> {
+  try {
+    const { data, error } = await admin.from('org_members').select('held_credits,held_promo_credits,orgs!inner(promo_expires_at)')
+      .eq('user_id', user).eq('status', 'active').neq('orgs.status', 'active').maybeSingle()
+    if (error || !data) return own
+    return idleSeatBalanceOf(seat.parse(data), own, now)
+  } catch {
+    return own
+  }
+}
+
 // The balance a page shows and checks for the signed-in account: an active member's org shares
-// (their own credits are frozen, §6.5), otherwise their own balance. `admin` is the service-role
-// client (org_members has no client grant).
+// (their own credits are frozen, §6.5), a seat of an org whose workspace is off per kind as above,
+// otherwise their own balance. `admin` is the service-role client (org_members has no client grant).
 export async function spendableBalance(admin: SupabaseClient, user: string, own: Balance): Promise<Balance> {
   const offer = await readPoolChoiceOffer(admin, user)
-  return offer ? orgBalance(offer) : own
+  return offer ? orgBalance(offer) : idleSeatBalance(admin, user, own)
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-import { defaultTier, orgBalance, type Balance, type CreditPool, type PoolChoiceOffer } from '@/core/billing/pools'
+import { defaultChoiceTier, orgBalance, type Balance, type CreditPool, type PoolChoiceOffer } from '@/core/billing/pools'
 import { batchMaxFor, type BatchLimits } from '@/core/billing/tier-limits'
 import type { MembershipTier } from '@/core/config'
 
@@ -67,6 +67,7 @@ export function useWorkspaceDraft({ template, balance, tier, batch, concurrency,
   useAgainOpensForm(template.id, again?.jobId)
   const running = useRunningCount(concurrency.runningIds)
   const { summary } = photos
+  const paidOnly = again?.paidOnly === true
   const run = useDraftStart(template, concurrency.limit, again, photos.photos.map((photo) => photo.id).join(','))
   const needsRatio = summary.ready.some(({ photo }) => !chosenAspect(values.aspect, options, photo.originalRatio))
   const ready = (): CtaState => ctaState({
@@ -77,9 +78,9 @@ export function useWorkspaceDraft({ template, balance, tier, batch, concurrency,
     limit: concurrency.limit,
     ...photoCta(template, photos, slots, again),
     copyMissing: missingRequiredCopy(template.copyFields, values.copy),
-    paidOnly: again?.paidOnly === true,
+    paidOnly,
   })
-  const state: CtaState = run.checking || template.formDeferred ? { kind: 'checking' } : !hasOutputOptions(options) ? { kind: 'no-options' } : needsRatio ? { kind: 'need-size' } : ready()
+  const state: CtaState = formHold(run.checking || template.formDeferred === true, hasOutputOptions(options), needsRatio) ?? ready()
   // pool: the user's pick (generate-choice.tsx), sent with every job of the run (§6.1: every new
   // page sends one, also when only one pool covers it). Not one the run's state allows: nothing.
   const start = (pool: CreditPool) => {
@@ -97,9 +98,17 @@ export function useWorkspaceDraft({ template, balance, tier, batch, concurrency,
   // A fresh form starts from the cover's text (copy-examples.ts); Make again keeps its own.
   const fromExamples = !again
   return {
-    photos, slots, values, change: changeValues, state, start, choice, error: run.error, missingPhoto: again?.missing != null,
+    photos, slots, values, change: changeValues, state, start, choice, error: run.error, missingPhoto: again?.missing != null, paidOnly,
     fromExamples, examplesLeft: fromExamples ? examplesLeft(template.copyFields, values.copy) : [],
   }
+}
+
+// What holds the form before credits and photos are looked at: the batch check or a catalogue
+// still loading, no size the template makes, a photo whose ratio no size fits.
+function formHold(checking: boolean, hasOptions: boolean, needsRatio: boolean): CtaState | null {
+  if (checking) return { kind: 'checking' }
+  if (!hasOptions) return { kind: 'no-options' }
+  return needsRatio ? { kind: 'need-size' } : null
 }
 
 // An org member spends the org's shares only (their own credits are frozen, §6.5): the paid share
@@ -165,9 +174,9 @@ function useOutputValues(template: CatalogueTemplate, again: AgainStart | null, 
   return { options, values, change }
 }
 
-// A fresh form starts on 2K when paid credits cover it, else 1K when free credits do (1996).
+// A fresh form starts on 2K when some pool covers it, else 1K when one does (either pool pays any tier, 2042).
 function freshValues(template: CatalogueTemplate, balance: Balance): FormValues {
-  const resolution = defaultTier(balance, template.creditsCost, templateOptions(template).resolutions) ?? DEFAULTS.resolution
+  const resolution = defaultChoiceTier(balance, template.creditsCost, templateOptions(template).resolutions) ?? DEFAULTS.resolution
   return { ...DEFAULTS, resolution, copy: copyExamples(template.copyFields) }
 }
 

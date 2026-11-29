@@ -62,14 +62,17 @@ function AgainForm({ context: given }: { context: AgainContext }) {
   const template = useOfferedTemplate(given.template)
   const context = { ...given, template }
   const draft = useWorkspaceDraft({ ...context, single: true })
-  const choice = useGenerateChoice({ template: context.template, draft, nested: true })
-  const generate = () => choice.request((pool) => {
-    void draft.start(pool)
-    spendAgain(context.again.jobId)
-    forgetWorkViews()
-    viewer?.close()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  const choice = useGenerateChoice({
+    template: context.template, draft, nested: true,
+    onStart: (pool) => {
+      void draft.start(pool)
+      spendAgain(context.again.jobId)
+      forgetWorkViews()
+      viewer?.close()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
   })
+  const generate = choice.request
   return (
     <>
       <div className="md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain [&>section:first-child]:pt-0">

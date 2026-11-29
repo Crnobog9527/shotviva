@@ -21,31 +21,42 @@ import type { WorkspaceDraft } from './use-workspace-draft'
 // credits (only when both pools cover the run, neither picked in advance), then Generate. On a
 // desktop it opens only to ask which credits; when one pool covers the run the run starts at once
 // with that pool sent as the choice.
-type Options = { template: CatalogueTemplate; draft: WorkspaceDraft; nested?: boolean }
+// onStart: starts the run with the chosen pool. Called from the render the confirm happens in, so it
+// sees the tier the user just picked in the sheet (never the draft of the moment Generate opened it).
+type Options = { template: CatalogueTemplate; draft: WorkspaceDraft; nested?: boolean; onStart(pool: CreditPool): void }
 
-export function useGenerateChoice({ template, draft, nested = false }: Options) {
+export function useGenerateChoice({ template, draft, nested = false, onStart }: Options) {
   const phone = !useMediaQuery('(min-width: 768px)')
   const [open, setOpen] = useState(false)
-  const go = useRef<((pool: CreditPool) => void) | null>(null)
+  // Each opening starts with no pool picked (never picked in advance), and confirms once.
+  const [opening, setOpening] = useState(0)
+  const confirmed = useRef(false)
   const tiers = templateOptions(template).resolutions
   const pickTier = phone && tiers.length > 1
   const { state } = draft
+  const balance = spendable(draft)
   // On a phone the tier is picked in the sheet, so Generate opens it whenever some tier is affordable.
   const count = state.kind === 'generate' || state.kind === 'get-credits' ? state.count : 1
-  const someTier = tiers.some((tier) => canAfford(draft.choice.balance, (template.creditsCost[tier] ?? Infinity) * count))
-  const request = (onGo: (pool: CreditPool) => void) => {
-    if (!pickTier && state.kind === 'generate' && state.pools.length === 1) return onGo(state.pools[0]!)
-    go.current = onGo
+  const someTier = tiers.some((tier) => canAfford(balance, (template.creditsCost[tier] ?? Infinity) * count))
+  const request = () => {
+    if (!pickTier && state.kind === 'generate' && state.pools.length === 1) return onStart(state.pools[0]!)
+    confirmed.current = false
+    setOpening((n) => n + 1)
     setOpen(true)
   }
-  const dialog = (
-    <GenerateSheet open={open} onOpenChange={setOpen} template={template} draft={draft} pickTier={pickTier} nested={nested}
-      onConfirm={(pool) => {
-        setOpen(false)
-        go.current?.(pool)
-      }} />
-  )
+  const confirm = (pool: CreditPool) => {
+    if (confirmed.current) return
+    confirmed.current = true
+    setOpen(false)
+    onStart(pool)
+  }
+  const dialog = <GenerateSheet key={opening} open={open} onOpenChange={setOpen} template={template} draft={draft} pickTier={pickTier} nested={nested} onConfirm={confirm} />
   return { request, dialog, chooseTier: pickTier && someTier }
+}
+
+// Remove watermark (paidOnly) counts paid credits only, as the action bar does.
+function spendable(draft: WorkspaceDraft) {
+  return draft.paidOnly ? { ...draft.choice.balance, free: 0 } : draft.choice.balance
 }
 
 type SheetProps = {
@@ -72,7 +83,7 @@ function GenerateSheet({ open, onOpenChange, template, draft, pickTier, nested, 
         <section aria-labelledby="gen-res-h" className="pt-4">
           <h3 id="gen-res-h" className="mb-3 text-label font-semibold">{t('resolution')}</h3>
           <ResolutionPicker options={templateOptions(template)} aspect={values.aspect} photoRatio={draft.photos.photos[0]?.originalRatio}
-            value={values.resolution} costs={template.creditsCost} balance={draft.choice.balance} onChange={(resolution) => draft.change({ resolution })} choice />
+            value={values.resolution} costs={template.creditsCost} balance={spendable(draft)} onChange={(resolution) => draft.change({ resolution })} choice />
         </section>
       ) : null}
       <PoolSection pools={pools} picked={picked} onPick={setPicked} balance={draft.choice.balance} orgOnly={draft.choice.orgOnly} privateOnly={template.privateOnly === true} />
@@ -116,6 +127,8 @@ function PoolSection({ pools, picked, onPick, balance, orgOnly, privateOnly }: P
   )
 }
 
+const HOLD_LABELS = { wait: 'wait', 'need-photo': 'needPhoto', uploading: 'uploadingCta', 'need-copy': 'needCopy', 'need-size': 'pickSize', 'no-options': 'noOptions', checking: 'checkingCta' } as const
+
 const rich = { cost: (chunks: ReactNode) => <span className="font-mono text-caption font-medium opacity-[.72]">{chunks}</span> }
 
 function Footer({ state, chosen, orgOnly, onConfirm }: { state: WorkspaceDraft['state']; chosen: CreditPool | null; orgOnly: boolean; onConfirm(pool: CreditPool): void }) {
@@ -131,7 +144,11 @@ function Footer({ state, chosen, orgOnly, onConfirm }: { state: WorkspaceDraft['
       </PaywallButton>,
     )
   }
-  if (state.kind !== 'generate') return null
+  if (state.kind !== 'generate') {
+    // Something else still stops the run (no photo yet, an upload, a text field, the limit): say so.
+    const label = HOLD_LABELS[state.kind as keyof typeof HOLD_LABELS]
+    return label ? wrap(<button type="button" disabled className={buttonVariants({ variant: 'glass', size: 'cta', className: 'w-full rounded-tile text-cta text-muted-foreground' })}>{t(`workspace.${label}`)}</button>) : null
+  }
   return wrap(
     <>
       {chosen ? null : <p className="mb-2 text-center text-caption text-muted-foreground">{t('generateDialog.pickPool')}</p>}

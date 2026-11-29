@@ -146,10 +146,7 @@ const onlyFree = (state: CtaState) => state.kind === 'generate' && state.count =
 
 function Notice({ state, resolution, limit, privateOnly }: { state: CtaState; resolution: Resolution; limit: number; privateOnly: boolean }) {
   const t = useTranslations('app')
-  // A batch is paid credits only (ARCHITECTURE §6.2), so it never gets the free-credit notice.
-  if (state.kind === 'generate' && state.count > 1) {
-    return <ActionNotice>{t.rich('workspace.batch.notice', { ...rich, count: state.count, each: state.cost / state.count, limit })}</ActionNotice>
-  }
+  if (state.kind === 'generate' && state.count > 1) return <BatchNotice state={state} limit={limit} />
   if (onlyFree(state)) {
     return <ActionNotice>{t.rich(privateOnly ? 'workspace.freeNoticePrivate' : 'workspace.freeNotice', rich)}</ActionNotice>
   }
@@ -160,6 +157,13 @@ function Notice({ state, resolution, limit, privateOnly }: { state: CtaState; re
     return <ActionNotice>{t.rich('workspace.needsCredits', { ...rich, tier: tierName(resolution, t), count: state.cost })}</ActionNotice>
   }
   return <HoldNotice state={state} />
+}
+
+// A batch paid from free credits only says so; otherwise its own line (count, cost, limit).
+function BatchNotice({ state, limit }: { state: Extract<CtaState, { kind: 'generate' }>; limit: number }) {
+  const t = useTranslations('app')
+  if (state.pools.join() === 'free') return <ActionNotice>{t.rich('workspace.batchFreeNotice', rich)}</ActionNotice>
+  return <ActionNotice>{t.rich('workspace.batch.notice', { ...rich, count: state.count, each: state.cost / state.count, limit })}</ActionNotice>
 }
 
 // Why the bar holds: the tier's pool cannot pay (1996: 1K is free credits only, a batch or Remove

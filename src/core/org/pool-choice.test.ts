@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 vi.mock('@/core/logger', () => ({ logger: { warn: vi.fn() } }))
 
-const { offerOf } = await import('./pool-choice')
+const { idleSeatBalanceOf, offerOf } = await import('./pool-choice')
 const { chargePool, creditsNeeded, defaultTier, orgBalance, tierPool } = await import('@/core/billing/pools')
 const { choiceInput } = await import('@/core/jobs/run-generation')
 const { generateBodySchema, toGenerationRequest } = await import('@/core/jobs/generation-request')
@@ -85,5 +85,18 @@ describe('spendableBalance', () => {
     const chain = (data: unknown) => { const c = { select: () => c, eq: (...args: unknown[]) => { filters.push(args); return c }, maybeSingle: async () => ({ data, error: null }) }; return c }
     await readPoolChoiceOffer({ from: () => chain(null) } as never, 'u')
     expect(filters).toContainEqual(['orgs.status', 'active'])
+  })
+})
+
+describe('a seat of an org whose workspace is off (2034, 总控 2026-11-29)', () => {
+  const now = new Date('2026-11-29T00:00:00Z')
+  const seatOf = (held: number, promo: number, expires: string | null = '2026-12-01T00:00:00Z') =>
+    ({ held_credits: held, held_promo_credits: promo, orgs: { promo_expires_at: expires } })
+  it('counts per kind whichever of the org share or the member’s own credits can pay a whole job', () => {
+    // 30 paid of which 20 the org's: the org pays up to 20, the member up to 10 → 20.
+    expect(idleSeatBalanceOf(seatOf(20, 5), { paid: 30, free: 50 }, now)).toEqual({ paid: 20, free: 45 })
+    expect(idleSeatBalanceOf(seatOf(5, 40), { paid: 30, free: 50 }, now)).toEqual({ paid: 25, free: 40 })
+    // The promotion share only while its month is live.
+    expect(idleSeatBalanceOf(seatOf(0, 40, '2026-11-01T00:00:00Z'), { paid: 0, free: 50 }, now)).toEqual({ paid: 0, free: 10 })
   })
 })

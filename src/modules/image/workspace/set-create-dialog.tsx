@@ -93,9 +93,9 @@ function SetForm({ set, open, onClose, forms, startId, frame, initialFile, retur
     if (step.clearPhotos) draft.photos.clear()
   }
   const tall = isCompareSample(template)
-  const choice = useGenerateChoice({ template, draft, nested: true })
   const start = useGenerate(template.id, open && guest === null, draft, onClose)
-  const generate = () => choice.request(start)
+  const choice = useGenerateChoice({ template, draft, nested: true, onStart: start })
+  const generate = choice.request
   return (
     <CreateSheet
       open={open}

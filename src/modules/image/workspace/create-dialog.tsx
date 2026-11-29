@@ -71,14 +71,17 @@ function CreateForm({ template, open, onClose, forms, ...context }: BodyProps & 
   const batch = batchMaxFor(context.tier, context.batch) > 1 && template.photoInput !== 'none' && !isSlotTemplate(template) && draft.photos.photos.length === 0
   const tall = isCompareSample(template)
   const submitOnce = useSubmitOnce(open)
-  const choice = useGenerateChoice({ template, draft, nested: true })
-  const generate = () => choice.request((pool) => {
-    // The dialog stays on screen while it closes: a second press must not queue a second photo.
-    if (!submitOnce()) return
-    void draft.start(pool)
-    onClose()
-    router.push(workspace, { transitionTypes: navTypesFor(workspace) })
+  const choice = useGenerateChoice({
+    template, draft, nested: true,
+    onStart: (pool) => {
+      // The dialog stays on screen while it closes: a second press must not queue a second photo.
+      if (!submitOnce()) return
+      void draft.start(pool)
+      onClose()
+      router.push(workspace, { transitionTypes: navTypesFor(workspace) })
+    },
   })
+  const generate = choice.request
   return (
     <CreateSheet
       open={open}

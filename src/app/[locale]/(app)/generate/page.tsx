@@ -1,6 +1,6 @@
 import { orgBalance } from '@/core/billing/pools'
 import type { Metadata } from 'next'
-import { readBatchPromoAllowed, readPoolChoiceOffer } from '@/core/org'
+import { idleSeatBalance, readBatchPromoAllowed, readPoolChoiceOffer } from '@/core/org'
 import { connection } from 'next/server'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
@@ -64,7 +64,8 @@ async function readPersonal(searchParams: Search) {
     tierOf: () => limitsPromise.then(featureTierOf),
   }).catch(() => false)
   const [{ balance, favoriteIds }, limits, runningIds, poolChoice, posters, batchPromo] = await Promise.all([
-    createServerSupabase().then((db) => readCreatePersonalData(db, user.id)),
+    // A seat of an org whose workspace is off: per kind, the org's share or the member's own (2034).
+    createServerSupabase().then((db) => readCreatePersonalData(db, user.id)).then(async (data) => ({ ...data, balance: await idleSeatBalance(admin, user.id, data.balance) })),
     limitsPromise,
     // RLS hides jobs with private style references. The admin read returns only IDs for this viewer.
     listRunningJobIds(admin, user.id, new Date()),
