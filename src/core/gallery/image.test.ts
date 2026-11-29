@@ -44,6 +44,7 @@ describe('gallery image', () => {
     for (const bad of ['', 'w=4000', 'w=480&x=1', 'w=480&w=960', 'w=0480', 'x=1']) expect(q(bad)).toBeNull()
   })
 
+
   it('is nothing for a work the gallery does not show, and for a file already gone', async () => {
     const r2 = r2Like()
     const { deps: d } = deps(r2.store)
@@ -99,5 +100,15 @@ describe('gallery image', () => {
     r2.store.get.mockRejectedValueOnce(new Error('timeout'))
     const { deps: d } = deps(r2.store)
     expect(await sharp((await renderGalleryImage(d, ID, 480))!).metadata()).toMatchObject({ format: 'webp', width: 480 })
+  })
+})
+
+// The copy version keys the CDN (an unlocked work gets a new URL, 2044); only the known values.
+describe('gallery image version', () => {
+  it('also takes v=v1 or v=p2c, once, and nothing else', () => {
+    const q = (s: string) => parseImageQuery(new URLSearchParams(s))
+    expect(q('w=480&v=p2c')).toBe(480)
+    expect(q('v=v1&w=960')).toBe(960)
+    for (const bad of ['v=v1', 'w=480&v=p9', 'w=480&v=v1&v=p2c', 'w=480&v=']) expect(q(bad)).toBeNull()
   })
 })

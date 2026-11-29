@@ -66,7 +66,7 @@ export function SuccessView({ job, shareText, editable, onAgain, shareLink }: Su
         <DoneActions jobId={job.id} editable={editable} onAgain={onAgain} />
         {job.mark ? (
           <div className="mt-3 w-full">
-            <UnlockWork jobId={job.id} credits={job.credits} />
+            <UnlockWork jobId={job.id} credits={job.credits} mark={job.mark} />
           </div>
         ) : null}
       </ResultPanel>

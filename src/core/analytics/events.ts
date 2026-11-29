@@ -173,6 +173,10 @@ export const eventSchemas = {
   // T74: the buyer came back from the hosted checkout without paying (Stripe's cancel_url).
   checkout_cancel: z.strictObject({ product_id: productIdSchema, method: z.enum(PAYMENT_METHODS) }),
   upload_error: z.strictObject({ reason: z.enum(UPLOAD_ERROR_REASONS) }),
+  // 解锁原图 (ARCHITECTURE §6.2, 2044): the owner opened the unlock of a marked work (corner: a
+  // personal free work, sample: an org promotion work), and the unlock that charged paid credits.
+  unlock_click: z.strictObject({ mark: z.enum(['corner', 'sample']) }),
+  unlock_paid: z.strictObject({ credits: z.number().int().positive() }),
   app_update_prompt: z.strictObject({ action: z.enum(APP_UPDATE_ACTIONS), reason: z.enum(APP_UPDATE_REASONS) }),
   purchase: z.strictObject({
     ...checkoutProps,
@@ -187,11 +191,12 @@ export type EventName = keyof typeof eventSchemas
 export type EventProps<E extends EventName> = z.infer<(typeof eventSchemas)[E]>
 
 // §16.2: money and credit events go out from the server so ad blockers cannot drop them.
-export const SERVER_EVENTS = ['code_redeem', 'invite_reward', 'signup', 'generate', 'generate_refused', 'checkout_start', 'checkout_cancel', 'purchase', 'work_report'] as const
+export const SERVER_EVENTS = ['code_redeem', 'invite_reward', 'signup', 'generate', 'generate_refused', 'checkout_start', 'checkout_cancel', 'purchase', 'work_report', 'unlock_paid'] as const
 export const BROWSER_EVENTS = [
   'invite_share',
   'upload',
   'upload_error',
+  'unlock_click',
   'paywall_view',
   'paywall_select',
   'template_view',

@@ -186,3 +186,14 @@ it('copies the unlock into the org work archive when the job is deleted', async 
   await db.query('delete from generation_jobs where id=$1', [work])
   expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: true })
 })
+
+// 2046: Photos' 「带水印」 filter and its count leave an unlocked work out.
+it('stops listing and counting an unlocked work as watermarked', async () => {
+  const user = await createUser(db, { credits: 100, freeCredits: 100 })
+  const [locked, unlocked] = [await freeWork(user), await freeWork(user)]
+  await unlock(user, unlocked)
+  const listed = await db.query('select id from own_photos_filtered($1, null, true, 10, null, null, null, null, null)', [user])
+  expect(listed.rows.map((r: { id: string }) => r.id)).toEqual([locked])
+  const counts = await db.query('select coalesce(sum(works), 0)::int works, coalesce(sum(watermarked), 0)::int watermarked from own_photo_categories($1)', [user])
+  expect(counts.rows[0]).toEqual({ works: 2, watermarked: 1 })
+})

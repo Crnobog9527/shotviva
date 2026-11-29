@@ -52,8 +52,8 @@ export function WorkPage({ work, text, report, loginHref }: Props) {
       <div className="overflow-hidden rounded-[var(--radius-tile)] bg-[var(--wash)]">
         {/* eslint-disable-next-line @next/next/no-img-element -- our own route already sizes and encodes it */}
         <img
-          src={galleryImagePath(work.id, 960)}
-          srcSet={`${galleryImagePath(work.id, 480)} 480w, ${galleryImagePath(work.id, 960)} 960w`}
+          src={galleryImagePath(work.id, 960, work.watermarked)}
+          srcSet={`${galleryImagePath(work.id, 480, work.watermarked)} 480w, ${galleryImagePath(work.id, 960, work.watermarked)} 960w`}
           sizes="(min-width: 768px) 60vw, 100vw"
           alt={text.alt}
           width={960}

@@ -10,9 +10,16 @@ export { GALLERY_WIDTHS, type GalleryWidth } from './variants'
 
 // The image route's query must be exactly `w=480` or `w=960`. Anything else is a 404, so no
 // one can make the CDN miss (and us read R2) by varying the query string.
+// ?w= picks the size; ?v= names the copy the page expects (the clean one or the marked one), so
+// a work unlocked with paid credits (2044) gets a new URL and the CDN never keeps serving its
+// marked copy. The server still decides the copy from the database; v only keys the cache, and
+// any other parameter or value is a 404 (no way around the CDN by inventing queries).
+const IMAGE_VERSIONS = ['v1', 'p2c'] as const
 export function parseImageQuery(params: URLSearchParams): GalleryWidth | null {
   const keys = [...params.keys()]
-  if (keys.length !== 1 || keys[0] !== 'w') return null
+  if (!keys.includes('w') || keys.some((key) => key !== 'w' && key !== 'v') || keys.length !== new Set(keys).size) return null
+  const version = params.get('v')
+  if (version !== null && !(IMAGE_VERSIONS as readonly string[]).includes(version)) return null
   return GALLERY_WIDTHS.find((width) => String(width) === params.get('w')) ?? null
 }
 
@@ -75,6 +82,8 @@ export async function renderGalleryImage(deps: ImageDeps, id: string, width: Gal
 }
 
 // Where a page points an <img>; ?w= picks the size.
-export function galleryImagePath(id: string, width: GalleryWidth): string {
-  return `/api/gallery/${id}/image?w=${width}`
+// marked: the work's copies carry the corner mark (a free work not unlocked); its URL changes when
+// that changes.
+export function galleryImagePath(id: string, width: GalleryWidth, marked: boolean): string {
+  return `/api/gallery/${id}/image?w=${width}&v=${marked ? 'p2c' : 'v1'}`
 }

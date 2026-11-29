@@ -53,6 +53,8 @@ const valid: { [E in EventName]: unknown } = {
   paywall_select: { product_id: 'pro_yearly', method: 'cn_card' },
   checkout_cancel: { product_id: 'pack_m', method: 'alipay' },
   upload_error: { reason: 'transfer_failed' },
+  unlock_click: { mark: 'sample' },
+  unlock_paid: { credits: 90 },
   app_update_prompt: { action: 'shown', reason: 'version' },
   template_share: { template_id: 'ramen-studio', category: 'food-drink', method: 'native', share_id: 'k3x9m2pa' },
   template_share_open: { template_id: 'ramen-studio', share_id: 'k3x9m2pa', signed_in: false, referrer_host: 'mp.weixin.qq.com' },
@@ -91,10 +93,12 @@ const EVENT_NAMES = [
       'template_share_signup_start',
       'template_toggle',
       'template_view',
+      'unlock_click',
+      'unlock_paid',
       'upload',
       'upload_error',
       'work_report',
-]
+    ]
 
 describe('event dictionary (ARCHITECTURE §16.2)', () => {
   it('covers exactly the named events', () => {
