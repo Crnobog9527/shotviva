@@ -39,9 +39,22 @@ describe('GET /api/gallery/[jobId]/image', () => {
     expect(ok.status).toBe(200)
     expect(ok.headers.get('Content-Type')).toBe('image/webp')
     expect(ok.headers.get('Cache-Control')).toBe('public, max-age=300, s-maxage=600')
-    expect(mocks.render).toHaveBeenCalledWith(expect.anything(), ID, 480)
+    expect(mocks.render).toHaveBeenCalledWith(expect.anything(), ID, 480, null)
     expect((await call('?w=960')).status).toBe(404)
     expect((await call('?w=4000')).status).toBe(404)
     expect(mocks.render).toHaveBeenCalledTimes(2)
+  })
+})
+
+// #1024 review: an address naming a copy the work is not served from is a 404 the CDN keeps for
+// seconds only, so the right address works almost at once after an unlock.
+describe('GET /api/gallery/[jobId]/image, the copy version', () => {
+  it('passes v on, and answers a wrong one with a brief 404', async () => {
+    mocks.open = true
+    mocks.render.mockReset().mockResolvedValueOnce('wrong-version')
+    const response = await call('?w=480&v=u1')
+    expect(mocks.render).toHaveBeenCalledWith(expect.anything(), ID, 480, 'u1')
+    expect(response.status).toBe(404)
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=10')
   })
 })

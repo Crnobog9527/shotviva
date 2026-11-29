@@ -83,7 +83,7 @@ function ReadyDetail({ view, listed, steps, viewer }: { view: WorkView; listed: 
 // 解锁原图 for a marked work (ARCHITECTURE §6.2): the same picture, clean, for its own price.
 function cleanSlot(view: WorkView) {
   if (!view.item.mark) return null
-  return <UnlockWork jobId={view.item.id} credits={view.item.credits} nested />
+  return <UnlockWork jobId={view.item.id} credits={view.item.credits} mark={view.item.mark} nested />
 }
 
 // A poster shows its text check and Redraw in Make again's place (ARCHITECTURE §5.3).

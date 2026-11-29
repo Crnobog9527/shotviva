@@ -1,7 +1,9 @@
 import { Link } from '../../i18n/ui'
+import type { GalleryCopyVersion } from '../copy-version'
 import { galleryImagePath } from '../image'
 
-export type WallTile = { id: string; alt: string }
+// version: the copy the work is served from (galleryImagePath keys the URL on it).
+export type WallTile = { id: string; alt: string; version: GalleryCopyVersion }
 
 // The wall (ARCHITECTURE §9 第 9 条): square tiles, 2 across on a 375px phone, more on wider
 // screens. The first row loads eagerly (it is the LCP); the rest lazily. Plain links, no script.
@@ -13,7 +15,7 @@ export function GalleryWall({ tiles, label }: { tiles: WallTile[]; label: string
           <Link href={`/g/${tile.id}`} prefetch={false} className="block aspect-square">
             {/* eslint-disable-next-line @next/next/no-img-element -- our own route already sizes and encodes it */}
             <img
-              src={galleryImagePath(tile.id, 480)}
+              src={galleryImagePath(tile.id, 480, tile.version)}
               alt={tile.alt}
               width={480}
               height={480}

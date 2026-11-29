@@ -13,6 +13,7 @@ import type { CatalogueTemplate } from '../catalogue/catalogue-template'
 import { ResolutionPicker } from './option-pickers'
 import { templateOptions } from './output-choice'
 import type { WorkspaceDraft } from './use-workspace-draft'
+import { monoCost, workspaceRich } from './workspace-rich'
 
 // The generate dialog's sheet (generate-choice.tsx): loaded on the first Generate that opens it,
 // so the forms that never need it (and Photos' first load) do not carry it.
@@ -39,7 +40,7 @@ export function GenerateSheet({ open, onOpenChange, template, draft, pickTier, n
   const [picked, setPicked] = useState<CreditPool | null>(null)
   // A pick only stands while that pool still covers the run (a tier change can take it away).
   const chosen = pools.length === 1 ? pools[0]! : picked && pools.includes(picked) ? picked : null
-  const footer = <Footer state={state} chosen={chosen} orgOnly={draft.choice.orgOnly} onConfirm={onConfirm} onClose={() => onOpenChange(false)} />
+  const footer = <GenerateFooter state={state} chosen={chosen} orgOnly={draft.choice.orgOnly} onConfirm={onConfirm} onClose={() => onOpenChange(false)} />
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange} title={t('title')} description={template.name} nested={nested} footer={footer}>
       {pickTier ? (
@@ -92,11 +93,10 @@ function PoolSection({ pools, picked, onPick, balance, orgOnly, privateOnly }: P
 
 const HOLD_LABELS = { wait: 'wait', 'need-photo': 'needPhoto', uploading: 'uploadingCta', 'need-copy': 'needCopy', 'need-size': 'pickSize', 'no-options': 'noOptions', checking: 'checkingCta' } as const
 
-const rich = { cost: (chunks: ReactNode) => <span className="font-mono text-caption font-medium opacity-[.72]">{chunks}</span> }
 
 type FooterProps = { state: WorkspaceDraft['state']; chosen: CreditPool | null; orgOnly: boolean; onConfirm(pool: CreditPool): void; onClose(): void }
 
-function Footer({ state, chosen, orgOnly, onConfirm, onClose }: FooterProps) {
+export function GenerateFooter({ state, chosen, orgOnly, onConfirm, onClose }: FooterProps) {
   const t = useTranslations('app')
   const paywall = usePaywall()
   const wrap = (child: ReactNode) => <div className="border-t border-border px-4 pt-3 pb-[max(12px,var(--sab))] md:px-6 md:pb-5">{child}</div>
@@ -112,7 +112,7 @@ function Footer({ state, chosen, orgOnly, onConfirm, onClose }: FooterProps) {
     }
     return wrap(
       <button type="button" onClick={getCredits} className={buttonVariants({ variant: 'cta-neutral', size: 'cta', className: 'w-full' })}>
-        <span>{t.rich('workspace.getCreditsCta', { ...rich, count: needed })}</span>
+        <span>{t.rich('workspace.getCreditsCta', { ...workspaceRich, count: needed })}</span>
       </button>,
     )
   }
@@ -125,7 +125,7 @@ function Footer({ state, chosen, orgOnly, onConfirm, onClose }: FooterProps) {
     <>
       {chosen ? null : <p className="mb-2 text-center text-caption text-muted-foreground">{t('generateDialog.pickPool')}</p>}
       <button type="button" disabled={!chosen} onClick={() => chosen && onConfirm(chosen)} className={buttonVariants({ variant: 'cta', size: 'cta', className: 'w-full' })}>
-        <span>{t.rich('generateDialog.confirm', { ...rich, count: state.cost })}</span>
+        <span>{t.rich('generateDialog.confirm', { cost: monoCost, count: state.cost })}</span>
       </button>
     </>,
   )

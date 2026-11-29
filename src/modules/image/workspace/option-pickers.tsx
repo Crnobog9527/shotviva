@@ -66,10 +66,18 @@ function tierAffordable(balance: Balance | null, cost: number, tier: Resolution,
 }
 
 // Under the use line: what the tier is good for (choice), the pool it is paid from (tier), or nothing.
+// What the tier is for: one plain line where the user picks the pool (the generate dialog and the
+// desktop form, 总控 2026-11-29: not both lines); else the short use line, with the pool it is paid
+// from on the pages still on 1996, or alone for an edit (either pool).
 function TierNote({ tier, mode }: { tier: Resolution; mode: PoolMode }) {
   const t = useTranslations('app')
-  if (mode === 'any') return null
-  return <span className="block">{t(mode === 'choice' ? `tiers.${tier}.plain` : `tiers.pool.${tierPool(tier)}`)}</span>
+  if (mode === 'choice') return <>{t(`tiers.${tier}.plain`)}</>
+  return (
+    <>
+      {t(`tiers.${tier}.use`)}
+      {mode === 'tier' ? <span className="block">{t(`tiers.pool.${tierPool(tier)}`)}</span> : null}
+    </>
+  )
 }
 
 // Resolution (DESIGN §4.3 step 3b): 1K / 2K / 4K as stacked cards with the output size and this
@@ -100,7 +108,6 @@ export function ResolutionPicker({ value, costs, balance, onChange, options, asp
                 <small className="mt-1 block font-sans text-caption leading-none text-muted-foreground">{t(images > 1 ? 'creditsPerSet' : 'creditsUnit', { count: cost, images })}</small>
               </span>
               <span className="col-start-1 text-caption text-muted-foreground">
-                {t(`tiers.${tier.id}.use`)}
                 <TierNote tier={tier.id} mode={mode} />
                 {affordable ? null : <span className="sr-only"> {t('tiers.notEnough')}</span>}
               </span>

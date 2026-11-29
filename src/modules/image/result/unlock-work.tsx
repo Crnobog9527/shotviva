@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 
+import { track } from '@/core/analytics/browser/client'
 import { usePaywall } from '@/core/billing/paywall'
 import { buttonVariants } from '@/core/ui/button'
 import { ResponsiveSheet } from '@/core/ui/responsive-sheet'
@@ -13,7 +14,7 @@ import { markJobUnlocked } from '../generation/job-store'
 // same picture, unlocked for the price it was made at, in paid credits, once: no new photo is
 // made. Confirm first; short of paid credits the paywall opens (a company seat is told to ask its
 // admin instead). Once unlocked the page reloads, and every copy is the clean original from then on.
-type Props = { jobId: string; credits: number; nested?: boolean }
+type Props = { jobId: string; credits: number; mark: 'corner' | 'sample'; nested?: boolean }
 
 type Failure = 'org' | 'unavailable' | 'error' | null
 
@@ -29,7 +30,7 @@ async function requestUnlock(jobId: string): Promise<'done' | 'paywall' | Exclud
   return /ORG_/.test(body?.message ?? '') ? 'org' : 'paywall'
 }
 
-export function UnlockWork({ jobId, credits, nested = false }: Props) {
+export function UnlockWork({ jobId, credits, mark, nested = false }: Props) {
   const t = useTranslations('app.result.unlock')
   const format = useFormatter()
   const paywall = usePaywall()
@@ -55,7 +56,7 @@ export function UnlockWork({ jobId, credits, nested = false }: Props) {
   }
   return (
     <div className="grid gap-1">
-      <button type="button" onClick={() => { setFailure(null); setOpen(true) }} className={buttonVariants({ variant: 'glass', size: 'touch', className: 'w-full' })}>
+      <button type="button" onClick={() => { setFailure(null); setOpen(true); track('unlock_click', { mark }) }} className={buttonVariants({ variant: 'glass', size: 'touch', className: 'w-full' })}>
         {t('cta', { count: format.number(credits) })}
       </button>
       <p className="text-caption leading-[1.4] text-muted-foreground">{t('note')}</p>

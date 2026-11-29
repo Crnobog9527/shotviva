@@ -185,7 +185,8 @@ function BatchStack({ entry, draw }: { entry: Extract<DoneEntry, { kind: 'batch'
             <p className="text-caption text-muted-foreground">{draw.when(first.createdAt)}</p>
           </div>
           <div className="flex items-center gap-2">
-            {entry.paid > 0 ? <ZipButton batchId={entry.batchId} count={entry.paid} className="max-w-full" /> : null}
+            {/* Every finished cell goes in, free ones as their protected copies (§8.3「批量打包」); the ZIP is a Pro / Max feature, gated when it is asked for. */}
+            <ZipButton batchId={entry.batchId} count={entry.items.length} className="max-w-full" />
             <label htmlFor={toggle} className="press hairline inline-flex min-h-9 cursor-pointer items-center rounded-full bg-wash px-4 text-caption font-medium [.peer:focus-visible~div_&]:ring-2 [.peer:focus-visible~div_&]:ring-ring">
               {t('batch.close')}
             </label>

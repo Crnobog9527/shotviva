@@ -3,6 +3,7 @@ import 'server-only'
 import { galleryImage, type ObjectStore } from '../storage'
 import { workMarkFor } from '../storage/rules'
 import { logger } from '../logger'
+import { CURRENT_COPY_VERSIONS, galleryCopyVersion, type GalleryCopyVersion } from './copy-version'
 import { shownImage } from './reads'
 import { GALLERY_WIDTHS, galleryVariantKey, galleryVariantVersion, storeGalleryVariants, type GalleryWidth, type VariantSource } from './variants'
 
@@ -10,11 +11,22 @@ export { GALLERY_WIDTHS, type GalleryWidth } from './variants'
 
 // The image route's query must be exactly `w=480` or `w=960`. Anything else is a 404, so no
 // one can make the CDN miss (and us read R2) by varying the query string.
+// ?w= picks the size; ?v= names the copy the page expects (the clean one or the marked one), so
+// a work unlocked with paid credits (2044) gets a new URL and the CDN never keeps serving its
+// marked copy. The server still decides the copy from the database, and a v that is not the
+// work's copy today is a 404 (renderGalleryImage), so no one can park a marked copy in the CDN
+// under the u1 address before the unlock. Any other parameter or value is a 404 too (no way around
+// the CDN by inventing queries). An address without v (pages before 2026-11-29) is served as is.
 export function parseImageQuery(params: URLSearchParams): GalleryWidth | null {
   const keys = [...params.keys()]
-  if (keys.length !== 1 || keys[0] !== 'w') return null
+  if (!keys.includes('w') || keys.some((key) => key !== 'w' && key !== 'v') || keys.length !== new Set(keys).size) return null
+  const version = params.get('v')
+  if (version !== null && !(CURRENT_COPY_VERSIONS as readonly string[]).includes(version)) return null
   return GALLERY_WIDTHS.find((width) => String(width) === params.get('w')) ?? null
 }
+
+// The copy the address names (?v=), once parseImageQuery has accepted the query; null without one.
+export const imageVersionOf = (params: URLSearchParams): GalleryCopyVersion | null => (params.get('v') as GalleryCopyVersion | null) ?? null
 
 const isMissing = (error: unknown) => error instanceof Error && error.name === 'NoSuchKey'
 
@@ -67,14 +79,19 @@ export async function servedWorkImage(
 }
 
 // The image route's body, once the route knows the gallery is open: null for any work the gallery
-// does not show (the route answers 404).
-export async function renderGalleryImage(deps: ImageDeps, id: string, width: GalleryWidth): Promise<Uint8Array | null> {
+// does not show (the route answers 404), WRONG_VERSION when the address names a copy the work is
+// not served from today (the route answers a 404 the CDN keeps only briefly).
+export const WRONG_VERSION = 'wrong-version' as const
+export async function renderGalleryImage(deps: ImageDeps, id: string, width: GalleryWidth, version: GalleryCopyVersion | null = null): Promise<Uint8Array | null | typeof WRONG_VERSION> {
   const shown = await shownImage(id)
   if (!shown) return null
+  if (version !== null && version !== galleryCopyVersion(shown)) return WRONG_VERSION
   return servedWorkImage(deps, { id, ...shown }, width, async () => (await shownImage(id)) !== null)
 }
 
 // Where a page points an <img>; ?w= picks the size.
-export function galleryImagePath(id: string, width: GalleryWidth): string {
-  return `/api/gallery/${id}/image?w=${width}`
+// version: the copy the work is served from (copy-version.ts: clean, marked, or unlocked); its URL
+// changes when that changes.
+export function galleryImagePath(id: string, width: GalleryWidth, version: GalleryCopyVersion): string {
+  return `/api/gallery/${id}/image?w=${width}&v=${version}`
 }
