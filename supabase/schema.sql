@@ -20366,10 +20366,14 @@ begin
   job := public.reserve_credits(p_job_id,p_user_id,p_module,p_template_id,p_credits_cost,'web',
     p_inputs,p_provider,null,p_visibility,null);
   if job.inputs->>'attempt_id' is distinct from p_inputs->>'attempt_id' then return job; end if;
-  -- The raise rolls back the reservation made above, so a refused free cell charges nothing.
-  if job.credit_pool <> 'paid' and not public._batch_promo_allowed(p_user_id) then raise exception 'CREDITS_INSUFFICIENT'; end if;
   -- Legacy single-template batch clients do not have a preflight ID.
   if batch is null then return job; end if;
+  -- One pool per batch (2042): a cell paid from the other pool than the batch's live cells is
+  -- refused; the raise rolls back the reservation made above, so it charges nothing.
+  if exists (
+    select 1 from public.generation_jobs j where j.user_id=p_user_id and j.batch_id=batch
+      and j.status<>'failed' and j.id<>p_job_id and j.credit_pool<>job.credit_pool
+  ) then raise exception 'INVALID_INPUT' using detail = 'one pool per batch'; end if;
   if position_in_batch is null then raise exception 'INVALID_INPUT'; end if;
   if job.credits_cost is distinct from p_credits_cost then raise exception 'TEMPLATE_QUOTE_CHANGED'; end if;
   if (p_inputs->>'batch_templates')::integer > 1
