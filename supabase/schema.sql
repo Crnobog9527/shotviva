@@ -4697,7 +4697,8 @@ begin
   if new.delta < 0 then
     select * into m from public.org_members where user_id = new.user_id and status = 'active' for update;
     if not found then return new; end if;
-    if new.kind = 'reserve' then
+    -- An unlock (2044) spends the org's paid share first, like a generation reserve.
+    if new.kind in ('reserve', 'unlock') then
       select o.status = 'active' into v_active from public.orgs o where o.id = m.org_id;
       v_draw := case when v_active then least(m.held_credits, -new.delta)
                      when m.held_credits >= -new.delta then -new.delta
@@ -5454,13 +5455,15 @@ CREATE TABLE IF NOT EXISTS "public"."generation_jobs" (
     "again_of" "uuid",
     "org_id" "uuid",
     "org_access_ended_at" timestamp with time zone,
+    "unlocked_at" timestamp with time zone,
+    "unlock_credits" integer,
     CONSTRAINT "generation_jobs_check" CHECK ((("status" = 'running'::"text") = ("finished_at" IS NULL))),
     CONSTRAINT "generation_jobs_check1" CHECK ((("status" <> 'succeeded'::"text") OR ("output_key" IS NOT NULL))),
     CONSTRAINT "generation_jobs_cost_usd_nonnegative" CHECK ((("cost_usd" IS NULL) OR ("cost_usd" >= (0)::numeric))),
     CONSTRAINT "generation_jobs_credit_pool_check" CHECK (("credit_pool" = ANY (ARRAY['free'::"text", 'paid'::"text"]))),
     CONSTRAINT "generation_jobs_credits_cost_check" CHECK (("credits_cost" > 0)),
     CONSTRAINT "generation_jobs_download_count_check" CHECK (("download_count" >= 0)),
-    CONSTRAINT "generation_jobs_free_work_public" CHECK ((("credit_pool" = 'paid'::"text") OR ("visibility" = 'public'::"text") OR "gallery_excluded")),
+    CONSTRAINT "generation_jobs_free_work_public" CHECK ((("credit_pool" = 'paid'::"text") OR ("visibility" = 'public'::"text") OR "gallery_excluded" OR ("unlocked_at" IS NOT NULL))),
     CONSTRAINT "generation_jobs_moderation_reason_check" CHECK (("moderation_reason" = ANY (ARRAY['auto'::"text", 'sexual'::"text", 'violence'::"text", 'hate'::"text", 'minor'::"text", 'privacy'::"text", 'ip'::"text", 'spam'::"text", 'quality'::"text", 'other'::"text"]))),
     CONSTRAINT "generation_jobs_moderation_status_check" CHECK (("moderation_status" = ANY (ARRAY['pending'::"text", 'approved'::"text", 'rejected'::"text"]))),
     CONSTRAINT "generation_jobs_module_check" CHECK (("module" = ANY (ARRAY['image'::"text", 'video'::"text"]))),
@@ -5488,6 +5491,14 @@ COMMENT ON COLUMN "public"."generation_jobs"."org_id" IS 'The org whose credits 
 
 
 COMMENT ON COLUMN "public"."generation_jobs"."org_access_ended_at" IS 'When the maker left org_id (1941). Non-null: the work is hidden from the maker, their shares and files.';
+
+
+
+COMMENT ON COLUMN "public"."generation_jobs"."unlocked_at" IS 'When the owner unlocked this free work with paid credits (2044): served clean from then on.';
+
+
+
+COMMENT ON COLUMN "public"."generation_jobs"."unlock_credits" IS 'Paid credits the unlock cost (2044): the work''s credits_cost at that time.';
 
 
 
@@ -19530,6 +19541,7 @@ CREATE OR REPLACE FUNCTION "public"."read_work_share"("p_share_id" "text") RETUR
                'job_id', j.id,
                'template_id', j.template_id,
                'credit_pool', j.credit_pool,
+               'org_id', j.org_id,
                'output_key', j.output_key,
                'aspect_ratio', j.inputs ->> 'aspect_ratio'
              ) order by k.ord)
@@ -20141,7 +20153,7 @@ begin
   -- any allocation from that pool after the payment counts as using them.
   no_credits_used := not exists (
     select 1 from public.credit_ledger l
-     where l.user_id = v_payment.user_id and l.kind in ('reserve','org_deposit') and l.created_at > v_payment.created_at
+     where l.user_id = v_payment.user_id and l.kind in ('reserve','org_deposit','unlock') and l.created_at > v_payment.created_at
        and not (l.kind = 'org_deposit' and starts_with(l.idempotency_key, 'org:pay:'))
   ) and (v_org is null or not exists (
     select 1 from public.org_credit_ledger o
@@ -20677,7 +20689,8 @@ begin
     return v_job;
   end if;
 
-  if v_job.credit_pool = 'free' and p_visibility = 'private' then
+  -- An unlocked free work (2044) is treated as a paid one: it may be private.
+  if v_job.credit_pool = 'free' and v_job.unlocked_at is null and p_visibility = 'private' then
     raise exception 'FREE_WORK_PUBLIC';
   end if;
 
@@ -22547,6 +22560,53 @@ end $$;
 ALTER FUNCTION "public"."unavailable_batch_template"("p_routes" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."unlock_work"("p_user_id" "uuid", "p_job_id" "uuid") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_profile public.profiles;
+  v_job public.generation_jobs;
+  s record;
+  v_cost integer;
+  v_short text;
+begin
+  select * into v_profile from public.profiles where id = p_user_id for update;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  if v_profile.banned_at is not null then raise exception 'USER_BANNED'; end if;
+  select * into v_job from public.generation_jobs
+   where id = p_job_id and user_id = p_user_id and status = 'succeeded' and deleted_at is null
+     and org_access_ended_at is null and credit_pool = 'free'
+     for update;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  if v_job.unlocked_at is not null then
+    return jsonb_build_object('applied', false, 'unlocked_at', v_job.unlocked_at, 'credits', v_job.unlock_credits);
+  end if;
+  v_cost := v_job.credits_cost;
+  if v_cost is null or v_cost <= 0 then raise exception 'UNLOCK_UNAVAILABLE'; end if;
+  select * into s from public._org_seat_shares(v_profile);
+  if v_job.org_id is not null then
+    -- An org work: its maker is still a seat of that org (org_access_ended_at is null), so the
+    -- seat found is that org's; only its paid share pays.
+    v_short := case when not found or s.org_paid < v_cost then 'ORG_CREDITS_INSUFFICIENT' end;
+  elsif found then
+    raise exception 'UNLOCK_UNAVAILABLE' using detail = 'a personal work cannot be unlocked while a company seat';
+  else
+    v_short := case when v_profile.credits < v_cost then 'CREDITS_INSUFFICIENT' end;
+  end if;
+  if v_short is not null then raise exception '%', v_short; end if;
+  perform public._apply_credit_change(p_user_id, 'paid', 'unlock', -v_cost, 'unlock ' || p_job_id::text,
+    'unlock:' || p_job_id::text, p_job_id);
+  update public.generation_jobs set unlocked_at = now(), unlock_credits = v_cost where id = p_job_id
+  returning * into v_job;
+  return jsonb_build_object('applied', true, 'unlocked_at', v_job.unlocked_at, 'credits', v_cost);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."unlock_work"("p_user_id" "uuid", "p_job_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."web_generation_template"("p_template_id" "text") RETURNS SETOF "public"."templates"
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
@@ -23643,7 +23703,7 @@ CREATE TABLE IF NOT EXISTS "public"."credit_ledger" (
     "payment_id" bigint,
     CONSTRAINT "credit_ledger_balance_after_check" CHECK (("balance_after" >= 0)),
     CONSTRAINT "credit_ledger_delta_check" CHECK (("delta" <> 0)),
-    CONSTRAINT "credit_ledger_kind_check" CHECK (("kind" = ANY (ARRAY['grant'::"text", 'reserve'::"text", 'refund'::"text", 'purchase'::"text", 'admin_adjust'::"text", 'clawback'::"text", 'clawback_restore'::"text", 'code_grant'::"text", 'invite_reward'::"text", 'org_allocate'::"text", 'org_reclaim'::"text", 'org_deposit'::"text", 'org_signup_bonus'::"text", 'partner_promo'::"text", 'partner_promo_expire'::"text", 'partner_promo_topup'::"text", 'org_promo_allocate'::"text", 'org_promo_reclaim'::"text", 'org_promo_expire'::"text"]))),
+    CONSTRAINT "credit_ledger_kind_check" CHECK (("kind" = ANY (ARRAY['grant'::"text", 'reserve'::"text", 'refund'::"text", 'purchase'::"text", 'admin_adjust'::"text", 'clawback'::"text", 'clawback_restore'::"text", 'code_grant'::"text", 'invite_reward'::"text", 'org_allocate'::"text", 'org_reclaim'::"text", 'org_deposit'::"text", 'org_signup_bonus'::"text", 'partner_promo'::"text", 'partner_promo_expire'::"text", 'partner_promo_topup'::"text", 'org_promo_allocate'::"text", 'org_promo_reclaim'::"text", 'org_promo_expire'::"text", 'unlock'::"text"]))),
     CONSTRAINT "credit_ledger_pool_check" CHECK (("pool" = ANY (ARRAY['free'::"text", 'paid'::"text"]))),
     CONSTRAINT "credit_ledger_reason_check" CHECK (("length"("reason") > 0))
 );
@@ -32343,6 +32403,11 @@ GRANT ALL ON FUNCTION "public"."toggle_template_request_vote"("p_request_id" "uu
 
 REVOKE ALL ON FUNCTION "public"."unavailable_batch_template"("p_routes" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."unavailable_batch_template"("p_routes" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."unlock_work"("p_user_id" "uuid", "p_job_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."unlock_work"("p_user_id" "uuid", "p_job_id" "uuid") TO "service_role";
 
 
 

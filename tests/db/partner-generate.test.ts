@@ -6,12 +6,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { reserveJob, runGeneration } from '@/core/jobs'
 import { handleGenerate, revokeLink, type FetchLike, type GenerateRequest } from '@/core/partner'
+import { applyWatermark } from '@/core/storage'
 
 import { png } from '../fakes/images'
 import { createMemoryStore } from '../fakes/memory-store'
 import { fakeProvider, jobCount, seedTemplate, type FakeBehaviour } from './generation-fixtures'
 import { connectAdmin, profileOf } from './helpers'
 import { linkedUser, partnerRequest, routeDeps } from './partner-fixtures'
+import { adminActor, months, partner } from './partner-promo-fixtures'
 import { serviceSupabase } from './supabase-env'
 
 // AGENTS §7 item 7 + TASKS T7: one Idempotency-Key charges once, 402 carries top_up_url,
@@ -59,8 +61,8 @@ describe('POST /api/partner/generate: success', () => {
     expect(rows[0]).toEqual({ source: 'graylum', idempotency_key: 'call-1', status: 'succeeded' })
   })
 
-  // Owner 2026-11-22: a work made with free (or promo) credits never leaves as its clean original;
-  // the link is to its protected copy (≤ 1080 px, visible and tracking marks), kept with the work.
+  // A work made with free credits never leaves as its clean original (Owner 2026-11-22); since
+  // 2026-11-29 a personal one's link is to its corner-marked copy at full size, kept with the work.
   it('links a free work to its protected copy, never the original', async () => {
     const userId = await linkedUser(db, { freeCredits: 3 })
     const r2 = createMemoryStore()
@@ -68,10 +70,32 @@ describe('POST /api/partner/generate: success', () => {
     const response = await handleGenerate(partnerRequest('/api/partner/generate', { method: 'POST', account: userId, idempotencyKey: randomUUID(), body: freeform }), deps)
     const body = await response.json()
     expect(body).toMatchObject({ status: 'succeeded', free_credits_remaining: 1 })
-    const key = `outputs/${userId}/${body.job_id}-protected-p1.jpg`
+    const key = `outputs/${userId}/${body.job_id}-protected-p2c.jpg`
     expect(body.image_url).toBe(`memory://get/${key}?expires=604800`)
-    const { width = 0, height = 0 } = await sharp(r2.objects.get(key)!.body).metadata()
-    expect(Math.max(width, height)).toBeLessThanOrEqual(1080)
+    const copy = r2.objects.get(key)!.body
+    expect(Buffer.from(copy).equals(Buffer.from(r2.objects.get(`outputs/${userId}/${body.job_id}.png`)!.body))).toBe(false)
+    expect((await sharp(copy).metadata()).format).toBe('jpeg')
+  })
+
+  // An org seat paying with the org's promotion share (org_id stamped, 1941): its link is the
+  // sample, never the corner copy, which would then sit under the shared protected key.
+  it('links a promotion work to its sample', async () => {
+    const userId = await linkedUser(db, {})
+    const actor = await adminActor(db)
+    const m = await months(db)
+    const { orgId, owner } = await partner(db, actor)
+    await db.query('select admin_partner_promo_topup($1,$2)', [actor, { org_id: orgId, recipient: owner, period: m.current, credits: 500, reason: 't', request_key: randomUUID() }])
+    await db.query('select org_join($1,(select invite_token from orgs where id=$2))', [userId, orgId])
+    await db.query('select org_allocate_promo($1,$2,$3,$4)', [owner, userId, 10, randomUUID()])
+    const r2 = createMemoryStore()
+    const deps = { ...routeDeps(r2.store), provider: fakeProvider().provider, providerTimeoutMs: 200 }
+    const body = await (await handleGenerate(partnerRequest('/api/partner/generate', { method: 'POST', account: userId, idempotencyKey: randomUUID(), body: freeform }), deps)).json()
+    expect(body).toMatchObject({ status: 'succeeded' })
+    expect((await db.query('select org_id, credit_pool from public.generation_jobs where id = $1', [body.job_id])).rows[0]).toEqual({ org_id: orgId, credit_pool: 'free' })
+    const key = `outputs/${userId}/${body.job_id}-protected-p2s.jpg`
+    expect(body.image_url).toBe(`memory://get/${key}?expires=604800`)
+    const sample = await applyWatermark(r2.objects.get(`outputs/${userId}/${body.job_id}.png`)!.body, 'sample')
+    expect(Buffer.from(r2.objects.get(key)!.body).equals(Buffer.from(sample))).toBe(true)
   })
 
   it('fetches the image URL, downsizes it and feeds it to the model', async () => {

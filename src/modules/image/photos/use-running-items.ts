@@ -29,6 +29,7 @@ const fromTracked = (job: TrackedJob, cover: string | null): RunningRow => ({
   credits: job.credits,
   createdAt: new Date(job.startedAt || job.queuedAt).toISOString(),
   creditPool: job.creditPool ?? 'free',
+  mark: job.mark ?? null,
   visibility: 'public',
   fileUrl: null,
   thumbUrl: null,

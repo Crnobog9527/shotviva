@@ -4,6 +4,7 @@ import sharp, { type Sharp } from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { protectImage } from './protect'
+import { embedTrackingMark } from './tracking-mark'
 import { decodePayload, encodePayload, prefixRange } from './tracking-code'
 import { readTrackingMark } from './tracking-decode'
 
@@ -11,8 +12,13 @@ const JOB = '3f2a9c1e-7b4d-4e21-9a0f-5c6d7e8f9a0b'
 const PREFIX = '3f2a9c1e7b4d'
 const photo = (name: string) => new Uint8Array(readFileSync(new URL(`../../../../public/cases/${name}`, import.meta.url)))
 
+// A free copy as made before 2026-11-29 (1080 px, tracking mark): those are still out there, and
+// the admin trace reads them. New copies carry no tracking mark (Owner 2026-11-29).
 async function served(name: string) {
-  return protectImage(photo(name), { jobId: JOB, size: { kind: 'cap' }, format: 'jpeg', background: 'white' })
+  const { data, info } = await sharp(photo(name)).resize(1080, 1080, { fit: 'inside' }).flatten({ background: '#fff' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const pixels = new Uint8Array(data.buffer, data.byteOffset, data.length)
+  embedTrackingMark(pixels, info.width, info.height, JOB)
+  return jpeg(sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).removeAlpha(), 86)
 }
 
 const jpeg = async (image: Sharp, quality = 75) => new Uint8Array(await image.jpeg({ quality }).toBuffer())
@@ -65,6 +71,12 @@ describe('tracking mark round trip', { timeout: 60_000 }, () => {
     const piece = sharp(copy).extract({ left: 90, top: 213, width: Math.round(width * 0.7), height: Math.round(height * 0.6) })
     const shrunk = await jpeg(sharp(await piece.toBuffer()).resize(Math.round(width * 0.7 * 0.8)), 80)
     expect((await readTrackingMark(shrunk))?.prefix).toBe(PREFIX)
+  })
+
+  it('finds no tracking mark in a copy made today, corner or sample', async () => {
+    for (const mark of ['corner', 'sample'] as const) {
+      expect(await readTrackingMark(await protectImage(photo('drink-after.webp'), { mark, size: { kind: 'full' }, format: 'jpeg', background: 'white' }))).toBeNull()
+    }
   })
 
   it('reports nothing for a picture that never had the mark', async () => {
