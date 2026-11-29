@@ -54,9 +54,10 @@ export const generateBodySchema = z.object({
   // Make again (T40): the work the workspace was opened from. Only a claim: the database keeps it
   // only when it is the caller's own succeeded work with the same template (1513).
   again_of: z.uuid().optional(),
-  // 出图时让员工自选 (ARCHITECTURE §6.5): which kind of org credits pays when the member holds both.
-  // Only honoured for a single web job by a member holding both; reserve_credits decides.
-  pool_choice: z.enum(['paid', 'promo']).optional(),
+  // Which pool pays (ARCHITECTURE §6.1 「扣费规则」, 2042): 'paid', or 'free' (the old 'promo'
+  // means the same), at any tier; a member's org shares stand for the two pools. New pages send it
+  // with every web job, batch cells included; reserve_credits refuses the other pool.
+  pool_choice: z.enum(['paid', 'free', 'promo']).optional(),
 })
 
 export type GenerationRequest = {
@@ -93,8 +94,8 @@ export type GenerationRequest = {
   poster?: { setId: string; part: number; redrawOf?: string }
   // Make again's source work, as the browser claimed it (checked in the database, 1513).
   againOf?: string
-  // The member's choice of org credits for this job (web only, single jobs; see pool_choice above).
-  poolChoice?: 'paid' | 'promo'
+  // Which pool pays this job (web only; see pool_choice above).
+  poolChoice?: 'paid' | 'free' | 'promo'
 }
 
 export function toGenerationRequest(userId: string, body: z.infer<typeof generateBodySchema>): GenerationRequest {

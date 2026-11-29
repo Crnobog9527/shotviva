@@ -792,18 +792,22 @@
       "viewerHint": "点图片放大，左右滑动切换原图和 AI。",
       "viewerHintZoomed": "拖动查看细节，再点一下缩回。"
     },
+    "generateDialog": {"title": "生成前确认", "resolution": "清晰度", "pool": "这次用哪种积分", "paid": "付费积分", "left": "剩 {count}", "paidNote": "无水印原图，可商用，默认只自己可见", "free": "免费积分", "freeNote": "右下角带一个小标，公开展示，不能商用", "freeNotePrivate": "右下角带一个小标，只自己可见，不能商用", "orgPaid": "企业付费积分", "orgPromo": "企业推广积分", "orgPromoNote": "推广样片，带水印，不能商用", "onlyFree": "这张用免费积分：公开展示，右下角带一个小标。", "onlyFreePrivate": "这张用免费积分：右下角带一个小标，只自己可见。", "onlyOrgPromo": "这张用企业推广积分：推广样片，带水印。", "pickPool": "请选择用哪种积分", "confirm": "确认生成 · <cost>{count} 积分</cost>", "cancel": "取消"},
     "tiers": {
       "1k": {
         "name": "1K",
-        "use": "手机、朋友圈、外卖平台"
+        "use": "手机、朋友圈、外卖平台",
+        "plain": "手机上看、发朋友圈和外卖平台够用"
       },
       "2k": {
         "name": "2K",
-        "use": "iPad 点单屏、电子菜单、网店"
+        "use": "iPad 点单屏、电子菜单、网店",
+        "plain": "做菜单、海报、网店主图，放大也清楚"
       },
       "4k": {
         "name": "4K",
-        "use": "打印菜单、海报、大屏"
+        "use": "打印菜单、海报、大屏",
+        "plain": "大幅打印、展板、易拉宝"
       },
       "notEnough": "（积分不够）",
       "pool": {
@@ -1063,6 +1067,7 @@
         "caption": "没有扣积分。"
       },
       "retryCost": "重试 <cost>· {count} 积分</cost>",
+      "generatePlain": "生成",
       "generateCta": "生成 <cost>· {count} 积分</cost>",
       "getCreditsCta": "获取积分 <cost>· 需要 <mono>{count, number}</mono></cost>",
       "freeNotice": "这张图使用免费积分：会公开展示，并带水印。<b>付费积分生成的图私密、无水印。</b>",
@@ -1082,7 +1087,11 @@
       "needPhotos": "先添加照片",
       "uploadingManyCta": "照片上传中…",
       "generateBatchCta": "生成 {count, number} 张 <cost>· {total, plural, other {# 积分}}</cost>",
-      "batchNeedsPaid": "批量生成只用付费积分：{count, number} 张需要 {total, plural, other {# 积分}}。<b>这批图全部私密、无水印。</b>",
+      "batchNeedsPaid": "{count, number} 张需要同一种积分共 {total, plural, other {# 积分}}：付费积分或免费积分都可以，<b>一批不能混用两种。</b>",
+      "freeNoticePromo": "这张用企业推广积分：<b>推广样片，带水印，只在企业内可见。</b>",
+      "batchFreeNoticePrivate": "这批图用免费积分：<b>每张右下角带一个小标，只自己可见。</b>",
+      "batchPromoNotice": "这批图用企业推广积分：<b>推广样片，带水印，只在企业内可见。</b>",
+      "batchFreeNotice": "这批图用免费积分：<b>每张都公开展示，右下角带一个小标。</b>",
       "waiting": "等待中",
       "waitingSlot": "排队中，等空位",
       "batchTitle": "正在生成 {count, number} 张",

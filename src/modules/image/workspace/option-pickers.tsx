@@ -9,7 +9,7 @@ import type { OutputAspect, Resolution } from '@/core/templates/output-options'
 import { setCredits } from '@/core/templates/set-price'
 import { cn } from '@/core/ui/cn'
 
-import { canAfford } from './cta-state'
+import { canAfford, canAffordAtTier } from './cta-state'
 import { sizeChoices, TIER_OPTIONS, tierSize } from './workspace-options'
 
 const radioInput = 'peer sr-only'
@@ -51,21 +51,41 @@ type ResolutionProps = {
   images?: number
   // 作品编辑 is exempt from the tier → pool rule (1996): either pool pays any tier, no pool note.
   anyPool?: boolean
+  // The pages that send a pool choice (2026-11-29): either pool pays any tier, so each card says
+  // in plain words what the tier is good for instead of which pool pays.
+  choice?: boolean
+}
+
+type PoolMode = 'any' | 'choice' | 'tier'
+
+// Signed out (no balance) nothing is greyed: the sign-up gift decides later.
+function tierAffordable(balance: Balance | null, cost: number, tier: Resolution, mode: PoolMode): boolean {
+  if (!balance) return true
+  if (mode === 'any') return chargeAnyPool(balance, cost) !== null
+  return mode === 'choice' ? canAfford(balance, cost) : canAffordAtTier(balance, cost, tier)
+}
+
+// Under the use line: what the tier is good for (choice), the pool it is paid from (tier), or nothing.
+function TierNote({ tier, mode }: { tier: Resolution; mode: PoolMode }) {
+  const t = useTranslations('app')
+  if (mode === 'any') return null
+  return <span className="block">{t(mode === 'choice' ? `tiers.${tier}.plain` : `tiers.pool.${tierPool(tier)}`)}</span>
 }
 
 // Resolution (DESIGN §4.3 step 3b): 1K / 2K / 4K as stacked cards with the output size and this
-// template's credits on the right, and the pool it is paid from (1K free credits, watermarked;
-// 2K / 4K paid credits, clean: 1996); a tier its pool cannot cover shows its credits greyed. Only
-// the tiers the template's model supports are offered.
-export function ResolutionPicker({ value, costs, balance, onChange, options, aspect = 'original', photoRatio, images = 1, anyPool = false }: ResolutionProps) {
+// template's credits on the right; under the use line, either the pool the tier is paid from
+// (pages still on 1996: 1K free credits, 2K / 4K paid) or, with `choice`, a plain line on what the
+// tier is good for (DESIGN step 6). A tier no pool can cover shows its credits greyed. Only the
+// tiers the template's model supports are offered.
+export function ResolutionPicker({ value, costs, balance, onChange, options, aspect = 'original', photoRatio, images = 1, anyPool = false, choice = false }: ResolutionProps) {
   const t = useTranslations('app')
   const format = useFormatter()
+  const mode: PoolMode = anyPool ? 'any' : choice ? 'choice' : 'tier'
   return (
     <div role="radiogroup" aria-labelledby="res-h" className="grid gap-2">
       {TIER_OPTIONS.filter(({ id }) => options.resolutions.includes(id)).map((tier) => {
         const cost = setCredits(costs[tier.id], images)
-        // Signed out (no balance) nothing is greyed: the sign-up gift decides later.
-        const affordable = !balance || (anyPool ? chargeAnyPool(balance, cost) !== null : canAfford(balance, cost, tier.id))
+        const affordable = tierAffordable(balance, cost, tier.id, mode)
         const size = tierSize(tier.id, aspect, photoRatio)
         return (
           <label key={tier.id} className="relative cursor-pointer">
@@ -81,7 +101,7 @@ export function ResolutionPicker({ value, costs, balance, onChange, options, asp
               </span>
               <span className="col-start-1 text-caption text-muted-foreground">
                 {t(`tiers.${tier.id}.use`)}
-                {anyPool ? null : <span className="block">{t(`tiers.pool.${tierPool(tier.id)}`)}</span>}
+                <TierNote tier={tier.id} mode={mode} />
                 {affordable ? null : <span className="sr-only"> {t('tiers.notEnough')}</span>}
               </span>
             </span>

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { callRpc } from '../../billing'
 import { TierRequiredError } from '../../errors'
 import { logger } from '../../logger'
-import { flattenOnWhite, r2Store, signBatchZip, stageVariant } from '../../storage'
+import { applyWatermark, flattenOnWhite, r2Store, signBatchZip, stageVariant } from '../../storage'
 import type { DownloadBackground } from '../../storage/rules/download-background'
 import { batchArchive } from './archive'
 
@@ -30,28 +30,35 @@ async function withBatchClaim<T>(db: SupabaseClient, userId: string, batchId: st
   }
 }
 
-async function stageWhiteCopies(archive: Awaited<ReturnType<typeof batchArchive>>) {
+// A paid cut-out's white JPEG, or a free cell's protected copy (the same files its single
+// download stages, job-file.ts), never its original.
+async function stageCopies(archive: Awaited<ReturnType<typeof batchArchive>>) {
   // One at a time: a 4K cut-out decodes to ~33MB, and the copies outlive this ZIP for reuse.
   const store = r2Store()
-  for (const copy of archive.white) {
-    await stageVariant(store, { sourceKey: copy.source, key: copy.key, contentType: 'image/jpeg', make: flattenOnWhite })
+  for (const copy of archive.staged) {
+    if (copy.kind === 'white') {
+      await stageVariant(store, { sourceKey: copy.source, key: copy.key, contentType: 'image/jpeg', make: flattenOnWhite })
+      continue
+    }
+    const png = copy.background === 'transparent'
+    await stageVariant(store, { sourceKey: copy.source, key: copy.key, contentType: png ? 'image/png' : 'image/jpeg', make: (source) => applyWatermark(source, copy.mark, copy.background) })
   }
 }
 
 export function downloadBatchZip(db: SupabaseClient, userId: string, batchId: string, background: DownloadBackground = 'white') {
   return withBatchClaim(db, userId, batchId, async () => {
     const archive = await batchArchive(db, userId, batchId, background)
-    await stageWhiteCopies(archive)
+    await stageCopies(archive)
     return { url: await signBatchZip(archive), files: archive.files }
   })
 }
 
-// The same photos the ZIP would hold (paid, finished, clean, 白底 copies staged the same way),
+// The same photos the ZIP would hold (finished; free cells as their protected copies, 白底 copies staged the same way),
 // as one short-lived link each, for a phone that saves them to its photo library instead.
 export function downloadBatchPhotos(db: SupabaseClient, userId: string, batchId: string, background: DownloadBackground = 'white') {
   return withBatchClaim(db, userId, batchId, async () => {
     const archive = await batchArchive(db, userId, batchId, background)
-    await stageWhiteCopies(archive)
+    await stageCopies(archive)
     const store = r2Store()
     const photos = await Promise.all(archive.files.map(async file => ({
       jobId: file.jobId, name: file.name, url: await store.presignGet(file.key, { expiresInSeconds: PHOTO_LINK_SECONDS }),

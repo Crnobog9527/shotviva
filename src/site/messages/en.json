@@ -792,18 +792,22 @@
       "viewerHint": "Tap the image to zoom. Swipe to switch between Phone and AI.",
       "viewerHintZoomed": "Drag to look around. Tap again to zoom out."
     },
+    "generateDialog": {"title": "Before you generate", "resolution": "Resolution", "pool": "Which credits this time?", "paid": "Paid credits", "left": "{count} left", "paidNote": "Clean original, licensed for commercial use, only you can see it by default", "free": "Free credits", "freeNote": "A small mark in the bottom-right corner, shown publicly, not for commercial use", "freeNotePrivate": "A small mark in the bottom-right corner, only you can see it, not for commercial use", "orgPaid": "Company paid credits", "orgPromo": "Company promotion credits", "orgPromoNote": "A promotion sample with a mark, not for commercial use", "onlyFree": "This one uses free credits: it is shown publicly with a small corner mark.", "onlyFreePrivate": "This one uses free credits: a small corner mark, only you can see it.", "onlyOrgPromo": "This one uses company promotion credits: a promotion sample with a mark.", "pickPool": "Pick which credits to use", "confirm": "Generate · <cost>{count, plural, one {# credit} other {# credits}}</cost>", "cancel": "Cancel"},
     "tiers": {
       "1k": {
         "name": "1K",
-        "use": "Phones, social & delivery apps"
+        "use": "Phones, social & delivery apps",
+        "plain": "Fine for phones, social posts and delivery apps"
       },
       "2k": {
         "name": "2K",
-        "use": "iPad menus, websites & stores"
+        "use": "iPad menus, websites & stores",
+        "plain": "For menus, posters and online shop listings, sharp when zoomed in"
       },
       "4k": {
         "name": "4K",
-        "use": "Printed menus, posters & big screens"
+        "use": "Printed menus, posters & big screens",
+        "plain": "For large prints, display boards and pull-up banners"
       },
       "notEnough": "(not enough credits)",
       "pool": {
@@ -1063,6 +1067,7 @@
         "caption": "Nothing was charged."
       },
       "retryCost": "Retry <cost>· {count, plural, one {# credit} other {# credits}}</cost>",
+      "generatePlain": "Generate",
       "generateCta": "Generate <cost>· {count, plural, one {# credit} other {# credits}}</cost>",
       "getCreditsCta": "Get credits <cost>· <mono>{count, number}</mono> needed</cost>",
       "freeNotice": "This photo uses free credits: it's shown publicly with a watermark. <b>Paid credits make it private and watermark-free.</b>",
@@ -1082,7 +1087,11 @@
       "needPhotos": "Add your photos to start",
       "uploadingManyCta": "Uploading your photos…",
       "generateBatchCta": "Generate {count, number} photos <cost>· {total, plural, one {# credit} other {# credits}}</cost>",
-      "batchNeedsPaid": "A batch uses paid credits only: {count, number} photos need {total, plural, one {# credit} other {# credits}}. <b>Every photo in it is private and watermark-free.</b>",
+      "batchNeedsPaid": "{count, number} photos need {total, plural, one {# credit} other {# credits}} of one kind: paid credits, or free credits. <b>A batch never mixes the two.</b>",
+      "freeNoticePromo": "This one uses company promotion credits: <b>a promotion sample with a mark, only your company can see it.</b>",
+      "batchFreeNoticePrivate": "This batch uses free credits: <b>every photo has a small corner mark and only you can see it.</b>",
+      "batchPromoNotice": "This batch uses company promotion credits: <b>promotion samples with a mark, only your company can see them.</b>",
+      "batchFreeNotice": "This batch uses free credits: <b>every photo is shown publicly with a small corner mark.</b>",
       "waiting": "Waiting",
       "waitingSlot": "Waiting for a free slot",
       "batchTitle": "Developing {count, number} photos",

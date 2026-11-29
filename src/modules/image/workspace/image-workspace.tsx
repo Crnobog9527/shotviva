@@ -22,6 +22,7 @@ import { useWorkspaceDraft, type DraftInput } from './use-workspace-draft'
 import { WorkspaceForm } from './workspace-form'
 import { WorkspaceStage } from './workspace-stage'
 import type { CreateShareAction } from '../work-share/share-types'
+import { useGenerateChoice } from './generate-choice'
 
 
 // editable: editing is on (T30), so the done view offers "Edit this photo". shareLink: the Photos
@@ -50,12 +51,14 @@ export function ImageWorkspace({ shareText, editable, shareLink, ...given }: Wor
   useEffect(() => trackTemplateView({ id: templateId, category }, 'workspace'), [templateId, category])
 
   const refusal = useBatchRefusal()
-  const generate = () => {
-    void draft.start().then((error) => {
+  const choice = useGenerateChoice({
+    template, draft,
+    onStart: (pool) => void draft.start(pool).then((error) => {
       if (error) refusal.handle(error)
       else window.scrollTo({ top: 0 })
-    })
-  }
+    }),
+  })
+  const generate = choice.request
   // retryJob puts the new job where the failed one was in this workspace's list.
   const retry = (id: string) => void retryJob(id, concurrency.limit)
   const backToForm = (clearPhotos: boolean) => {
@@ -92,7 +95,9 @@ export function ImageWorkspace({ shareText, editable, shareLink, ...given }: Wor
           examplesLeft={draft.examplesLeft}
           onGenerate={generate}
           orgOnly={draft.choice.orgOnly}
+          chooseTier={choice.chooseTier}
         />
+        {choice.dialog}
       </div>
       <WorkspaceStage template={template} photo={draft.photos.photos[0] ?? null} />
     </div>
