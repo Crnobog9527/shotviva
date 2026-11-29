@@ -11,8 +11,12 @@ function escapeXml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-export function sitemapIndexXml(site: SiteConfig): string {
-  const entries = SITEMAP_NAMES.map(
+export type SitemapName = (typeof SITEMAP_NAMES)[number]
+
+// `names`: the child sitemaps to list. The index leaves out one with nothing in it (the blog's
+// while no post is published), so Search Console does not report an empty sitemap.
+export function sitemapIndexXml(site: SiteConfig, names: readonly SitemapName[] = SITEMAP_NAMES): string {
+  const entries = names.map(
     (name) => `  <sitemap><loc>${escapeXml(`${siteOrigin(site)}/${name}.xml`)}</loc></sitemap>`,
   )
   return [

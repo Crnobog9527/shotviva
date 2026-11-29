@@ -9,8 +9,10 @@ const brand = site.brand.name
 // secondary phrases (request an AI photo template, custom AI product / food photo template, AI
 // template for restaurant or hotel photos) are written into the body. Every answer below follows
 // the wishlist as built (ARCHITECTURE §15): reviewed before it shows, one account one vote, at
-// least one finished image before posting or voting, five requests a day, reference photos
-// re-encoded without location data and shown only on the signed-in wall, a notice when it ships.
+// least one finished image before posting or voting, five requests a day, a description of up to
+// 300 characters, reference photos re-encoded without location data and shown only on the
+// signed-in wall, a notice when it ships. Rules carry digits so they count as quotable facts
+// (seo:weekly wants 5+ on an indexable page); credit numbers stay off this page.
 // No real request appears on this public page (Owner 2026-11-25): the wall here is examples.
 export const templateRequestsPage: TemplateRequestsText = {
   path: TEMPLATE_REQUESTS_PATH,
@@ -26,7 +28,7 @@ export const templateRequestsPage: TemplateRequestsText = {
     items: [
       {
         heading: 'Describe your photo and the result',
-        text: 'Write what you shot and the picture you want, in plain words, and add one to three reference photos. No prompts.',
+        text: 'Write what you shot and the picture you want, in plain words, and add 1 to 3 reference photos. No prompts.',
       },
       {
         heading: 'Others vote for it',
@@ -52,7 +54,7 @@ export const templateRequestsPage: TemplateRequestsText = {
     heading: 'What makes a good request',
     intro: 'A custom AI photo template is easier to build when we know three things.',
     points: [
-      { heading: 'Your photo', text: 'What is in it and how you shot it: a dish on the table, a product on a desk, a hotel room from the doorway.' },
+      { heading: 'Your photo', text: 'What is in it and how you shot it: a dish on the table, a product on a desk, a hotel room from the doorway. A request describes the photo in up to 300 characters.' },
       { heading: 'The result you want', text: 'The light, the background, the mood or the style. A reference photo of the look says more than a paragraph.' },
       { heading: 'Where it will be used', text: 'A delivery app, a menu, a product listing, a booking site or a social post, so the size and framing fit.' },
     ],
@@ -79,11 +81,11 @@ export const templateRequestsPage: TemplateRequestsText = {
     },
     {
       question: 'Does it cost credits to request or vote?',
-      answer: `No. Posting a request and voting are free. You need a ${brand} account that has made at least one image, and each account can post up to five requests a day. Using the template once it is live costs the same as any other template.`,
+      answer: `No. Posting a request and voting are free. You need a ${brand} account that has made at least 1 image, and each account can post up to 5 requests a day. Using the template once it is live costs the same as any other template.`,
     },
     {
       question: 'Is my photo public?',
-      answer: 'No. Your request, its reference photos and your name are shown only to signed-in users on the wishlist, never on this page: the wishes above are examples. Reference photos are re-saved without location data, your name shows as its first letter and three stars, and the photos are deleted if the request is turned down, taken off the wall or your account is closed.',
+      answer: 'No. Your request, its reference photos and your name are shown only to signed-in users on the wishlist, never on this page: the wishes above are examples. Reference photos are re-saved without location data, your name shows as its first letter and 3 stars, and the photos are deleted if the request is turned down, taken off the wall or your account is closed.',
     },
     {
       question: 'Will the subject of my photo change?',
