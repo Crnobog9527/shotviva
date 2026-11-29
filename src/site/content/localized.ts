@@ -5,9 +5,10 @@ import type { Locale } from '@/core/i18n'
 
 import { homePage, makeHomePage } from './home'
 import { FreeImagesLabel, offerFacts, type OfferFacts } from './offer'
-import { footerLinks } from './legal'
+import { contactLink, footerLinks } from './legal'
 import { aiRestaurantMenu, makeAiRestaurantMenu } from './pages/ai-restaurant-menu'
 import { commercialPhotography, makeCommercialPhotography } from './pages/commercial-photography'
+import { hospitalityPhotography, makeHospitalityPhotography } from './pages/hospitality-photography'
 import { imageToImageGenerator, makeImageToImageGenerator } from './pages/image-to-image-generator'
 import { makeTransparentBackground, transparentBackground } from './pages/transparent-background'
 import { makePricingPage, pricingPage, type PricingContent } from './pricing'
@@ -30,6 +31,8 @@ const INNER = {
     [imageToImageGenerator, makeImageToImageGenerator], [commercialPhotography, makeCommercialPhotography], [aiRestaurantMenu, makeAiRestaurantMenu],
     // English only (04-P1): no Chinese keyword-map row, so no /zh version.
     [transparentBackground, makeTransparentBackground],
+    // English only (2026-11-29 hospitality plan): no Chinese keyword-map row, so no /zh version.
+    [hospitalityPhotography, makeHospitalityPhotography],
   ],
   zh: [
     [zhImageToImageGenerator, makeZhImageToImageGenerator], [zhCommercialPhotography, makeZhCommercialPhotography], [zhAiRestaurantMenu, makeZhAiRestaurantMenu],
@@ -37,14 +40,13 @@ const INNER = {
 } as const satisfies Record<Locale, readonly (readonly [ContentPage, (offers: OfferFacts) => ContentPage])[]>
 
 // Legal pages stay English, but their link labels follow the page (建站规格 §6.1 rule 3).
-// Contact opens Help & feedback, which has a /zh version.
+// Contact is a mailto, keyed by its address below.
 const ZH_LEGAL_LABELS: Record<string, string> = {
   '/terms': '服务条款',
   '/privacy': '隐私政策',
   '/refund-policy': '退款政策',
   '/acceptable-use': '使用规范',
-  // Help & feedback (T27, a dialog on the account page since T68) has a Chinese version.
-  '/account?help=new': '联系我们',
+  [contactLink.href]: '联系我们',
 }
 
 export function homePageIn(locale: Locale, products?: readonly SiteProduct[]): HomePage {

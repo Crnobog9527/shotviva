@@ -23,7 +23,8 @@ function caseImagesOf(page: ContentPage): ImageRef[] {
 }
 
 function expectCaseFile(image: ImageRef) {
-  expect(image.src).toMatch(/^\/cases\/[a-z0-9-]+\.webp$/)
+  // The hospitality page reuses the home hotel block's four real pairs (public/home/hotel-*).
+  expect(image.src).toMatch(/^\/(cases|home)\/[a-z0-9-]+\.webp$/)
   expect(image.alt).toMatch(/^(Real example: |真实案例：|Real phone photo: |真实手机照：)/)
   const file = join(process.cwd(), 'public', image.src)
   expect(existsSync(file)).toBe(true)
@@ -37,7 +38,7 @@ describe('landing pages', () => {
   it('exist in both languages, except the English-only /transparent-background', () => {
     const slugs = (locale: 'en' | 'zh') => contentPagesIn(locale).map((page) => page.slug)
     const bilingual = ['image-to-image-generator', 'commercial-photography', 'ai-restaurant-menu']
-    expect(slugs('en')).toEqual([...bilingual, 'transparent-background'])
+    expect(slugs('en')).toEqual([...bilingual, 'transparent-background', 'hospitality-photography'])
     expect(slugs('zh')).toEqual(bilingual)
     for (const slug of slugs('en')) expect(site.indexing.indexablePaths).toContain(`/${slug}`)
     for (const slug of bilingual) {
@@ -46,6 +47,8 @@ describe('landing pages', () => {
     }
     expect(site.locales.zhPaths).not.toContain('/transparent-background')
     expect(site.indexing.zhIndexablePaths).not.toContain('/transparent-background')
+    expect(site.locales.zhPaths).not.toContain('/hospitality-photography')
+    expect(site.indexing.zhIndexablePaths).not.toContain('/hospitality-photography')
   })
 
   // Owner 2026-11-11: the inner pages show their own cases (public/cases), every case picture a

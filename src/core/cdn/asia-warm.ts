@@ -37,6 +37,7 @@ export const ASIA_WARM_PATHS = [
   '/zh/image-to-image-generator',
   '/image-to-image-generator',
   '/transparent-background',
+  '/hospitality-photography',
   '/zh/template-requests',
   '/template-requests',
   '/zh/login',
