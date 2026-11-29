@@ -21,11 +21,12 @@ import { warmPublicPagesSoon } from '@/app/warm-public-pages'
 // public sees changes only for a published post, so a draft save expires nothing (the admin
 // lists read the database). A published post's text expires the blog's cached reads (list, post
 // pages, sitemap, llms.txt); publishing or taking down also expires the footer link, which
-// every marketing page carries (ARCHITECTURE §12.6). updateTag, not revalidateTag: the first
+// every marketing page carries (ARCHITECTURE §12.6); so does a text save that moves a published
+// post's slug or author, which the language switch's address list is built from. updateTag, not revalidateTag: the first
 // visit after a publish must not be served the old page.
-function blogChanged(scope: 'text' | 'status') {
+function blogChanged(scope: 'text' | 'status' | 'address') {
   updateTag(BLOG_CACHE_TAG)
-  if (scope === 'status') updateTag(BLOG_FOOTER_TAG)
+  if (scope !== 'text') updateTag(BLOG_FOOTER_TAG)
   warmPublicPagesSoon()
   refresh()
 }
@@ -34,7 +35,7 @@ export async function savePostAction(input: unknown): Promise<ActionValue<SaveOu
   const admin = await requireAdmin()
   return runAdminQuery(async () => {
     const saved = await savePost(createAdminSupabase(), admin.id, input)
-    if (saved.status === 'published') blogChanged('text')
+    if (saved.status === 'published') blogChanged(saved.addressChanged ? 'address' : 'text')
     else refresh()
     return saved
   })
