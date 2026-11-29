@@ -238,10 +238,7 @@
   .tier-shell:hover .tier-card[data-locked="true"] { transform: none; }
 }
 
-/* The checkout-cancel toast drops in from the top (T43); the return page's pending clock turns. */
-@keyframes sv-toast-in {
-  from { opacity: 0; transform: translate(-50%, -12px); }
-}
+/* The return page's pending clock turns. (The toasts' sv-toast-in lives in globals-body.css.) */
 @keyframes sv-return-tick {
   to { transform: rotate(360deg); }
 }
