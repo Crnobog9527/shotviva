@@ -19,8 +19,10 @@
 -- and the web never sends a choice for them.
 --
 -- Expand-only: _reserve_pool_for_tier is re-created from its 2034 body with the same signature,
--- grants and return type; reserve_credits is not touched. Code in production sends no choice for
--- an image job (1996 removed the picker), so it behaves exactly as before.
+-- grants and return type; reserve_credits is not touched. No page in production sends a choice for
+-- an image job (1996 removed the picker), so the site behaves exactly as before. POST /api/generate
+-- still accepts pool_choice 'paid' / 'promo' for a single web job (generation-request.ts); a
+-- hand-made request may now use it at any tier, which is the new rule, paid at the tier's price.
 
 create or replace function public._reserve_pool_for_tier(p_profile public.profiles, p_cost integer, p_source text, p_choice text, p_resolution text)
 returns text

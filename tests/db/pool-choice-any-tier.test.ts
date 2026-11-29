@@ -112,6 +112,22 @@ it('with the workspace off, pays the chosen pool from the org’s share when it 
   await refused(db, () => generate(staff, '4k', 'free'), 'CREDITS_INSUFFICIENT')
 })
 
+it('refuses a member’s free choice once the promotion month is over, never the paid share', async () => {
+  const { orgId, staff } = await member(100, 100)
+  await db.query("update orgs set promo_expires_at = now() - interval '1 minute' where id=$1", [orgId])
+  await refused(db, () => generate(staff, '1k', 'free'), 'ORG_CREDITS_INSUFFICIENT')
+  expect(await generate(staff, '1k', 'paid')).toMatchObject({ credit_pool: 'paid', org_id: orgId })
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 90, held_promo_credits: 100 })
+})
+
+it('with the workspace off, pays a paid choice from the member’s own credits when the org’s paid share is short', async () => {
+  const { orgId, staff } = await member(5, 0, { credits: 50 })
+  await db.query("update orgs set status='suspended' where id=$1", [orgId])
+  expect(await generate(staff, '4k', 'paid')).toMatchObject({ credit_pool: 'paid', org_id: null })
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 5, held_promo_credits: 0 })
+  expect(await balances(staff)).toMatchObject({ credits: 25 })
+})
+
 it('keeps a plain account’s batch paid only, whatever choice a cell sends', async () => {
   const user = await createUser(db, { credits: 100, freeCredits: 100 })
   const cell = (tier: Tier, choice: string) => row(db, "select credit_pool from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)",
