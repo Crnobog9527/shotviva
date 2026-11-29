@@ -14,9 +14,9 @@ const share: WorkShare = {
   createdAt: new Date('2026-11-22T00:00:00Z'),
   ref: 'chef-ann',
   items: [
-    { jobId: '22222222-2222-4222-8222-222222222222', templateId: 'tpl', creditPool: 'free', orgId: null, outputKey: `outputs/${owner}/x.png`, aspectRatio: '4:5' },
-    { jobId: '33333333-3333-4333-8333-333333333333', templateId: 'gone', creditPool: 'paid', orgId: null, outputKey: `outputs/${owner}/y.png`, aspectRatio: null },
-    { jobId: '55555555-5555-4555-8555-555555555555', templateId: 'tpl', creditPool: 'free', orgId: org, outputKey: `outputs/${owner}/z.png`, aspectRatio: '1:1' },
+    { jobId: '22222222-2222-4222-8222-222222222222', templateId: 'tpl', creditPool: 'free', unlockedAt: null, orgId: null, outputKey: `outputs/${owner}/x.png`, aspectRatio: '4:5' },
+    { jobId: '33333333-3333-4333-8333-333333333333', templateId: 'gone', creditPool: 'paid', unlockedAt: null, orgId: null, outputKey: `outputs/${owner}/y.png`, aspectRatio: null },
+    { jobId: '55555555-5555-4555-8555-555555555555', templateId: 'tpl', creditPool: 'free', unlockedAt: null, orgId: org, outputKey: `outputs/${owner}/z.png`, aspectRatio: '1:1' },
   ],
 }
 

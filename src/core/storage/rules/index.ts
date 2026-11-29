@@ -40,12 +40,31 @@ export { MATTE_DARK, MATTE_WHITE, matteCss, matteFor, type Matte } from './alpha
 // and the 「样片 · 未授权商用」 label). Client-safe: the views read it to label a work.
 export type WorkMark = 'corner' | 'sample'
 // orgId: required wherever an org work can reach (public gallery works are never org works, 1941).
-export type MarkedWork = { creditPool: 'free' | 'paid' | null | undefined; orgId?: string | null }
+// unlockedAt: set once the owner unlocked the free work with paid credits (2044, 解锁原图): from
+// then on it is served clean like a paid work. Required, so no path forgets to read it.
+export type MarkedWork = { creditPool: 'free' | 'paid' | null | undefined; orgId?: string | null; unlockedAt: Date | string | null }
 
 export function workMarkFor(work: MarkedWork): WorkMark | null {
-  if (work.creditPool !== 'free') return null
+  if (work.creditPool !== 'free' || work.unlockedAt) return null
   return work.orgId ? 'sample' : 'corner'
 }
+
+// Which kept copies (list, tile, gallery) a work is served from: its mark, or 'unlocked' for a free
+// work unlocked with paid credits (2044). An unlocked work's copies are clean like a paid work's but
+// under their own keys (tag u1): a free work made before 2026-11-22 still has its old corner-marked
+// copies under the clean keys (-thumb.webp, -tile.webp, -gallery-v1-*), which must never be read as
+// its clean copy once it is unlocked.
+export type CopyKind = WorkMark | 'unlocked'
+export function copyKindFor(work: MarkedWork): CopyKind | null {
+  if (work.creditPool === 'free' && work.unlockedAt) return 'unlocked'
+  return workMarkFor(work)
+}
+// What a copy of this kind is drawn with: an unlocked work's is clean.
+export const drawnMark = (kind: CopyKind | null): WorkMark | null => (kind === 'unlocked' ? null : kind)
+
+// How a work's files are served, for the pages: 'free' while marked (the corner mark or a sample),
+// 'paid' once clean (a paid work, or a free one unlocked with paid credits, 2044).
+export const servedPool = (mark: WorkMark | null | undefined): 'free' | 'paid' => (mark ? 'free' : 'paid')
 
 // A sample's long edge never passes this (the corner copy is the work's own size).
 export const SAMPLE_MAX_EDGE = 1600

@@ -255,6 +255,12 @@ export function claimStore(userId: string) {
 // an unknown account). The batch upload ticket pool keys its tickets on it.
 export const getStoreOwner = (): string | undefined => owner || undefined
 
+// 解锁原图 (2044): the work is clean from now on; a settled job kept in this tab says so, so a
+// reload does not bring back its marked state.
+export function markJobUnlocked(id: string) {
+  update(id, (job) => ({ ...job, mark: null }))
+}
+
 export function forgetJob(id: string) {
   set(getJobs().filter((job) => job.id !== id))
 }

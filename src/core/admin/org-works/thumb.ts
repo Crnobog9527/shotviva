@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { AppError } from '@/core/errors'
 import { workThumbKeyFor, type ObjectStore } from '@/core/storage'
-import { workMarkFor } from '@/core/storage/rules'
+import { copyKindFor } from '@/core/storage/rules'
 
 // The admin 企业作品 list's small picture (/api/admin/org-works/[jobId]/thumb): where to redirect
 // for one org work. Only works stamped with an org (1941) are served here, so this is not a way
@@ -23,6 +23,7 @@ const rowSchema = z.object({
   status: z.enum(['running', 'succeeded', 'failed']),
   output_key: z.string().nullable(),
   credit_pool: z.enum(['free', 'paid']),
+  unlocked_at: z.string().nullable(),
   deleted_at: z.string().nullable(),
 })
 
@@ -40,7 +41,7 @@ type Served = z.infer<typeof rowSchema>
 async function servedWork(db: SupabaseClient, id: string): Promise<Served | null> {
   const { data, error } = await db
     .from('generation_jobs')
-    .select('id, user_id, org_id, status, output_key, credit_pool, deleted_at')
+    .select('id, user_id, org_id, status, output_key, credit_pool, unlocked_at, deleted_at')
     .eq('id', id)
     .maybeSingle()
   if (error) throw new AppError('INTERNAL', 'org work thumb read failed', { cause: new Error(error.message) })
@@ -53,7 +54,7 @@ export async function resolveAdminOrgWorkThumb(deps: { db: SupabaseClient; store
   const id = z.uuid().safeParse(jobId)
   const row = id.success ? await servedWork(deps.db, id.data) : null
   if (!row) throw new AppError('NOT_FOUND', 'Not found')
-  const thumb = workThumbKeyFor(row.user_id, row.id, workMarkFor({ creditPool: row.credit_pool, orgId: row.org_id }))
+  const thumb = workThumbKeyFor(row.user_id, row.id, copyKindFor({ creditPool: row.credit_pool, orgId: row.org_id, unlockedAt: row.unlocked_at }))
   if (!(await exists(deps.store, thumb))) throw new AppError('NOT_FOUND', 'Not found')
   return deps.store.presignGet(thumb, { expiresInSeconds: SIGNED_GET_SECONDS })
 }

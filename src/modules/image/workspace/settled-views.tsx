@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 
 import { ActionBar } from '@/core/app-shell'
 import { Link } from '@/core/i18n/ui'
-import { savedLongEdge } from '@/core/storage/rules'
+import { savedLongEdge, servedPool } from '@/core/storage/rules'
 import { buttonVariants } from '@/core/ui/button'
 
 import { CompareSlider } from '../catalogue/compare-slider'
@@ -12,7 +12,7 @@ import { EditHint } from '../edit-ui/edit-hint'
 import { editHref } from '../edit-ui/edit-link'
 import type { JobFailure, TrackedJob } from '../generation/job-model'
 import { SIDE_BY_SIDE } from '../result/action-styles'
-import { RemoveWatermark } from '../result/remove-watermark'
+import { UnlockWork } from '../result/unlock-work'
 import { ResultPhoto } from '../result/result-photo'
 import { ShareButton } from '../result/share-button'
 import type { CreateShareAction } from '../work-share/share-types'
@@ -41,7 +41,7 @@ export function SuccessView({ job, shareText, editable, onAgain, shareLink }: Su
   const size = t.rich('workspace.developingSize', { tier: tierName(job.resolution, t), px, mono: monoTag })
   const tray = (
     <>
-      <ResultPhoto src={fileUrl} alt={t('workspace.resultAlt', { name: job.templateName })} pool={job.creditPool} visibility={job.visibility ?? undefined} cutOut={job.transparent} hud={[t('workspace.doneState.hud'), size]} fit />
+      <ResultPhoto src={fileUrl} alt={t('workspace.resultAlt', { name: job.templateName })} pool={job.creditPool ? servedPool(job.mark) : null} visibility={job.visibility ?? undefined} cutOut={job.transparent} hud={[t('workspace.doneState.hud'), size]} fit />
       <TrayCaption>{t('workspace.doneState.caption', { name: job.templateName })}</TrayCaption>
     </>
   )
@@ -53,7 +53,7 @@ export function SuccessView({ job, shareText, editable, onAgain, shareLink }: Su
   ) : null
   const bar = (
     <ActionBar className="md:px-0">
-      <ShareButton fileUrl={fileUrl} name={`shotviva-${job.templateId}`} shareText={shareText} px={savedLongEdge(job.mark ?? null, px)} work={{ pool: job.creditPool, transparent: job.transparent }} watermarked={job.creditPool === 'free'} link={shareLink ? { jobId: job.id, create: shareLink } : undefined} />
+      <ShareButton fileUrl={fileUrl} name={`shotviva-${job.templateId}`} shareText={shareText} px={savedLongEdge(job.mark ?? null, px)} work={{ pool: job.creditPool ? servedPool(job.mark) : null, transparent: job.transparent }} watermarked={Boolean(job.mark)} link={shareLink ? { jobId: job.id, create: shareLink } : undefined} />
     </ActionBar>
   )
   return (
@@ -64,9 +64,9 @@ export function SuccessView({ job, shareText, editable, onAgain, shareLink }: Su
           {t.rich('workspace.doneState.line', { tier: tierName(job.resolution, t), px, count: job.credits, pool: donePool(job), mono: monoTag })}
         </p>
         <DoneActions jobId={job.id} editable={editable} onAgain={onAgain} />
-        {job.creditPool === 'free' ? (
+        {job.mark ? (
           <div className="mt-3 w-full">
-            <RemoveWatermark templateId={job.templateId} jobId={job.id} />
+            <UnlockWork jobId={job.id} credits={job.credits} />
           </div>
         ) : null}
       </ResultPanel>

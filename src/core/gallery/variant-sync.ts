@@ -17,6 +17,7 @@ const rowSchema = z.object({
   id: z.string(),
   output_key: z.string().nullable(),
   credit_pool: z.enum(['free', 'paid']),
+  unlocked_at: z.string().nullable().optional().transform((v) => v ?? null),
   moderation_status: z.string(),
   status: z.string(),
   visibility: z.string(),
@@ -40,7 +41,7 @@ const isShownApproved = (row: Row) =>
 async function readRows(db: Pick<SupabaseClient, 'from'>, jobIds: readonly string[]): Promise<Row[]> {
   const { data, error } = await db
     .from('generation_jobs')
-    .select('id, output_key, credit_pool, moderation_status, status, visibility, deleted_at, source, template_id')
+    .select('id, output_key, credit_pool, unlocked_at, moderation_status, status, visibility, deleted_at, source, template_id')
     .in('id', [...jobIds])
   if (error) throw new Error(error.message)
   return z.array(rowSchema).parse(data)
@@ -49,7 +50,7 @@ async function readRows(db: Pick<SupabaseClient, 'from'>, jobIds: readonly strin
 async function syncOne(store: ObjectStore, decision: 'approved' | 'rejected', row: Row): Promise<void> {
   if (!row.output_key) return
   if (decision === 'approved' && isShownApproved(row)) {
-    await writeGalleryVariants(store, { id: row.id, outputKey: row.output_key, creditPool: row.credit_pool })
+    await writeGalleryVariants(store, { id: row.id, outputKey: row.output_key, creditPool: row.credit_pool, unlockedAt: row.unlocked_at })
   } else if (decision === 'rejected' && row.moderation_status === 'rejected') {
     await deleteGalleryVariants(store, { id: row.id, outputKey: row.output_key })
   }

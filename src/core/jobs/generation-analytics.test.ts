@@ -19,7 +19,7 @@ const job: Job = {
   source: 'web',
   idempotencyKey: null,
   status: 'running',
-  creditPool: 'free', orgId: null,
+  creditPool: 'free', unlockedAt: null, orgId: null,
   visibility: 'public',
   creditsCost: 4,
   outputKey: null,

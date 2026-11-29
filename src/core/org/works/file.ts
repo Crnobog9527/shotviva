@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { AppError } from '../../errors'
 import { logger } from '../../logger'
 import { protectedWorkCopy, workThumbKeyFor, workTileKeyFor, writeWorkTile, type ObjectStore } from '../../storage'
-import type { WorkMark } from '../../storage/rules'
+import { copyKindFor, drawnMark, type CopyKind, type WorkMark } from '../../storage/rules'
 import { archiveThumbKey } from './archive'
 import { findOrgWork, type OrgWorkFile } from './reads'
 
@@ -26,10 +26,12 @@ type Request = { user: string; jobId: string; size: OrgWorkSize; download: boole
 export async function resolveOrgWorkFile(deps: { db: SupabaseClient; store: ObjectStore }, req: Request): Promise<string> {
   const found = await findOrgWork(deps.db, req.user, req.jobId)
   if (!found) throw new AppError('NOT_FOUND', 'Not found')
-  const work = await servedCopy(deps.store, found)
-  const mark = markOf(work)
+  // The mark first: an unlocked work's archive copy counts like a paid one's (no small copy needed).
+  const kind = await markOf(deps.db, found)
+  const mark = drawnMark(kind)
+  const work = await servedCopy(deps.store, found, mark !== null)
   if (mark && req.size === 'full' && work.userId) return signedSample(deps.store, { ...work, userId: work.userId }, mark, req.download)
-  const key = await smallOrFull(deps.store, work, req.size, mark)
+  const key = await smallOrFull(deps.store, work, req.size, kind)
   const downloadName = key === work.outputKey && req.download ? `shotviva-${work.id}.png` : undefined
   return deps.store.presignGet(key, { expiresInSeconds: SIGNED_GET_SECONDS, downloadName })
 }
@@ -37,11 +39,11 @@ export async function resolveOrgWorkFile(deps: { db: SupabaseClient; store: Obje
 // The small copy a list asks for (the tile, else the list copy), or the clean original of a paid
 // work asked for in full or without a small copy. A work of a deleted account (no maker), or one
 // already copied for it, has its small copy in the archive (1971).
-async function smallOrFull(store: ObjectStore, work: OrgWorkFile, size: OrgWorkSize, mark: WorkMark | null): Promise<string> {
-  const thumb = work.userId ? workThumbKeyFor(work.userId, work.id, mark) : archiveThumbKey(work.outputKey)
-  const tile = size === 'tile' ? await tileOf(store, work, thumb) : null
+async function smallOrFull(store: ObjectStore, work: OrgWorkFile, size: OrgWorkSize, kind: CopyKind | null): Promise<string> {
+  const thumb = work.userId ? workThumbKeyFor(work.userId, work.id, kind) : archiveThumbKey(work.outputKey)
+  const tile = size === 'tile' ? await tileOf(store, work, thumb, kind) : null
   if (tile) return tile
-  if (mark || (size !== 'full' && (await exists(store, thumb)))) return thumb
+  if (drawnMark(kind) || (size !== 'full' && (await exists(store, thumb)))) return thumb
   return work.outputKey
 }
 
@@ -55,12 +57,12 @@ async function signedSample(store: ObjectStore, work: OrgWorkFile & { userId: st
 // now from the small copy (as the maker's own thumbnail route does; a free work's small copy is
 // the protected one, so its tile is too). null for an archived work, or when there is no small
 // copy to cut from: the caller then answers the small copy or the full file as for 'thumb'.
-async function tileOf(store: ObjectStore, work: OrgWorkFile, thumb: string): Promise<string | null> {
+async function tileOf(store: ObjectStore, work: OrgWorkFile, thumb: string, kind: CopyKind | null): Promise<string | null> {
   if (!work.userId) return null
-  const key = workTileKeyFor(work.userId, work.id, markOf(work))
+  const key = workTileKeyFor(work.userId, work.id, kind)
   if (await exists(store, key)) return key
   if (!(await exists(store, thumb))) return null
-  return (await writeWorkTile(store, { userId: work.userId, jobId: work.id, mark: markOf(work) })) ? key : null
+  return (await writeWorkTile(store, { userId: work.userId, jobId: work.id, mark: kind })) ? key : null
 }
 
 // Photos' company view, first screen: the signed tile address of each of these works that the
@@ -74,7 +76,7 @@ export async function signedOrgTiles(deps: { db: SupabaseClient; store: () => Ob
       jobIds.map(async (jobId) => {
         const work = await findOrgWork(deps.db, user, jobId)
         if (!work?.userId || work.archiveKey) return null
-        const key = workTileKeyFor(work.userId, work.id, markOf(work))
+        const key = workTileKeyFor(work.userId, work.id, await markOf(deps.db, work))
         return (await exists(store, key)) ? ([jobId, await store.presignGet(key, { expiresInSeconds: SIGNED_GET_SECONDS })] as const) : null
       }),
     )
@@ -85,18 +87,27 @@ export async function signedOrgTiles(deps: { db: SupabaseClient; store: () => Ob
   }
 }
 
-// An unfinished account deletion's copy, once it is complete; else the work as it is. A free
+// An unfinished account deletion's copy, once it is complete; else the work as it is. A marked
 // work is only ever served by its small copy, so for one the archive counts only with that copy.
-async function servedCopy(store: ObjectStore, found: OrgWorkFile): Promise<OrgWorkFile> {
+async function servedCopy(store: ObjectStore, found: OrgWorkFile, marked: boolean): Promise<OrgWorkFile> {
   const key = found.archiveKey
   if (!key || !(await exists(store, key))) return found
-  if (found.creditPool === 'free' && !(await exists(store, archiveThumbKey(key)))) return found
+  if (marked && !(await exists(store, archiveThumbKey(key)))) return found
   return { ...found, userId: null, outputKey: key }
 }
 
-// Every work here was paid with the org's credits, so a free-pool one is a promotion sample.
-function markOf(work: Pick<OrgWorkFile, 'creditPool'>): WorkMark | null {
-  return work.creditPool === 'free' ? 'sample' : null
+// Every work here was paid with the org's credits, so a free-pool one is a promotion sample,
+// unless it was unlocked with the org's paid credits (2044). The file read (org_member_work_file)
+// does not carry unlocked_at, so it is read here: from the job of a live work, from the archive
+// row of an archived one (2045), so a work the org paid for stays clean after its maker is gone.
+// Returns the copy kind (storage/rules copyKindFor): 'unlocked' keeps its clean copies apart.
+async function markOf(db: SupabaseClient, work: Pick<OrgWorkFile, 'id' | 'userId' | 'creditPool'>): Promise<CopyKind | null> {
+  if (work.creditPool !== 'free') return null
+  const { data, error } = work.userId
+    ? await db.from('generation_jobs').select('unlocked_at').eq('id', work.id).maybeSingle()
+    : await db.from('org_work_archive').select('unlocked_at').eq('job_id', work.id).maybeSingle()
+  if (error) throw new AppError('INTERNAL', 'org work unlock read failed', { cause: new Error(error.message) })
+  return copyKindFor({ creditPool: 'free', orgId: 'org', unlockedAt: (data as { unlocked_at: string | null } | null)?.unlocked_at ?? null })
 }
 
 async function exists(store: ObjectStore, key: string): Promise<boolean> {

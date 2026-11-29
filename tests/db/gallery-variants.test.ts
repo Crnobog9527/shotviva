@@ -50,7 +50,7 @@ async function decide(r2: ReturnType<typeof createMemoryStore>, jobIds: string[]
 }
 
 // The copies a work is served from (free works: the marked -p2 copies, 2026-11-29).
-const hasVariants = (r2: ReturnType<typeof createMemoryStore>, w: { outputKey: string; creditPool: 'free' | 'paid' }) => galleryVariantKeysFor(w).map((key) => r2.objects.has(key))
+const hasVariants = (r2: ReturnType<typeof createMemoryStore>, w: { outputKey: string; creditPool: 'free' | 'paid' }) => galleryVariantKeysFor({ ...w, unlockedAt: null }).map((key) => r2.objects.has(key))
 
 beforeAll(async () => {
   db = await connectAdmin()
@@ -76,7 +76,7 @@ describe('gallery copies', () => {
     for (const w of [free, paid]) r2.upload(w.outputKey, await png(1200, 1500), 'image/png')
     expect(await decide(r2, [free.id, paid.id], 'approved')).toBe(2)
     for (const w of [free, paid]) expect(hasVariants(r2, w)).toEqual([true, true])
-    const [small, large] = galleryVariantKeysFor(free).map((key) => r2.objects.get(key)!.body)
+    const [small, large] = galleryVariantKeysFor({ ...free, unlockedAt: null }).map((key) => r2.objects.get(key)!.body)
     expect(await sharp(small).metadata()).toMatchObject({ format: 'webp', width: 480 })
     // A free work's large copy keeps its size (the corner mark only, 2026-11-29).
     expect(await sharp(large).metadata()).toMatchObject({ format: 'webp', width: 960, height: 1200 })

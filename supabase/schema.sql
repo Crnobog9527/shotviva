@@ -5386,6 +5386,37 @@ $_$;
 ALTER FUNCTION "public"."_org_staff_code"("p_code" "text", "p_user" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."_org_work_archive_follows_unlock"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  update public.org_work_archive a set unlocked_at = new.unlocked_at
+   where a.job_id = new.id and a.unlocked_at is null;
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."_org_work_archive_follows_unlock"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_org_work_archive_unlocked"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if new.unlocked_at is null then
+    new.unlocked_at := (select j.unlocked_at from public.generation_jobs j where j.id = new.job_id);
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."_org_work_archive_unlocked"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."_org_work_forget_maker"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -9143,11 +9174,11 @@ begin
       from public.generation_jobs g
      where g.created_at >= v_start
   ),
-  -- Net credits spent on generation: reserves minus refunds, per pool.
+  -- Net credits spent: generation reserves minus refunds, plus unlocks (2044), per pool.
   spend as (
     select l.created_at, l.pool, -l.delta as used
       from public.credit_ledger l
-     where l.created_at >= v_start and l.kind in ('reserve', 'refund')
+     where l.created_at >= v_start and l.kind in ('reserve', 'refund', 'unlock')
   ),
   -- A paying user is new on the day of their first purchase ever.
   first_purchases as (
@@ -19542,6 +19573,7 @@ CREATE OR REPLACE FUNCTION "public"."read_work_share"("p_share_id" "text") RETUR
                'template_id', j.template_id,
                'credit_pool', j.credit_pool,
                'org_id', j.org_id,
+               'unlocked_at', j.unlocked_at,
                'output_key', j.output_key,
                'aspect_ratio', j.inputs ->> 'aspect_ratio'
              ) order by k.ord)
@@ -24259,6 +24291,7 @@ CREATE TABLE IF NOT EXISTS "public"."org_work_archive" (
     "deleted_at" timestamp with time zone,
     "deleted_by" "uuid",
     "copied_at" timestamp with time zone,
+    "unlocked_at" timestamp with time zone,
     CONSTRAINT "org_work_archive_check" CHECK ((("deleted_at" IS NULL) = ("deleted_by" IS NULL))),
     CONSTRAINT "org_work_archive_credit_pool_check" CHECK (("credit_pool" = ANY (ARRAY['free'::"text", 'paid'::"text"]))),
     CONSTRAINT "org_work_archive_reason_check" CHECK (("reason" = ANY (ARRAY['account_deleted'::"text", 'job_deleted'::"text"])))
@@ -24266,6 +24299,10 @@ CREATE TABLE IF NOT EXISTS "public"."org_work_archive" (
 
 
 ALTER TABLE "public"."org_work_archive" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."org_work_archive"."unlocked_at" IS 'When the org work was unlocked with paid credits (2044, copied from the job as it is archived, 2045): served clean.';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."org_work_deletions" (
@@ -27193,6 +27230,14 @@ CREATE OR REPLACE TRIGGER "org_signup_bonus_ref" AFTER UPDATE OF "referred_sourc
 
 
 
+CREATE OR REPLACE TRIGGER "org_work_archive_follows_unlock" AFTER UPDATE OF "unlocked_at" ON "public"."generation_jobs" FOR EACH ROW WHEN ((("old"."unlocked_at" IS NULL) AND ("new"."unlocked_at" IS NOT NULL))) EXECUTE FUNCTION "public"."_org_work_archive_follows_unlock"();
+
+
+
+CREATE OR REPLACE TRIGGER "org_work_archive_unlocked" BEFORE INSERT ON "public"."org_work_archive" FOR EACH ROW EXECUTE FUNCTION "public"."_org_work_archive_unlocked"();
+
+
+
 CREATE OR REPLACE TRIGGER "orgs_ref_code_guard" BEFORE INSERT OR UPDATE ON "public"."orgs" FOR EACH ROW EXECUTE FUNCTION "public"."_orgs_ref_code_guard"();
 
 
@@ -30016,6 +30061,14 @@ REVOKE ALL ON FUNCTION "public"."_org_signup_bonus_after_gift"("p_user" "uuid") 
 
 REVOKE ALL ON FUNCTION "public"."_org_staff_code"("p_code" "text", "p_user" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."_org_staff_code"("p_code" "text", "p_user" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."_org_work_archive_follows_unlock"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "public"."_org_work_archive_unlocked"() FROM PUBLIC;
 
 
 

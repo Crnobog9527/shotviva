@@ -13,7 +13,7 @@ const { galleryVariantKey, galleryVariantVersion } = await import('./variants')
 
 const OUTPUT = 'outputs/u/x.png'
 const ID = '33333333-3333-4333-8333-333333333333'
-const galleryKey = (width: 480 | 960, pool: 'free' | 'paid') => galleryVariantKey(OUTPUT, width, galleryVariantVersion(pool))
+const galleryKey = (width: 480 | 960, pool: 'free' | 'paid') => galleryVariantKey(OUTPUT, width, galleryVariantVersion({ creditPool: pool, unlockedAt: null }))
 const noSuchKey = () => Object.assign(new Error('gone'), { name: 'NoSuchKey' })
 
 // R2 says NoSuchKey for a missing object; the memory fake's message alone is not enough.
@@ -49,7 +49,7 @@ describe('gallery image', () => {
     const { deps: d } = deps(r2.store)
     expect(await renderGalleryImage(d, ID, 480)).toBeNull()
     expect(r2.store.get).not.toHaveBeenCalled()
-    mocks.shown = { outputKey: OUTPUT, creditPool: 'free' }
+    mocks.shown = { outputKey: OUTPUT, creditPool: 'free', unlockedAt: null }
     expect(await renderGalleryImage(d, ID, 480)).toBeNull()
     r2.store.get.mockRejectedValueOnce(noSuchKey()).mockRejectedValueOnce(new Error('network'))
     await expect(renderGalleryImage(d, ID, 480)).rejects.toThrow('network')
@@ -59,7 +59,7 @@ describe('gallery image', () => {
     const r2 = r2Like()
     const ready = new Uint8Array([1, 2, 3])
     r2.upload(galleryKey(960, 'free'), ready, 'image/webp')
-    mocks.shown = { outputKey: OUTPUT, creditPool: 'free' }
+    mocks.shown = { outputKey: OUTPUT, creditPool: 'free', unlockedAt: null }
     const { deps: d } = deps(r2.store)
     expect(await renderGalleryImage(d, ID, 960)).toEqual(ready)
     expect(r2.store.get).toHaveBeenCalledTimes(1)
@@ -69,7 +69,7 @@ describe('gallery image', () => {
   it('without a copy, renders from the original and writes both copies after the response', async () => {
     const r2 = r2Like()
     r2.upload(OUTPUT, await png(1200, 1500), 'image/png')
-    mocks.shown = { outputKey: OUTPUT, creditPool: 'paid' }
+    mocks.shown = { outputKey: OUTPUT, creditPool: 'paid', unlockedAt: null }
     const { deps: d, runDeferred } = deps(r2.store)
     const body = await renderGalleryImage(d, ID, 480)
     expect(await sharp(body!).metadata()).toMatchObject({ format: 'webp', width: 480 })
@@ -84,7 +84,7 @@ describe('gallery image', () => {
   it('does not write the copies when the work stopped being shown before the write', async () => {
     const r2 = r2Like()
     r2.upload(OUTPUT, await png(600, 600), 'image/png')
-    mocks.shown = { outputKey: OUTPUT, creditPool: 'free' }
+    mocks.shown = { outputKey: OUTPUT, creditPool: 'free', unlockedAt: null }
     const { deps: d, runDeferred } = deps(r2.store)
     expect(await renderGalleryImage(d, ID, 480)).not.toBeNull()
     mocks.shown = null // rejected while the response was on its way
@@ -95,7 +95,7 @@ describe('gallery image', () => {
   it('falls back to the render when reading the copy fails for another reason', async () => {
     const r2 = r2Like()
     r2.upload(OUTPUT, await png(600, 600), 'image/png')
-    mocks.shown = { outputKey: OUTPUT, creditPool: 'free' }
+    mocks.shown = { outputKey: OUTPUT, creditPool: 'free', unlockedAt: null }
     r2.store.get.mockRejectedValueOnce(new Error('timeout'))
     const { deps: d } = deps(r2.store)
     expect(await sharp((await renderGalleryImage(d, ID, 480))!).metadata()).toMatchObject({ format: 'webp', width: 480 })
