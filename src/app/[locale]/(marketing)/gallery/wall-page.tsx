@@ -19,7 +19,7 @@ export async function GalleryWallPage({ searchParams, locale }: Props) {
   ])
   const tiles = wall.works.flatMap((row) => {
     const view = galleryWorkView(row, catalogue)
-    return view ? [{ id: view.id, alt: t('tileAlt', { template: view.templateName }), marked: view.watermarked }] : []
+    return view ? [{ id: view.id, alt: t('tileAlt', { template: view.templateName }), version: view.version }] : []
   })
   if (tiles.length === 0 && page === 1) return <p className="text-[var(--muted-foreground)]">{t('empty')}</p>
   return (

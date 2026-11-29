@@ -105,10 +105,11 @@ describe('gallery image', () => {
 
 // The copy version keys the CDN (an unlocked work gets a new URL, 2044); only the known values.
 describe('gallery image version', () => {
-  it('also takes v=v1 or v=p2c, once, and nothing else', () => {
+  it('also takes v=v1, v=p2c or v=u1, once, and nothing else', () => {
     const q = (s: string) => parseImageQuery(new URLSearchParams(s))
     expect(q('w=480&v=p2c')).toBe(480)
     expect(q('v=v1&w=960')).toBe(960)
-    for (const bad of ['v=v1', 'w=480&v=p9', 'w=480&v=v1&v=p2c', 'w=480&v=']) expect(q(bad)).toBeNull()
+    expect(q('w=480&v=u1')).toBe(480)
+    for (const bad of ['v=v1', 'w=480&v=p9', 'w=480&v=p1', 'w=480&v=v1&v=p2c', 'w=480&v=']) expect(q(bad)).toBeNull()
   })
 })

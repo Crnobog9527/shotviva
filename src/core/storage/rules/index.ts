@@ -49,6 +49,19 @@ export function workMarkFor(work: MarkedWork): WorkMark | null {
   return work.orgId ? 'sample' : 'corner'
 }
 
+// Which kept copies (list, tile, gallery) a work is served from: its mark, or 'unlocked' for a free
+// work unlocked with paid credits (2044). An unlocked work's copies are clean like a paid work's but
+// under their own keys (tag u1): a free work made before 2026-11-22 still has its old corner-marked
+// copies under the clean keys (-thumb.webp, -tile.webp, -gallery-v1-*), which must never be read as
+// its clean copy once it is unlocked.
+export type CopyKind = WorkMark | 'unlocked'
+export function copyKindFor(work: MarkedWork): CopyKind | null {
+  if (work.creditPool === 'free' && work.unlockedAt) return 'unlocked'
+  return workMarkFor(work)
+}
+// What a copy of this kind is drawn with: an unlocked work's is clean.
+export const drawnMark = (kind: CopyKind | null): WorkMark | null => (kind === 'unlocked' ? null : kind)
+
 // How a work's files are served, for the pages: 'free' while marked (the corner mark or a sample),
 // 'paid' once clean (a paid work, or a free one unlocked with paid credits, 2044).
 export const servedPool = (mark: WorkMark | null | undefined): 'free' | 'paid' => (mark ? 'free' : 'paid')

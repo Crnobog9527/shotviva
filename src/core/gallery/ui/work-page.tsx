@@ -52,8 +52,8 @@ export function WorkPage({ work, text, report, loginHref }: Props) {
       <div className="overflow-hidden rounded-[var(--radius-tile)] bg-[var(--wash)]">
         {/* eslint-disable-next-line @next/next/no-img-element -- our own route already sizes and encodes it */}
         <img
-          src={galleryImagePath(work.id, 960, work.watermarked)}
-          srcSet={`${galleryImagePath(work.id, 480, work.watermarked)} 480w, ${galleryImagePath(work.id, 960, work.watermarked)} 960w`}
+          src={galleryImagePath(work.id, 960, work.version)}
+          srcSet={`${galleryImagePath(work.id, 480, work.version)} 480w, ${galleryImagePath(work.id, 960, work.version)} 960w`}
           sizes="(min-width: 768px) 60vw, 100vw"
           alt={text.alt}
           width={960}
@@ -74,7 +74,7 @@ export function WorkPage({ work, text, report, loginHref }: Props) {
           </ReuseLink>
           <p className="text-sm text-[var(--muted-foreground)]">{text.reuseNote}</p>
         </div>
-        {work.watermarked ? <p className="text-xs text-[var(--muted-foreground)]">{text.watermark}</p> : null}
+        {work.version === 'p2c' ? <p className="text-xs text-[var(--muted-foreground)]">{text.watermark}</p> : null}
         <div>
           <ReportButton jobId={work.id} loginHref={loginHref} text={report} />
         </div>

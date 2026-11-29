@@ -89,8 +89,10 @@ async function unlockedFirst(db: SupabaseClient, rows: Pair[]): Promise<Pair[]> 
   return rows.map((row) => ({ ...row, unlocked: unlocked.has(row.job_id) }))
 }
 
+// An unlocked work's clean small copy is under its own key (u1, storage/rules copyKindFor): the plain
+// clean key of an old free work may hold its corner-marked copy, which must not become the clean one.
 async function keepPaidThumb(store: ObjectStore, userId: string, row: Pair) {
-  const thumb = workThumbKeyFor(userId, row.job_id, null)
+  const thumb = workThumbKeyFor(userId, row.job_id, row.unlocked ? 'unlocked' : null)
   try {
     if (await store.head(thumb)) await store.copy(thumb, archiveThumbKey(row.archive_key))
   } catch {

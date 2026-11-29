@@ -102,6 +102,26 @@ describe('resolveJobThumb for a free work made before 2026-11-22', () => {
   })
 })
 
+// 解锁原图 (2044): an unlocked free work's clean list copy is under its own key (u1); an old free
+// work's plain -thumb.webp may be its corner-marked copy and is never signed for it.
+describe('resolveJobThumb for an unlocked free work', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('makes and signs the clean u1 copy, never the old marked one', async () => {
+    const UNLOCKED = `outputs/u1/${job.id}-thumb-u1.webp`
+    const [r2, paid] = [createMemoryStore(), createMemoryStore()]
+    const bytes = await png(800, 1000)
+    r2.upload(job.outputKey!, bytes, 'image/png')
+    r2.upload(THUMB, text('old corner-marked copy'), 'image/webp')
+    paid.upload(job.outputKey!, bytes, 'image/png')
+    mocks.findOwnJob.mockResolvedValue(job)
+    await resolveJobThumb({ db, store: paid.store }, req)
+    mocks.findOwnJob.mockResolvedValue({ ...job, creditPool: 'free', unlockedAt: '2026-11-29T00:00:00Z', orgId: null })
+    expect(await resolveJobThumb({ db, store: r2.store }, req)).toBe(`memory://get/${UNLOCKED}?expires=300`)
+    expect(Buffer.from(r2.objects.get(UNLOCKED)!.body).equals(Buffer.from(paid.objects.get(THUMB)!.body))).toBe(true)
+  })
+})
+
 // The tile Photos' grid shows (2026-11-28): the same rules, cut from the list copy.
 describe('resolveJobThumb, tile', () => {
   const TILE = `outputs/u1/${job.id}-tile.webp`

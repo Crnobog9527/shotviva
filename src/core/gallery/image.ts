@@ -3,6 +3,7 @@ import 'server-only'
 import { galleryImage, type ObjectStore } from '../storage'
 import { workMarkFor } from '../storage/rules'
 import { logger } from '../logger'
+import { CURRENT_COPY_VERSIONS, type GalleryCopyVersion } from './copy-version'
 import { shownImage } from './reads'
 import { GALLERY_WIDTHS, galleryVariantKey, galleryVariantVersion, storeGalleryVariants, type GalleryWidth, type VariantSource } from './variants'
 
@@ -14,12 +15,11 @@ export { GALLERY_WIDTHS, type GalleryWidth } from './variants'
 // a work unlocked with paid credits (2044) gets a new URL and the CDN never keeps serving its
 // marked copy. The server still decides the copy from the database; v only keys the cache, and
 // any other parameter or value is a 404 (no way around the CDN by inventing queries).
-const IMAGE_VERSIONS = ['v1', 'p2c'] as const
 export function parseImageQuery(params: URLSearchParams): GalleryWidth | null {
   const keys = [...params.keys()]
   if (!keys.includes('w') || keys.some((key) => key !== 'w' && key !== 'v') || keys.length !== new Set(keys).size) return null
   const version = params.get('v')
-  if (version !== null && !(IMAGE_VERSIONS as readonly string[]).includes(version)) return null
+  if (version !== null && !(CURRENT_COPY_VERSIONS as readonly string[]).includes(version)) return null
   return GALLERY_WIDTHS.find((width) => String(width) === params.get('w')) ?? null
 }
 
@@ -82,8 +82,8 @@ export async function renderGalleryImage(deps: ImageDeps, id: string, width: Gal
 }
 
 // Where a page points an <img>; ?w= picks the size.
-// marked: the work's copies carry the corner mark (a free work not unlocked); its URL changes when
-// that changes.
-export function galleryImagePath(id: string, width: GalleryWidth, marked: boolean): string {
-  return `/api/gallery/${id}/image?w=${width}&v=${marked ? 'p2c' : 'v1'}`
+// version: the copy the work is served from (copy-version.ts: clean, marked, or unlocked); its URL
+// changes when that changes.
+export function galleryImagePath(id: string, width: GalleryWidth, version: GalleryCopyVersion): string {
+  return `/api/gallery/${id}/image?w=${width}&v=${version}`
 }
