@@ -10,6 +10,7 @@ import { LOCALES, type Locale } from '../i18n/locales'
 import { logger } from '../logger'
 import { settle, unwrap, type Settled } from '../shared-read'
 import { BLOG_CACHE_TAG, BLOG_FOOTER_TAG, type Post, type PostSummary } from './rules'
+import type { PostAddress } from './translated-paths'
 
 // The public blog's reads (AGENTS §5.1 items 5 and 6): published rows only, the columns a page
 // needs, cached under the blog tag that every admin write expires. No cookies in a cache, so
@@ -152,4 +153,21 @@ export async function cachedSitemapPosts(): Promise<Pick<PostSummary, 'locale' |
   'use cache'
   cacheTag(BLOG_CACHE_TAG)
   return orFallback(() => readSitemapPosts(createAdminSupabase()), [])
+}
+
+// The addresses of every published post, for the language switch on every marketing page. Under
+// the footer's tag: only a publish or take-down expires it, never a text edit (a save keeps the
+// slug and the author). Small: three short fields per post.
+async function settledAddresses(): Promise<Settled<PostAddress[]>> {
+  'use cache: remote'
+  cacheTag(BLOG_FOOTER_TAG)
+  const result = await settle(async () => (await readSitemapPosts(createAdminSupabase())).map(({ locale, slug, authorName }) => ({ locale, slug, authorName })))
+  cacheLife(result.ok ? BLOG_LIFE : FAILED_READ_LIFE)
+  return result
+}
+
+export async function cachedPostAddresses(): Promise<PostAddress[]> {
+  'use cache'
+  cacheTag(BLOG_FOOTER_TAG)
+  return orFallback(async () => unwrap(await settledAddresses()), [])
 }

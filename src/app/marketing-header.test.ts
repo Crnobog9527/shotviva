@@ -7,17 +7,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // the client pieces.
 const wishlist = vi.hoisted(() => ({ open: true }))
 vi.mock('@/core/wishlist', () => ({ isWishlistEnabled: async () => wishlist.open }))
-const blog = vi.hoisted(() => ({ posts: false }))
+const blog = vi.hoisted(() => ({ posts: false, addresses: [] as { locale: string; slug: string; authorName: string }[] }))
 vi.mock('@/core/blog', async (original) => ({
   ...(await original<typeof import('@/core/blog')>()),
   cachedHasPublishedPosts: async () => blog.posts,
-  cachedPublishedPosts: async () => [],
+  cachedPostAddresses: async () => blog.addresses,
 }))
 vi.mock('@/core/gallery', () => ({ isGalleryEnabled: async () => false }))
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => `t:${key}` }))
 vi.mock('./[locale]/nav-account-slot', () => ({ NavAccountSlot: () => null }))
 
-const { MarketingHeader } = await import('./[locale]/marketing-chrome')
+const { MarketingHeader, MarketingFooter } = await import('./[locale]/marketing-chrome')
 
 type Found = { href: string; className?: string; text: string; ariaLabel?: string; links?: readonly { href: string; label: string }[] }
 
@@ -52,6 +52,7 @@ describe('MarketingHeader: the way in to template requests', () => {
   beforeEach(() => {
     wishlist.open = true
     blog.posts = false
+    blog.addresses = []
   })
 
   it('shows it in the bar (from 1024px) and in the page-links row while the wishlist is open', async () => {
@@ -118,5 +119,34 @@ describe('MarketingHeader: the way in to template requests', () => {
     expect((await nav('en')).requestTemplateShort).toBe('Custom')
     expect((await nav('en')).requestTemplate).toBe('Request a template')
     expect((await nav('zh')).requestTemplateShort).toBe('定制模板')
+  })
+})
+
+// The switch gets the list that keeps a blog page only when both languages published it.
+function translatedPathsProp(node: ReactNode): string[] | null {
+  if (Array.isArray(node)) return node.map(translatedPathsProp).find((found) => found) ?? null
+  if (!isValidElement(node)) return null
+  const props = node.props as Record<string, ReactNode | string[]>
+  if (Array.isArray(props.translatedPaths)) return props.translatedPaths as string[]
+  return Object.values(props).map((value) => (typeof value === 'object' ? translatedPathsProp(value as ReactNode) : null)).find((found) => found) ?? null
+}
+
+describe('the language switch in the marketing chrome', () => {
+  beforeEach(() => {
+    blog.addresses = [
+      { locale: 'en', slug: 'only-en', authorName: 'Simon Lee' },
+      { locale: 'en', slug: 'both', authorName: 'Simon Lee' },
+      { locale: 'zh', slug: 'both', authorName: 'Simon Lee' },
+    ]
+  })
+
+  it('hands LocaleMenu and FooterLocales only the blog pages that exist in both languages', async () => {
+    for (const node of [await MarketingHeader({ locale: 'en' }), await MarketingFooter({ locale: 'en' })]) {
+      const paths = translatedPathsProp(node)
+      expect(paths).toContain('/blog/both')
+      expect(paths).toContain('/pricing')
+      expect(paths).not.toContain('/blog/only-en')
+      expect(paths).not.toContain('/blog/[slug]')
+    }
   })
 })

@@ -38,6 +38,9 @@ export type Gate = 'admin' | 'signed_in' | null
 // the locale router (next-intl middleware), which rewrites /pricing to the [locale] tree.
 export type ProxyGateOptions = {
   translatedPaths: readonly string[]
+  // Where the saved-language redirect may send a visitor; defaults to translatedPaths. The proxy
+  // reads no database, so it leaves out pages whose twin may not exist (the blog's posts).
+  redirectPaths?: readonly string[]
   forward: Forward
   devPages?: boolean
   // Validation-only pages answer (everywhere but production).
@@ -126,6 +129,8 @@ async function addressAnswer(request: NextRequest, options: ProxyGateOptions): P
   return null
 }
 
+const redirectPathsOf = (options: ProxyGateOptions) => options.redirectPaths ?? options.translatedPaths
+
 // A 307 to the chosen language's twin (ARCHITECTURE §17); null when there is nothing to move.
 function toChosenLocale(request: NextRequest, chosen: Locale | null, translatedPaths: readonly string[]): NextResponse | null {
   const { pathname, search } = request.nextUrl
@@ -150,7 +155,7 @@ export async function proxyGate(request: NextRequest, options: ProxyGateOptions)
   const early = await addressAnswer(request, options)
   if (early) return early
   const chosen = chosenLocale(request.headers.get('cookie') ?? '')
-  const moved = toChosenLocale(request, chosen, options.translatedPaths)
+  const moved = toChosenLocale(request, chosen, redirectPathsOf(options))
   if (moved) return moved
   const { locale, path } = splitLocale(pathname)
   const gate = gateFor(path)
@@ -194,7 +199,7 @@ async function checkedRequest(request: NextRequest, secret: string | undefined) 
 // What a gated page answers once the session is known. `user` is passed only when no language
 // was chosen on this device, so the account's language can stand in (ARCHITECTURE §17).
 function gatedAnswer(request: NextRequest, verdict: ReturnType<typeof decide>, user: SessionUser | null, options: ProxyGateOptions) {
-  if (verdict === 'pass') return toAccountLocale(request, user, options.translatedPaths) ?? options.forward(request)
+  if (verdict === 'pass') return toAccountLocale(request, user, redirectPathsOf(options)) ?? options.forward(request)
   if (verdict === 'not_found') return notFoundResponse()
   return NextResponse.redirect(new URL(verdict.redirect, request.url))
 }

@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 
-import { cachedHasPublishedPosts, cachedPublishedPosts, translatedPathsWithBlog } from '@/core/blog'
+import { cachedHasPublishedPosts, cachedPostAddresses, translatedPathsWithBlog } from '@/core/blog'
 import { SiteFooter } from '@/core/content'
 import { NavMenu, type NavMenuLink } from '@/core/content/blocks/nav-menu'
 import { isGalleryEnabled } from '@/core/gallery'
@@ -16,10 +16,10 @@ import { NavAccountSlot } from './nav-account-slot'
 import './(marketing)/marketing.css'
 
 // The pages with a counterpart in the other language: the site list, with each blog post and
-// author page kept only when both languages published it (the rule hreflang follows).
+// author page kept only when both languages published it (the rule hreflang follows). Read under
+// the footer's tag, so a text edit never expires the marketing pages.
 async function translatedPaths(): Promise<string[]> {
-  const [en, zh] = await Promise.all([cachedPublishedPosts('en'), cachedPublishedPosts('zh')])
-  return translatedPathsWithBlog(site.locales.zhPaths, en, zh, BLOG_AUTHORS)
+  return translatedPathsWithBlog(site.locales.zhPaths, await cachedPostAddresses(), BLOG_AUTHORS)
 }
 
 type NavText = Awaited<ReturnType<typeof getTranslations<'marketing.nav'>>>
