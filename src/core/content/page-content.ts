@@ -221,7 +221,9 @@ export type SpaceCases = Omit<EditCases, 'items'> & {
 // 2026-11-06 replaced the table). Every number is read from site.config.
 export type BillTotal = { prefix?: string; amount: string; suffix?: string; when: string }
 export type BillLine = { label: string; value: string }
-export type Bill = { title: string; total: BillTotal; lines: readonly [BillLine, BillLine, ...BillLine[]]; fine: string }
+// `sources`: where a figure on the bill is published, shown as links under the fine print.
+export type BillSource = { label: string; href: `https://${string}` }
+export type Bill = { title: string; total: BillTotal; lines: readonly [BillLine, BillLine, ...BillLine[]]; fine: string; sources?: readonly BillSource[] }
 export type CostBills = { heading: string; intro: string; photographer: Bill; site: Bill }
 
 // Home: the three monthly plans as one quiet strip under the two bills (SEO launch handbook

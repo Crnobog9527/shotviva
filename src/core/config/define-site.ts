@@ -157,6 +157,8 @@ export type MarketingNumbers = {
     dayRateUsd: UsdRange
     // One food photography session for a restaurant menu (styling, props and licensing often extra).
     foodShootUsd: UsdRange
+    hotelProjectUsd: UsdRange
+    smallPropertyUsd: UsdRange
   }
   // About how many seconds a photo takes, one round figure for every quality (Owner
   // 2026-11-06): no ranges or per-quality times, so a slower provider never breaks a promise.

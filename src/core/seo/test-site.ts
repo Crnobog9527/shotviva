@@ -45,6 +45,8 @@ export function testSite(overrides: Partial<SiteConfig> = {}): SiteConfig {
       packshotUsd: { low: 15, high: 90 },
       dayRateUsd: { low: 500, high: 3000 },
       foodShootUsd: { low: 300, high: 2500 },
+      hotelProjectUsd: { low: 3000, high: 10000 },
+      smallPropertyUsd: { low: 185, high: 343 },
     },
         photoSecondsApprox: 30,
     examplePhotoCredits: { product: 74, menu: 74, poster: 45 },
