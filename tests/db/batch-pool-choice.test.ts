@@ -3,7 +3,7 @@ import type { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { applyPurchase } from '@/core/billing'
-import { preflightBatch, runGeneration, toGenerationRequest } from '@/core/jobs'
+import { batchArchive, preflightBatch, runGeneration, toGenerationRequest } from '@/core/jobs'
 import { newInputKey } from '@/core/storage'
 import { jpeg } from '../fakes/images'
 import { createMemoryStore } from '../fakes/memory-store'
@@ -50,6 +50,9 @@ describe('a batch paid from the pool it chose', () => {
     const jobs = await Promise.all(chosen.map((cell, index) => runGeneration(deps, toGenerationRequest(userId, { ...cell, ...quote, ...quote.cells[index] }))))
     expect(jobs.map((job) => [job.status, job.credit_pool])).toEqual([['succeeded', 'free'], ['succeeded', 'free']])
     expect(await profileOf(sql, userId)).toMatchObject({ credits: 500, free_credits: 0 })
+    // The batch ZIP packs both free cells as their corner-marked copies, never the originals.
+    const archive = await batchArchive(deps.db, userId, quote.batch_id)
+    expect(archive.files.map((file) => file.key).sort()).toEqual(jobs.map((job) => `inputs/${userId}/downloads/${job.id}-marked-p2c-white.jpg`).sort())
   })
 
   it('runs a 1K batch from paid credits when it chose paid', async () => {
