@@ -51,11 +51,27 @@
     {
       "path": "/api/cron/signup-gift-catch-up",
       "schedule": "5 16 * * *"
+    },
+    {
+      "path": "/api/cron/warm-asia/hkg1",
+      "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/cron/warm-asia/sin1",
+      "schedule": "*/10 * * * *"
     }
   ],
   "regions": [
     "sfo1"
   ],
+  "functions": {
+    "src/app/api/cron/warm-asia/hkg1/route.ts": {
+      "regions": ["hkg1"]
+    },
+    "src/app/api/cron/warm-asia/sin1/route.ts": {
+      "regions": ["sin1"]
+    }
+  },
   "git": {
     "deploymentEnabled": {
       "main": false,
