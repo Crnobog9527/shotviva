@@ -7,7 +7,7 @@ import type { LegalBlock, LegalLink, LegalPage, LegalSection } from '@/core/cont
 import { NOINDEX, pageMetadata, pageSitemapUrls } from '@/core/seo'
 
 import { site } from '../../site.config'
-import { pageGates } from '../index'
+import { footerLinksIn, pageGates } from '../index'
 import { footerLinks, legalPages, termsPage } from './index'
 
 const PATHS = ['/terms', '/privacy', '/refund-policy', '/acceptable-use']
@@ -26,8 +26,18 @@ function pageLinks(page: LegalPage): LegalLink[] {
 describe('legal pages (T19)', () => {
   it('has the four pages, all linked from the footer, then Contact (T27)', () => {
     expect(legalPages.map((p) => p.path)).toEqual(PATHS)
-    expect(footerLinks.map((l) => l.href)).toEqual([...PATHS, '/account?help=new'])
+    expect(footerLinks.map((l) => l.href)).toEqual([...PATHS, 'mailto:support@shotviva.com'])
     expect(footerLinks.at(-1)?.label).toBe('Contact')
+  })
+
+  // 建站规格 R8: no crawlable link from an indexable page to a sign-in page. Contact used to be
+  // /account?help=new, which needs sign-in and is blocked by robots.
+  it.each(['en', 'zh'] as const)('the %s footer never links to a sign-in route', (locale) => {
+    const links = footerLinksIn(locale)
+    for (const { href } of links) expect(href).not.toMatch(/^\/(account|login|signup|app)(\/|\?|$)/)
+    const contact = links.at(-1)
+    expect(contact?.href).toBe('mailto:support@shotviva.com')
+    expect(contact?.label).toBe(locale === 'zh' ? '联系我们' : 'Contact')
   })
 
   // Indexable once the site opens (SEO launch handbook PATCH v3 G7, src/site/sitemap-pages.test.ts);

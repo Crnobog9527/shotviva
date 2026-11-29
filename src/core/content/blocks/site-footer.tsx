@@ -5,7 +5,9 @@ import { CookieSettingsButton } from '../../analytics/browser'
 import type { SiteBrand } from '../../config'
 import { Link } from '../../i18n/ui'
 
-export type FooterLink = { href: `/${string}`; label: string }
+// A site path, or a mailto: address (Contact): mailto goes out as a plain anchor, never through
+// the locale-prefixing Link.
+export type FooterLink = { href: `/${string}` | `mailto:${string}`; label: string }
 
 // Every marketing page: the wordmark, the contact email and the copyright, then the legal links
 // and the text language switch (DESIGN §6.9 item 5, 建站规格 G8: the footer carries only the
@@ -49,7 +51,7 @@ export function SiteFooter({ brand, links, languageSwitch, programLink }: Props)
                   <span className="mk-foot-dot" aria-hidden>
                     ·
                   </span>
-                  <Link href={link.href}>{link.label}</Link>
+                  {link.href.startsWith('mailto:') ? <a href={link.href}>{link.label}</a> : <Link href={link.href as `/${string}`}>{link.label}</Link>}
                 </span>
               ))}
               {/* Reopens the analytics cookie bar (T70). */}
