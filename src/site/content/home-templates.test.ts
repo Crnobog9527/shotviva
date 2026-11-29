@@ -149,11 +149,30 @@ describe('category source for a landing page', () => {
     expect(Object.keys(sections.media).sort()).toEqual(['a', 'b'])
   })
 
-  it('caps the cards, and groups a series as it does elsewhere', () => {
-    const many = Array.from({ length: CATEGORY_SECTION_LIMIT + 4 }, (_, i) => live(`t${i}`, 'pets'))
-    expect(ids(featuredSections(many, ['pets'], [], 'category'))).toHaveLength(CATEGORY_SECTION_LIMIT)
-    const withSeries = [live('s1', 'pets'), live('s2', 'pets'), live('solo', 'pets')]
-    expect(ids(featuredSections(withSeries, ['pets'], [series('s', ['s1', 's2'])], 'category'))).toEqual(['series-s', 'solo'])
+  it('caps the cards with featured first, a series counting as one card, and none without covers', () => {
+    const many = [
+      ...Array.from({ length: CATEGORY_SECTION_LIMIT + 4 }, (_, i) => live(`t${i}`, 'pets')),
+      live('f-late', 'pets', { rank: 1 }),
+      live('f-bare', 'pets', { rank: 2, covers: false }),
+    ]
+    const shown = ids(featuredSections(many, ['pets'], [], 'category'))
+    expect(shown).toHaveLength(CATEGORY_SECTION_LIMIT)
+    expect(shown.slice(0, 1)).toEqual(['f-late'])
+    expect(shown).not.toContain('f-bare')
+    expect(shown.slice(1)).toEqual(Array.from({ length: CATEGORY_SECTION_LIMIT - 1 }, (_, i) => `t${i}`))
+    // A series of three members is one card: eight slots hold the series and seven others.
+    const members = ['s1', 's2', 's3'].map((id) => live(id, 'pets'))
+    const others = Array.from({ length: 9 }, (_, i) => live(`o${i}`, 'pets'))
+    const grouped = ids(featuredSections([...members, ...others], ['pets'], [series('s', ['s1', 's2', 's3'])], 'category'))
+    expect(grouped).toEqual(['series-s', ...others.slice(0, CATEGORY_SECTION_LIMIT - 1).map((t) => t.id)])
+  })
+
+  it('keeps the generator\'s opening template among the cards when the cap would cut it', () => {
+    const many = Array.from({ length: CATEGORY_SECTION_LIMIT + 3 }, (_, i) => live(`t${i}`, 'pets'))
+    const pinned = ids(featuredSections(many, ['pets'], [], 'category', 't10'))
+    expect(pinned).toHaveLength(CATEGORY_SECTION_LIMIT)
+    expect(pinned.at(-1)).toBe('t10')
+    expect(ids(featuredSections(many, ['pets'], [], 'category', 't2'))).toEqual(many.slice(0, CATEGORY_SECTION_LIMIT).map((t) => t.id))
   })
 
   it('changes nothing without the opt-in, or without category keys (the home page and other landing pages)', () => {

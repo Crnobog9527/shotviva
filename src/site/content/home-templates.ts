@@ -112,12 +112,23 @@ export const HOME_CATEGORIES: readonly string[] = [CATEGORY.spaces, CATEGORY.foo
 export const CATEGORY_SECTION_LIMIT = 8
 
 function categoryTemplates<T extends Live>(live: readonly T[], wanted: ReadonlySet<string>): T[] {
-  const inCategories = live.filter((template) => wanted.has(template.category))
-  const rest = inCategories.filter((template) => template.featuredRank === null && hasCovers(template))
-  return [...rankedTemplates(inCategories), ...rest]
+  const withCovers = live.filter((template) => wanted.has(template.category) && hasCovers(template))
+  const rest = withCovers.filter((template) => template.featuredRank === null)
+  return [...rankedTemplates(withCovers), ...rest]
 }
 
-const capped = (entries: Entry[], keys: readonly string[] | undefined, source: string) => (keys && source === 'category' ? entries.slice(0, CATEGORY_SECTION_LIMIT) : entries)
+const holds = ({ template, series: one }: Entry, id: string) => template.id === id || Boolean(one?.memberIds.includes(id))
+
+// The first CATEGORY_SECTION_LIMIT entries, with the generator's opening template (`pinId`) kept
+// among them: if the cap would cut it, it takes the last place.
+function capped(all: Entry[], pinId: string | undefined): Entry[] {
+  const first = all.slice(0, CATEGORY_SECTION_LIMIT)
+  const pinned = pinId ? all.find((entry) => holds(entry, pinId)) : undefined
+  if (!pinId || !pinned || first.some((entry) => holds(entry, pinId))) return first
+  return [...first.slice(0, CATEGORY_SECTION_LIMIT - 1), pinned]
+}
+
+const shownEntries = (all: Entry[], category: boolean | undefined, pinId: string | undefined) => (category ? capped(all, pinId) : all)
 
 function sectionTemplates(live: readonly Live[], keys: readonly string[] | undefined, source: 'featured' | 'category'): Live[] {
   if (!keys) return rankedTemplates(live)
@@ -125,11 +136,11 @@ function sectionTemplates(live: readonly Live[], keys: readonly string[] | undef
   return source === 'category' ? categoryTemplates(live, wanted) : rankedTemplates(live).filter((template) => wanted.has(template.category))
 }
 
-export function featuredSections(live: readonly Live[], keys?: readonly string[], series: readonly Series[] = [], source: 'featured' | 'category' = 'featured') {
+export function featuredSections(live: readonly Live[], keys?: readonly string[], series: readonly Series[] = [], source: 'featured' | 'category' = 'featured', pinId?: string) {
   const featured = sectionTemplates(live, keys, source)
   const byId = new Map(live.map((template) => [template.id, template]))
   const all = featuredEntries(featured, series)
-  const entries = capped(all, keys, source)
+  const entries = shownEntries(all, keys && source === 'category', pinId)
   // Each card's covers, a series' pictured members included.
   const shown = entries.flatMap(({ template, series: one }) => (one ? pairMembers(one, byId) : [template]))
   const media: Record<string, TemplateMedia> = Object.fromEntries(shown.map((template) => [template.id, mediaOf(template)]))
