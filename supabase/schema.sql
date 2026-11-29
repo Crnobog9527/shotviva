@@ -6440,22 +6440,27 @@ CREATE OR REPLACE FUNCTION "public"."_reserve_pool_for_tier"("p_profile" "public
     SET "search_path" TO ''
     AS $$
 declare
-  v_pool text := case when p_resolution = '1k' then 'free' else 'paid' end;
+  v_pool text;
   s record;
 begin
   if p_source <> 'web' then
     return public._reserve_pool(p_profile, p_cost, p_source, p_choice);
   end if;
-  if p_choice is not null and p_choice not in ('paid', 'promo') then
-    raise exception 'INVALID_INPUT' using detail = 'pool_choice must be paid or promo';
+  if p_choice is not null and p_choice not in ('paid', 'free', 'promo') then
+    raise exception 'INVALID_INPUT' using detail = 'pool_choice must be paid or free';
   end if;
+  v_pool := case
+    when p_choice = 'paid' then 'paid'
+    when p_choice in ('free', 'promo') then 'free'
+    when p_resolution = '1k' then 'free'
+    else 'paid' end;
   select * into s from public._org_seat_shares(p_profile);
   if not found then
     if (case when v_pool = 'paid' then p_profile.credits else p_profile.free_credits end) >= p_cost then return v_pool; end if;
     raise exception 'CREDITS_INSUFFICIENT';
   end if;
   if not s.active_org then
-    -- 2034: the workspace is off; wholly from the org's share of the tier's pool or the member's own.
+    -- 2034: the workspace is off; wholly from the org's share of the pool or the member's own.
     if (case when v_pool = 'paid' then greatest(s.org_paid, s.own_paid) else greatest(s.org_promo, s.own_free) end) >= p_cost then return v_pool; end if;
     raise exception 'CREDITS_INSUFFICIENT';
   end if;
