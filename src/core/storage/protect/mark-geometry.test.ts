@@ -14,15 +14,20 @@ const SHAPES = [
   { width: 480, height: 600 },
 ]
 
-const alphaAt = (overlay: { width: number; rgba: Uint8Array }, x: number, y: number) => overlay.rgba[(y * overlay.width + x) * 4 + 3]!
+type Layer = { left: number; top: number; width: number; height: number; size: { width: number; height: number }; rgba: Uint8Array }
+// The layer's alpha at a picture pixel (0 outside the area the layer covers).
+const alphaAt = (overlay: Layer, x: number, y: number) =>
+  x < overlay.left || y < overlay.top || x >= overlay.left + overlay.width || y >= overlay.top + overlay.height
+    ? 0 : overlay.rgba[((y - overlay.top) * overlay.width + (x - overlay.left)) * 4 + 3]!
 
-function inked(overlay: { width: number; height: number; rgba: Uint8Array }) {
+function inked(overlay: Layer) {
+  const { width, height } = overlay.size
   let count = 0
   let max = 0
-  let minX = overlay.width
-  let minY = overlay.height
-  for (let y = 0; y < overlay.height; y++) {
-    for (let x = 0; x < overlay.width; x++) {
+  let minX = width
+  let minY = height
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
       const a = alphaAt(overlay, x, y)
       if (a === 0) continue
       count++
@@ -31,7 +36,7 @@ function inked(overlay: { width: number; height: number; rgba: Uint8Array }) {
       minY = Math.min(minY, y)
     }
   }
-  return { share: count / (overlay.width * overlay.height), max, minX, minY }
+  return { share: count / (width * height), max, minX, minY }
 }
 
 describe('mark geometry (Owner 2026-11-29)', () => {
@@ -79,6 +84,9 @@ describe('the drawn marks at several shapes', () => {
       expect(ink.max).toBeLessThanOrEqual(Math.ceil(CORNER_OPACITY * 255) + 1)
       expect(ink.share).toBeLessThan(0.03)
     }
+    // Only the mark's own area is held, not a layer the size of the picture.
+    const big = await overlayFor({ width: 2880, height: 2880 }, 'corner')
+    expect(big.rgba.length).toBeLessThan(2880 * 2880 * 4 * 0.05)
   })
 
   it('draws the sample’s centre mark faintly in the middle and its label in the corner', async () => {

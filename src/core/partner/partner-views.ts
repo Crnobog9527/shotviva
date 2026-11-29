@@ -17,7 +17,7 @@ export const PARTNER_IMAGE_URL_SECONDS = 7 * 24 * 60 * 60
 // A paid work: the stored original. A free work: never the original, but its protected copy
 // (storage/protected-copy.ts: the corner mark at full size, or a promotion sample), kept as long
 // as the work, so it outlives the 7-day link.
-export async function partnerImageUrl(store: ObjectStore, job: Pick<Job, 'id' | 'userId' | 'status' | 'outputKey' | 'creditPool' | 'orgId'>): Promise<string | null> {
+export async function partnerImageUrl(store: ObjectStore, job: Pick<Job, 'id' | 'userId' | 'status' | 'outputKey' | 'creditPool'> & { orgId: string | null }): Promise<string | null> {
   if (job.status !== 'succeeded' || !job.outputKey) return null
   const mark = workMarkFor(job)
   if (!mark) return store.presignGet(job.outputKey, { expiresInSeconds: PARTNER_IMAGE_URL_SECONDS })

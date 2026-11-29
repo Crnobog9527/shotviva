@@ -29,8 +29,8 @@ export type Job = {
   // Pool the job was charged from; decides watermark and whether it may be private.
   creditPool: CreditPool
   // The org whose credits paid (企业作品, 1941); with the free pool it makes a promotion sample
-  // (storage/rules workMarkFor). Absent where a caller built the job by hand.
-  orgId?: string | null
+  // (storage/rules workMarkFor). Required, so no path can drop it and serve a sample as a corner copy.
+  orgId: string | null
   visibility: JobVisibility
   // From a gallery-excluded category, or an edit of such a work (migration 1320): always private,
   // whichever pool paid. Decided when the job was reserved.

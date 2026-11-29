@@ -39,6 +39,7 @@ export { MATTE_DARK, MATTE_WHITE, matteCss, matteFor, type Matte } from './alpha
 // (made with an org's promotion credits, org_id set at insert: a 1600 px sample with a centre mark
 // and the 「样片 · 未授权商用」 label). Client-safe: the views read it to label a work.
 export type WorkMark = 'corner' | 'sample'
+// orgId: required wherever an org work can reach (public gallery works are never org works, 1941).
 export type MarkedWork = { creditPool: 'free' | 'paid' | null | undefined; orgId?: string | null }
 
 export function workMarkFor(work: MarkedWork): WorkMark | null {

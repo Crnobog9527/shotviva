@@ -50,7 +50,7 @@ describe('work thumbnails', () => {
     expect(await sharp(r2.objects.get(thumbKey)?.body).metadata()).toMatchObject({ format: 'webp', width: 480, height: 598 })
     expect(r2.objects.get(thumbKey)?.contentType).toBe('image/webp')
     expect(await resolveJobThumb(deps, { userId, jobId })).toBe(signed)
-    expect(await firstThumbUrls(() => r2.store, [{ id: jobId, userId, creditPool: 'paid' }])).toEqual(new Map([[jobId, signed]]))
+    expect(await firstThumbUrls(() => r2.store, [{ id: jobId, userId, creditPool: 'paid', orgId: null }])).toEqual(new Map([[jobId, signed]]))
   })
 
   it('protects a free work’s copy and leaves a paid work’s clean; the stored result stays clean', async () => {
@@ -74,7 +74,7 @@ describe('work thumbnails', () => {
     const { userId, jobId, deps, r2, thumbKey, signed } = await finishedJob(FREE)
     const settled = Buffer.from(r2.objects.get(thumbKey)!.body)
     r2.objects.delete(thumbKey)
-    expect((await firstThumbUrls(() => r2.store, [{ id: jobId, userId, creditPool: 'free' }])).size).toBe(0)
+    expect((await firstThumbUrls(() => r2.store, [{ id: jobId, userId, creditPool: 'free', orgId: null }])).size).toBe(0)
     expect(await resolveJobThumb(deps, { userId, jobId })).toBe(signed)
     expect(Buffer.from(r2.objects.get(thumbKey)!.body).equals(settled)).toBe(true)
   })
