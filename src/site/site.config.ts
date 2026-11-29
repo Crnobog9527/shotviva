@@ -197,9 +197,9 @@ export const site = defineSite({
       // Hospitality page (Owner 2026-11-29: no product-photography rate for hotels), read 2026-11-29:
       // one hotel photographer's guide, "most hotel photography projects fall between $3,000 and
       // $10,000+" (chrisleary.photography, 2026/04, undated; the high end is open); Thumbtack's national
-      // average for an architectural photographer $185-$343 (updated 2026-10-28; homes and small properties).
+      // average for an architectural photographer $185-$343 (updated 2026-10-28; architectural photographers shoot homes and businesses).
       hotelProjectUsd: { low: 3000, high: 10000 },
-      smallPropertyUsd: { low: 185, high: 343 },
+      architecturalUsd: { low: 185, high: 343 },
     },
     photoSecondsApprox: 30,
     examplePhotoCredits: { product: 74, menu: 74, poster: 45 },

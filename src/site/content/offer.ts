@@ -150,7 +150,7 @@ export const packshotUsd = photographer.packshotUsd
 export const dayRateUsd = photographer.dayRateUsd
 export const foodShootUsd = photographer.foodShootUsd
 export const hotelProjectUsd = photographer.hotelProjectUsd
-export const smallPropertyUsd = photographer.smallPropertyUsd
+export const architecturalUsd = photographer.architecturalUsd
 // Three styled shots, the whole quote: $150–$1,050 (retouching is in the shot price).
 export const setShotsUsd = times(styledShotUsd, SET_PHOTOS)
 export const quoteUsd: UsdRange = setShotsUsd

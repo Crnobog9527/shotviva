@@ -3,7 +3,7 @@ import { defineContentPage, type EditCases, type FaqTable } from '@/core/content
 import { site } from '../../site.config'
 import { CATEGORY, withFirstFrame } from '../landing-shared'
 import { HOTEL_TEMPLATES, homeSpaces } from '../home-spaces'
-import { baselineOffers, freeImagesLabel, FreeImagesShort, hotelProjectUsd, smallPropertyUsd, usdRange, OUTPUT_TIERS, photoSeconds, planLabel, plansSentence, tierList, usd, type OfferFacts } from '../offer'
+import { baselineOffers, freeImagesLabel, FreeImagesShort, hotelProjectUsd, architecturalUsd, usdRange, OUTPUT_TIERS, photoSeconds, planLabel, plansSentence, tierList, usd, type OfferFacts } from '../offer'
 import { pricingRelated } from '../shared'
 import { px } from '../platform-specs'
 import type { CostBills } from '@/core/content'
@@ -106,10 +106,10 @@ function hospitalityBills({ planFrom }: OfferFacts): CostBills {
       total: { amount: `${usdRange(hotelProjectUsd)}+`, when: 'a hotel photography project' },
       lines: [
         { label: 'Hotel project, per a hotel photographer', value: `${usdRange(hotelProjectUsd)}+` },
-        { label: 'One small property, Thumbtack national average', value: usdRange(smallPropertyUsd) },
+        { label: 'Architectural photographer, Thumbtack national average', value: usdRange(architecturalUsd) },
         { label: 'Booking, shoot, edits', value: 'days' },
       ],
-      fine: 'Two published US ranges, checked November 2026 (29 November). The first is one hotel photographer\'s guide for a whole hotel; it gives no date or per-day figure. The second is Thumbtack\'s average for an architectural photographer, updated 28 October 2026, mostly homes and small properties. We invent no midpoint. Your quotes will vary.',
+      fine: 'Two published US ranges, checked November 2026 (29 November). The first is one hotel photographer\'s guide for a whole hotel; it gives no date or per-day figure. The second is Thumbtack\'s average for an architectural photographer, updated 28 October 2026; Thumbtack says these photographers shoot homes and businesses. We invent no midpoint. Your quotes will vary.',
       sources: [
         { label: 'Chris Leary Photography, hotel photography cost', href: 'https://chrisleary.photography/2026/04/hotel-photography-cost/' },
         { label: 'Thumbtack, architectural photography prices', href: 'https://www.thumbtack.com/p/architectural-photography-prices' },
@@ -134,7 +134,7 @@ export const makeHospitalityPhotography = (offers: OfferFacts) => defineContentP
   faq: [
     {
       question: 'How much does hotel photography cost?',
-      answer: `One hotel photographer's published guide puts most hotel photography projects at ${usdRange(hotelProjectUsd)} or more, and Thumbtack's national average for an architectural photographer is ${usdRange(smallPropertyUsd)} (updated 28 October 2026), mostly homes and small properties; both checked November 2026. ${brand} makes a photo from your own phone shot in about ${photoSeconds} seconds. ${plansSentence(offers)}`,
+      answer: `One hotel photographer's published guide puts most hotel photography projects at ${usdRange(hotelProjectUsd)} or more, and Thumbtack's national average for an architectural photographer is ${usdRange(architecturalUsd)} (updated 28 October 2026; these photographers shoot homes and businesses), both checked November 2026. ${brand} makes a photo from your own phone shot in about ${photoSeconds} seconds. ${plansSentence(offers)}`,
     },
     {
       question: 'Can I use AI photos on Airbnb or Booking.com?',
