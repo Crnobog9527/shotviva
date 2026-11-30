@@ -57,6 +57,12 @@ describe('needsRecreate', () => {
     expect(needsRecreate(PERSONAS['qa-admin'], drifted)).toBe(false)
     expect(needsRecreate(PERSONAS['qa-creator'], drifted)).toBe(false)
   })
+
+  it('never recreates qa-enterprise, the org owner, and keeps it out of the bulk reset', () => {
+    expect(needsRecreate(PERSONAS['qa-enterprise'], { credits: 999, paidUntil: '2027-01-01', tier: 'pro' })).toBe(false)
+    expect(PERSONAS['qa-enterprise']).toMatchObject({ alwaysRecreate: false, admin: false, tier: null })
+    expect(BULK_PERSONA_IDS).not.toContain('qa-enterprise')
+  })
 })
 
 describe('deterministic ids and keys', () => {
