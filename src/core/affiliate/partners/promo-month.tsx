@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { getTranslations } from 'next-intl/server'
 import { z } from 'zod'
 import { createAdminSupabase } from '@/core/auth'
@@ -18,8 +19,9 @@ const promoMonthSchema = z.object({
 })
 export type PromoMonth = z.infer<typeof promoMonthSchema>
 
-// A read that fails hides the card instead of failing the whole dashboard.
-export async function readPromoMonth(orgId: string): Promise<PromoMonth | null> {
+// A read that fails hides the card instead of failing the whole dashboard. Cached per request: the
+// enterprise page starts it together with the overview's other reads.
+export const readPromoMonth = cache(async (orgId: string): Promise<PromoMonth | null> => {
   const { data, error } = await createAdminSupabase().rpc('org_promo_month', { p_org: orgId })
   const parsed = z.array(promoMonthSchema).safeParse(data ?? [])
   if (error || !parsed.success) {
@@ -27,7 +29,7 @@ export async function readPromoMonth(orgId: string): Promise<PromoMonth | null> 
     return null
   }
   return parsed.data[0] ?? null
-}
+})
 
 // The last moment before the month-end expiry, as a date: credits valid "through" that day.
 const lastDay = (locale: Locale, iso: string) =>
