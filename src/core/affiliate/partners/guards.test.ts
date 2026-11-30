@@ -1,11 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AppError } from '@/core/errors'
 
-const deps = vi.hoisted(() => ({ enabled: vi.fn(), user: vi.fn(), account: vi.fn(), terms: vi.fn(), settings: vi.fn(), openSettings: vi.fn(), canApply: vi.fn(), orgMember: vi.fn() }))
+const deps = vi.hoisted(() => ({ enabled: vi.fn(), user: vi.fn(), account: vi.fn(), terms: vi.fn(), settings: vi.fn(), openSettings: vi.fn(), canApply: vi.fn(), orgMember: vi.fn(), summary: vi.fn(), fees: vi.fn(), promo: vi.fn() }))
 vi.mock('./terms', () => ({ publishedTerms: deps.terms }))
 vi.mock('../feature', () => ({ isAffiliateEnabled: deps.enabled }))
 vi.mock('@/core/auth', () => ({ getSessionUser: deps.user, requireApiUser: deps.user, loginPath: (next: string) => '/login?next=' + encodeURIComponent(next) }))
-vi.mock('./repository', () => ({ readAccount: deps.account, readSettings: deps.settings, readOpenEnrollmentSettings: deps.openSettings, canApply: deps.canApply, isOrgMember: deps.orgMember, readOrgName: async () => 'Acme Studio' }))
+vi.mock('./repository', () => ({ readAccount: deps.account, readSettings: deps.settings, readOpenEnrollmentSettings: deps.openSettings, canApply: deps.canApply, isOrgMember: deps.orgMember, readOrgName: async () => 'Acme Studio', readSummary: deps.summary, readFees: deps.fees }))
+vi.mock('./promo-month', () => ({ readPromoMonth: deps.promo }))
 vi.mock('next/server', async (original) => ({
   ...(await original<typeof import('next/server')>()),
   connection: async () => {},
@@ -23,6 +24,10 @@ beforeEach(() => {
   vi.resetAllMocks()
   deps.openSettings.mockResolvedValue({ terms_version: '1', apply_min_level: 'none' })
   deps.orgMember.mockResolvedValue(false)
+  deps.settings.mockResolvedValue({ terms_version: '1' })
+  deps.summary.mockResolvedValue({})
+  deps.fees.mockResolvedValue({})
+  deps.promo.mockResolvedValue(null)
 })
 it('keeps the intro public while guarding application, portal and export with operations off', async () => {
   deps.enabled.mockResolvedValue(false)
@@ -136,4 +141,28 @@ it('shows the personal-style dashboard to an org account and keeps the view when
   await expect(PartnerScreen({ search: Promise.resolve({ view: 'payouts', cursor: 'abc' }) })).rejects.toMatchObject({
     digest: expect.stringContaining('/zh/partners/enterprise?view=payouts&cursor=abc;'),
   })
+})
+
+it('starts the enterprise overview reads with the org name, and only for the overview', async () => {
+  const org = '00000000-0000-4000-8000-000000000001'
+  deps.enabled.mockResolvedValue(true)
+  deps.user.mockResolvedValue({ id: 'owner', verified: true })
+  deps.account.mockResolvedValue({ status: 'active', org_id: org, slug: 'acme', team_enabled: false })
+  await EnterpriseScreen({ search: Promise.resolve({}) })
+  expect(deps.settings).toHaveBeenCalled()
+  expect(deps.summary).toHaveBeenCalledWith('owner')
+  expect(deps.fees).toHaveBeenCalledWith('owner')
+  expect(deps.promo).toHaveBeenCalledWith(org)
+  vi.clearAllMocks()
+  await EnterpriseScreen({ search: Promise.resolve({ view: 'payouts' }) })
+  expect(deps.summary).not.toHaveBeenCalled()
+  expect(deps.promo).not.toHaveBeenCalled()
+})
+it('answers 404 for a closed program before a failed session check, and leaves no unhandled read', async () => {
+  deps.enabled.mockResolvedValue(false)
+  deps.user.mockRejectedValue(new AppError('AUTH_UNAVAILABLE', 'down'))
+  deps.settings.mockRejectedValue(new AppError('INTERNAL', 'down'))
+  await expect(EnterpriseScreen({ search: Promise.resolve({}) })).rejects.toMatchObject({ digest: expect.stringContaining('404') })
+  deps.enabled.mockResolvedValue(true)
+  await expect(EnterpriseScreen({ search: Promise.resolve({}) })).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' })
 })

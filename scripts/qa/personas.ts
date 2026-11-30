@@ -2,7 +2,7 @@ import { site } from '../../src/site/site.config'
 
 // Keep the dedicated payment acceptance and Graylum connection accounts outside the shared bulk reset.
 export const BULK_PERSONA_IDS = ['qa-admin', 'qa-creator', 'qa-fresh', 'qa-max', 'qa-free'] as const
-export const PERSONA_IDS = [...BULK_PERSONA_IDS, 'qa-invitee', 'qa-graylum'] as const
+export const PERSONA_IDS = [...BULK_PERSONA_IDS, 'qa-invitee', 'qa-graylum', 'qa-enterprise'] as const
 export const INVITEE_SIGNUP_IP = '192.0.2.94' // TEST-NET-1, reserved for documentation.
 export type PersonaId = (typeof PERSONA_IDS)[number]
 
@@ -40,6 +40,11 @@ export const PERSONAS: Record<PersonaId, Persona> = {
   // signup grant gave (null: not reset to a fixed number), like a real new account, so a partner
   // generation can succeed; 0 paid.
   'qa-graylum': { ...base, id: 'qa-graylum', email: 'qa-graylum@shotviva.com', alwaysRecreate: true, freeCredits: null },
+  // Enterprise (org) checks only (Owner 2026-11-30): the owner of the test site's QA org, made once
+  // in /admin/orgs with 企业联盟 on. Never recreated and outside the bulk reset: an org owner cannot
+  // be deleted (the org and promo tables have no ON DELETE CASCADE), so a reset only puts its
+  // personal pools back.
+  'qa-enterprise': { ...base, id: 'qa-enterprise', email: 'qa-enterprise@shotviva.com' },
 }
 
 export function isPersonaId(value: string): value is PersonaId {

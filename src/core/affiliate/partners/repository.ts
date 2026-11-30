@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { z } from 'zod'
 import { createAdminSupabase } from '@/core/auth'
 import { logger } from '@/core/logger'
@@ -58,13 +59,15 @@ export async function readOrgName(orgId: string) {
   return parse(z.object({ name: z.string() }).nullable(), result)?.name ?? null
 }
 
-export async function readSettings() {
+// One read per request: the dashboard's terms check and its views all ask for it, and the enterprise
+// page starts it before it knows who is signed in (React cache; a plain call outside a render).
+export const readSettings = cache(async () => {
   const result = await createAdminSupabase()
     .from('affiliate_settings')
     .select('hold_days,payout_min_usd,org_payout_min_usd,settlement_day,apply_min_level,terms_version')
     .single()
   return parse(settingsSchema, result)
-}
+})
 
 const enrollmentSettings = settingsSchema.pick({ apply_min_level: true, terms_version: true })
 
@@ -85,13 +88,15 @@ export async function canApply(user: string) {
   return parse(z.boolean(), await createAdminSupabase().rpc('affiliate_can_apply', { p_user: user }))
 }
 
-export async function readSummary(user: string) {
+// Cached per request so the enterprise page can start the overview's reads as soon as it knows the
+// account, alongside the org name and the settings, instead of after them.
+export const readSummary = cache(async (user: string) => {
   return parse(summarySchema, await createAdminSupabase().rpc('affiliate_partner_summary', { p_user: user }))
-}
+})
 
-export async function readFees(user: string) {
+export const readFees = cache(async (user: string) => {
   return parse(partnerFeesSchema, await createAdminSupabase().rpc('affiliate_partner_fees', { p_user: user }))
-}
+})
 
 export async function readCommissions(user: string, cursor?: string | null, teamOnly = false) {
   let q = createAdminSupabase()
