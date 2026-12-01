@@ -62,6 +62,19 @@ describe('a batch is paid credits only', () => {
     expect(await profileOf(sql, userId)).toMatchObject({ credits: 0, free_credits: 500 })
   })
 
+  // Phase one of 2051: reserve_batch_cell still takes a personal explicit free choice (2042), and
+  // the proof does not sign the pool, so a cell preflighted as paid and then sent with 'free' /
+  // 'promo' reaches runGeneration. It refuses the cell before anything is reserved.
+  it.each(['free', 'promo'] as const)('refuses a personal %s batch cell in runGeneration, though SQL would take it', async (choice) => {
+    const { userId, cells, deps } = await setup(500, 500)
+    const chosen = cells('paid')
+    const quote = await preflightBatch(deps.db, userId, chosen, deps.provider)
+    const sent = toGenerationRequest(userId, { ...chosen[0]!, pool_choice: choice, ...quote, ...quote.cells[0] })
+    await expect(runGeneration(deps, sent)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    expect(await sql.query('select count(*)::int n from public.generation_jobs where user_id=$1', [userId])).toMatchObject({ rows: [{ n: 0 }] })
+    expect(await profileOf(sql, userId)).toMatchObject({ credits: 500, free_credits: 500 })
+  })
+
   // An older page sends no choice: its 1K cells are paid now (the 2036 promotion path is gone).
   it('prices an older page\'s 1K batch against paid credits alone', async () => {
     const { userId, cells, deps } = await setup(19, 500)

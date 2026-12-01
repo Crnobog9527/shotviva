@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import type { ServerTrack } from '../analytics'
 import { assertBatchAllowed } from './batch/limits'
 import { assertBatchProof, batchInputs } from './batch/proof'
+import { withBatchCellPool } from './batch/cell-pool'
 import { AppError } from '../errors'
 import { screenIdentityText, type IdentityJudge } from '../identity-guard'
 import { isOwnInputKey, loadInputImage, outputKeyFor, writeInputPreview } from '../storage'
@@ -223,7 +224,8 @@ function jobInputs(req: GenerationRequest, prepared: Prepared, resolution: Resol
 }
 
 // The pool the user chose (ARCHITECTURE §6.1, 2042): web jobs only, batch cells included (a batch
-// sends one choice for every cell; reserve_batch_cell refuses a cell from another pool).
+// sends one choice for every cell, set to 'paid' when missing, batch/cell-pool.ts; reserve_batch_cell
+// refuses a cell from another pool).
 export function choiceInput(req: Pick<GenerationRequest, 'poolChoice' | 'source'>) {
   return req.poolChoice && req.source === 'web' ? { pool_choice: req.poolChoice } : {}
 }
@@ -254,11 +256,13 @@ function expectedPrice(req: GenerationRequest, template: Template, resolution: R
   return req.expectedCredits ?? (req.source === 'graylum' ? template.creditsCost[resolution] : null)
 }
 
-export async function runGeneration(deps: GenerationDeps, req: GenerationRequest): Promise<JobView> {
-  if (req.jobId) {
-    const existing = await findOwnJob(deps.db, req.userId, req.jobId)
+export async function runGeneration(deps: GenerationDeps, sent: GenerationRequest): Promise<JobView> {
+  if (sent.jobId) {
+    const existing = await findOwnJob(deps.db, sent.userId, sent.jobId)
     if (existing) return toJobView(existing)
   }
+  // A batch cell's pool (2051): checked here, before anything is reserved.
+  const req = await withBatchCellPool(deps.db, sent)
   const prepared = await prepare(deps, req)
   const { template, prompt, inputs, images } = prepared
 

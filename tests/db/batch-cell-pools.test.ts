@@ -13,6 +13,11 @@ import { adminActor, months, partner, refused } from './partner-promo-fixtures'
 // active org member from the org's paid share or its promotion share, one pool per batch; with the
 // workspace off, 2034's paid fallback but never the member's own free credits. Replaces 2036's
 // affiliate 1K exception and 2042's free batches.
+//
+// Phase one (Owner's control window 2026-12-01): reserve_batch_cell still takes an explicit choice
+// as 2042 did, so pages deployed before 2051 keep working; the application refuses what the rule
+// forbids (batch-pool-choice / batch-org-member-preflight test that path). These tests pin what the
+// SQL does now; the [contract] follow-up tightens it.
 let db: Client
 let actor: string
 let template: string
@@ -60,13 +65,12 @@ it('pays a plain account’s 1K and 2K batch cells from paid credits, never its 
   expect(await row(db, "select count(*)::int n from generation_jobs where user_id=$1 and inputs->>'pool_choice'='paid'", [user])).toEqual({ n: 2 })
 })
 
-it('refuses a free or promo choice on a batch cell, charging nothing', async () => {
+// Phase one: an explicit free choice still reaches the free pool here, as 2042, so old pages keep
+// working; runGeneration refuses it before this is called (batch-pool-choice.test.ts).
+it('still takes a personal account’s explicit free choice in SQL (phase one, 2042)', async () => {
   const user = await createUser(db, { credits: 500, freeCredits: 500 })
-  for (const choice of ['free', 'promo']) {
-    for (const tier of ['1k', '2k'] as const) await refused(db, () => cell(user, tier, choice), 'INVALID_INPUT')
-  }
-  expect(await jobs(user)).toBe(0)
-  expect(await profile(user)).toMatchObject({ credits: 500, free_credits: 500 })
+  expect(await cell(user, '2k', 'free')).toMatchObject({ credit_pool: 'free' })
+  expect(await profile(user)).toMatchObject({ credits: 500, free_credits: 480 })
 })
 
 it('refuses a 1K cell its paid credits cannot cover, however many free credits there are', async () => {
@@ -76,16 +80,24 @@ it('refuses a 1K cell its paid credits cannot cover, however many free credits t
   expect(await profile(user)).toMatchObject({ credits: PRICE['1k'] - 1, free_credits: 500 })
 })
 
-it('pays an org member’s 1K and 2K cells from the org’s paid share, without a choice or with paid', async () => {
+it('pays an org member’s 1K and 2K cells from the org’s paid share when it chose paid', async () => {
   const { orgId, staff } = await member({ credits: 500, freeCredits: 500 })
-  expect(await cell(staff, '1k')).toMatchObject({ credit_pool: 'paid', credits_cost: PRICE['1k'], org_id: orgId })
+  expect(await cell(staff, '1k', 'paid')).toMatchObject({ credit_pool: 'paid', credits_cost: PRICE['1k'], org_id: orgId })
   expect(await cell(staff, '2k', 'paid')).toMatchObject({ credit_pool: 'paid', credits_cost: PRICE['2k'], org_id: orgId })
   expect(await seat(orgId, staff)).toMatchObject({ held_credits: 70, held_promo_credits: 100 })
   // Used up: the promotion share never stands in for the paid one.
-  for (let i = 0; i < 3; i += 1) await cell(staff, '2k')
-  expect(await cell(staff, '1k')).toMatchObject({ credit_pool: 'paid' })
-  await refused(db, () => cell(staff, '1k'), 'ORG_CREDITS_INSUFFICIENT')
+  for (let i = 0; i < 3; i += 1) await cell(staff, '2k', 'paid')
+  expect(await cell(staff, '1k', 'paid')).toMatchObject({ credit_pool: 'paid' })
+  await refused(db, () => cell(staff, '1k', 'paid'), 'ORG_CREDITS_INSUFFICIENT')
   expect(await seat(orgId, staff)).toMatchObject({ held_credits: 0, held_promo_credits: 100 })
+})
+
+// Only pages from before 2051 send a member's batch cell without a choice: 1996 still decides it,
+// which the new rule allows (either org share).
+it('keeps 1996 for an org member’s cell without a choice', async () => {
+  const { orgId, staff } = await member()
+  expect(await cell(staff, '1k')).toMatchObject({ credit_pool: 'free', org_id: orgId })
+  expect(await cell(staff, '2k')).toMatchObject({ credit_pool: 'paid', org_id: orgId })
 })
 
 it('pays an org member’s promo cells from the promotion share at 1K and 2K, whatever the affiliate switch', async () => {
@@ -110,18 +122,15 @@ it('keeps one pool per batch', async () => {
 })
 
 // Workspace off (2034): paid → the org's paid share when it covers the cell, else the member's own
-// paid credits; promo → the promotion share alone, never the member's own free credits.
-it('pays a seat of an org whose workspace is off from paid credits or the promotion share only', async () => {
+// paid credits; promo → the promotion share when it covers the cell. (Phase one still lets SQL fall
+// back to the member's own free credits; runGeneration refuses that, batch-org-member-preflight.)
+it('pays a seat of an org whose workspace is off from paid credits or the promotion share', async () => {
   const { orgId, staff } = await member({ credits: 0, freeCredits: 500 })
   await db.query('update orgs set status=$2 where id=$1', [orgId, 'suspended'])
-  expect(await cell(staff, '1k')).toMatchObject({ credit_pool: 'paid' })
+  expect(await cell(staff, '1k', 'paid')).toMatchObject({ credit_pool: 'paid' })
   expect(await cell(staff, '1k', 'promo')).toMatchObject({ credit_pool: 'free' })
   expect(await seat(orgId, staff)).toMatchObject({ held_credits: 90, held_promo_credits: 90 })
-  // 5 promotion credits left: a 1K promo cell (10) is refused although 500 own free credits would pay it.
-  await db.query('update org_members set held_promo_credits=5 where org_id=$1 and user_id=$2', [orgId, staff])
-  await refused(db, () => cell(staff, '1k', 'promo'), 'CREDITS_INSUFFICIENT')
-  expect(await profile(staff)).toMatchObject({ free_credits: 590 })
   // 5 paid credits left in all: a 1K paid cell is refused, never from free credits.
   await db.query('update profiles set credits=5 where id=$1', [staff])
-  await refused(db, () => cell(staff, '1k'), 'CREDITS_INSUFFICIENT')
+  await refused(db, () => cell(staff, '1k', 'paid'), 'CREDITS_INSUFFICIENT')
 })

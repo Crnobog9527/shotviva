@@ -129,18 +129,13 @@ it('with the workspace off, pays a paid choice from the member’s own credits w
 })
 
 // Batch cells never take personal free credits (Owner 2026-12-01, 2051, replacing 2042's 「批量也
-// 放开」): a personal account's paid choice (or none) is paid at any tier, its free / promo choice is
-// refused before anything is charged; an org member may use either org share.
+// 放开」): a personal account's paid choice (or none) is paid at any tier; an org member may use
+// either org share. Phase one: SQL still takes a personal explicit free choice (2042) so old pages
+// work; the application refuses it (batch-pool-choice.test.ts).
 async function batchCell(user: string, tier: Tier, choice: string | null, batch: string, position: number) {
   const inputs = { resolution: tier, attempt_id: randomUUID(), batch_id: batch, batch_position: position, batch_size: 3, batch_templates: 1, ...(choice ? { pool_choice: choice } : {}) }
   return row(db, "select credit_pool, org_id from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)", [randomUUID(), user, template, PRICE[tier], inputs])
 }
-
-it('refuses a plain account’s batch cell that chose free, at any tier, charging nothing', async () => {
-  const user = await createUser(db, { credits: 500, freeCredits: 50 })
-  for (const tier of ['1k', '2k', '4k'] as const) await refused(db, () => batchCell(user, tier, 'free', randomUUID(), 1), 'INVALID_INPUT')
-  expect(await balances(user)).toMatchObject({ credits: 500, free_credits: 50 })
-})
 
 it('pays a 1K batch from paid credits, with or without a paid choice', async () => {
   const user = await createUser(db, { credits: 50, freeCredits: 50 })
@@ -150,15 +145,15 @@ it('pays a 1K batch from paid credits, with or without a paid choice', async () 
   expect(await balances(user)).toMatchObject({ credits: 30, free_credits: 50 })
 })
 
-// Batch pages in production before 2051 send no choice: an affiliate seat's 1K cell there drew the
-// promotion share (2036); now it is paid from the org's paid share like its 2K cells.
-it('pays a seat’s batch without a choice from the org’s paid share at every tier', async () => {
+// Batch pages in production before 2051 send no choice: an affiliate seat's batch there mixes a 1K
+// promotion cell with a 2K paid one (2036), which keeps working (the new rule allows either share).
+it('keeps a seat’s batch without a choice on the tier rule, as old pages expect', async () => {
   const { orgId, staff } = await member(100, 100)
   await db.query('update orgs set affiliate_enabled = true where id=$1', [orgId])
   const batch = randomUUID()
-  expect(await batchCell(staff, '1k', null, batch, 1)).toEqual({ credit_pool: 'paid', org_id: orgId })
+  expect(await batchCell(staff, '1k', null, batch, 1)).toEqual({ credit_pool: 'free', org_id: orgId })
   expect(await batchCell(staff, '2k', null, batch, 2)).toEqual({ credit_pool: 'paid', org_id: orgId })
-  expect(await shares(orgId, staff)).toEqual({ held_credits: 70, held_promo_credits: 100 })
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 80, held_promo_credits: 90 })
 })
 
 // An org member's batch may use the promotion share at any tier (Owner 2026-12-01 「企业用户支持使用

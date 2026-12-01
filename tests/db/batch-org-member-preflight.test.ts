@@ -79,4 +79,18 @@ describe('an org member\'s 1K batch', () => {
     expect(failed).toMatchObject({ status: 'failed', credit_pool: 'free', credits_cost: PRICE_1K })
     expect(await seat(orgId, userId)).toMatchObject({ held_credits: 30, held_promo_credits: 30 - PRICE_1K })
   })
+
+  // Workspace off (2034): phase one SQL would fall back to the member's own free credits when the
+  // promotion share does not cover a cell; runGeneration refuses that cell first.
+  it('refuses a promo cell the promotion share does not cover when the workspace is off, never own free credits', async () => {
+    const { orgId, userId, cells, r2, db } = await member(30, 30)
+    const chosen = promo(cells)
+    const quote = await preflightBatch(db, userId, chosen, fakeProvider().provider)
+    await sql.query('update public.orgs set status=$2 where id=$1', [orgId, 'suspended'])
+    await sql.query('update public.org_members set held_promo_credits=5 where org_id=$1 and user_id=$2', [orgId, userId])
+    await sql.query('update public.profiles set free_credits=free_credits+500 where id=$1', [userId])
+    const deps = { db, store: r2.store, provider: fakeProvider().provider, track: vi.fn() }
+    await expect(runGeneration(deps, toGenerationRequest(userId, { ...chosen[0]!, ...quote, ...quote.cells[0]! }))).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
+    expect(await row(sql, 'select count(*)::int n from generation_jobs where user_id=$1', [userId])).toEqual({ n: 0 })
+  })
 })

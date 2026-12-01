@@ -6,6 +6,7 @@ import { BATCH_SIZE_CEILING, limitsFor } from '../../billing/tier-limits'
 import type { GenerationRequest } from '../generation-request'
 import { archiveFilename } from './archive'
 import { assertBatchAllowed } from './limits'
+import { isBatchCell, withBatchCellPool } from './cell-pool'
 import { assertCovered, checkGrid, preflightSchema } from './preflight'
 import { newInputKey } from '../../storage'
 import { signCell, assertBatchProof } from './proof'
@@ -89,5 +90,19 @@ describe('the batch preflight\'s pools', () => {
     const member = { balance: { paid: 19, free: 20 }, member: true }
     expect(() => assertCovered(quotes, member, 'free')).not.toThrow()
     expect(() => assertCovered(quotes, member, 'paid')).toThrow(expect.objectContaining({ code: 'CREDITS_INSUFFICIENT' }))
+  })
+})
+
+// Phase one of 2051: runGeneration's guard (cell-pool.ts). The DB paths are in tests/db.
+describe('a batch cell\'s pool in runGeneration', () => {
+  const noDb = {} as Parameters<typeof withBatchCellPool>[0]
+  const req: GenerationRequest = { userId: 'u', source: 'web', templateId: 't', batchId: 'b', batchSize: 2 }
+  it('sets a missing choice to paid on a batch cell, and leaves anything else alone', async () => {
+    expect(await withBatchCellPool(noDb, req)).toMatchObject({ poolChoice: 'paid' })
+    expect(await withBatchCellPool(noDb, { ...req, poolChoice: 'paid' })).toMatchObject({ poolChoice: 'paid' })
+    const single = { userId: 'u', source: 'web', templateId: 't', poolChoice: 'free' } as const
+    expect(await withBatchCellPool(noDb, single)).toBe(single)
+    expect(isBatchCell({ source: 'web', batchSize: 3 })).toBe(true)
+    expect(isBatchCell({ source: 'graylum', batchSize: 3 })).toBe(false)
   })
 })
