@@ -4,8 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { SaleFloorExample, SaleFloorHiddenAlert, SaleFloorReason } from './alert-kinds'
 
-// 「模板不在创作页」 (1295, ARCHITECTURE §6.1): the catalogue lists only templates whose default 1K
-// route can be sold, and the cost floor of a route without an approved price moves with its jobs'
+// 「模板不在创作页」 (1295, ARCHITECTURE §6.1): the catalogue lists only templates whose cheapest
+// sold tier can be sold on their route (2049; 1K until then), and the cost floor of a route without an approved price moves with its jobs'
 // p95. When published templates drop out, the Owner is told: after a costed job settles (at most
 // every 10 minutes per instance, in after() work) and by the cron. One message per hidden set.
 

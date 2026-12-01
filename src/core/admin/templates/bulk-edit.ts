@@ -14,6 +14,7 @@ import { TEMPLATE_QUALITIES } from '@/core/templates/pricing'
 import { TEMPLATE_SURFACES } from '@/core/templates/schema'
 
 import { isEmptyPatch, type BulkEditFailure, type BulkEditOutcome, type BulkEditPatch } from './bulk-edit-rules'
+import { BULK_MAX } from './bulk-limit'
 
 // Batch edit (T79): validated here, then one call to the five-argument admin_bulk_edit_templates RPC, which
 // checks every template against the floor and writes the whole batch in one transaction, or
@@ -24,7 +25,7 @@ const inputSchema = z.object({
   ids: z
     .array(z.string().min(1).max(64))
     .min(1)
-    .max(200)
+    .max(BULK_MAX)
     .refine((ids) => new Set(ids).size === ids.length, 'ids must be unique'),
   patch: z
     .strictObject({

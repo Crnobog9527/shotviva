@@ -49,7 +49,7 @@ describe('saleFloorAlert', () => {
     const alert = saleFloorAlert(parseSaleFloorHidden([below('food-a'), closed('food-b')]))!
     const { sentence, link } = renderAlert(alert, { who: null, origin: 'https://shotviva.com', testSite: false })
     expect(sentence).toBe(
-      '【模板不在创作页】已上架的 2 个模板现在没有显示，其中 1 个是 1K 售价低于成本下限。例如：' +
+      '【模板不在创作页】已上架的 2 个模板现在没有显示，其中 1 个是最低档售价低于成本下限。例如：' +
       'food-a（high，售价 50 积分，底价 51 积分，按近 30 天实测 p95 12 张）；food-b（未开放销售）。' +
       '用户看不到也买不了这些模板，请到后台模板页处理（改价，或走价格批准）。',
     )

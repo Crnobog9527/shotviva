@@ -272,7 +272,7 @@ function businessInquiry(alert: BusinessInquiryAlert): Rendered {
 
 const FLOOR_BASIS: Record<string, string> = { p95: '近 30 天实测 p95', estimate: '后台估价', catalog: '供应商目录价', list: 'OpenAI 保守价' }
 const HIDDEN_REASONS: Record<string, string> = {
-  sale_closed: '未开放销售', unpriced: '1K 未定价', no_route: '没有可用模型', route_unsupported: '模型不支持 1K',
+  sale_closed: '未开放销售', unpriced: '没有在卖的清晰度', no_route: '没有可用模型', route_unsupported: '模型不支持在卖的清晰度',
 }
 
 function saleFloorExample(e: SaleFloorExample): string {
@@ -286,7 +286,7 @@ function saleFloorExample(e: SaleFloorExample): string {
 // 1295: never a silent catalogue gap. Counts first, then a few examples, then what to do.
 function saleFloorHidden(alert: SaleFloorHiddenAlert): Rendered {
   const more = alert.total > alert.examples.length ? ` 等 ${alert.total} 个` : ''
-  const floor = alert.belowFloor > 0 ? `，其中 ${alert.belowFloor} 个是 1K 售价低于成本下限` : ''
+  const floor = alert.belowFloor > 0 ? `，其中 ${alert.belowFloor} 个是最低档售价低于成本下限` : ''
   return {
     line: `【模板不在创作页】已上架的 ${alert.total} 个模板现在没有显示${floor}。例如：${alert.examples.map(saleFloorExample).join('；')}${more}。用户看不到也买不了这些模板，请到后台模板页处理（改价，或走价格批准）。`,
     path: '/admin/templates',

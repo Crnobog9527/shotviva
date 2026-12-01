@@ -21,6 +21,7 @@ import { BulkTaskDialog } from './bulk-task-dialog'
 import { BulkTaskResult } from './bulk-task-result'
 import type { SeriesOption } from './catalog-groups'
 import { useBulkTasks, type TaskActions } from './use-bulk-tasks'
+import { BULK_MAX } from '../templates/bulk-limit'
 
 type Props = {
   selected: AdminTemplate[]
@@ -70,7 +71,7 @@ export function BulkPublish({ selected, all, series, busy, actions, featured: sh
         onFeature={featured.start}
         featureLocked={shown.locked}
         onClear={onClear}
-        more={<BulkMoreBar tasks={tasks} disabled={disabled} />}
+        more={<BulkMoreBar tasks={tasks} disabled={disabled || selected.length > BULK_MAX} />}
       />
       <BulkTaskResult tasks={tasks} />
       {[error, featured.error].map((message) => message ? (
