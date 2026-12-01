@@ -34,7 +34,7 @@ function useSet() {
   return { set, toggle, replace: (ids: string[]) => setSet(new Set(ids)) }
 }
 
-export function PromoTable({ rows, batch }: { rows: PromoRow[]; batch: BatchAction }) {
+export function PromoTable({ rows, batch, empty }: { rows: PromoRow[]; batch: BatchAction; empty: string }) {
   const selected = useSet()
   const expanded = useSet()
   // The rows are frozen when the dialog opens: the refresh after the batch must not change what it lists.
@@ -45,6 +45,7 @@ export function PromoTable({ rows, batch }: { rows: PromoRow[]; batch: BatchActi
   return (
     <div className="grid gap-3">
       {chosen.length > 0 && <SelectionBar rows={chosen} onClear={() => selected.replace([])} onRun={(mode) => setRun({ mode, rows: mode === 'confirm' ? chosen.filter((r) => r.open) : chosen })} />}
+      {rows.length === 0 ? <p className="rounded border border-dashed p-4 text-muted-foreground">{empty}</p> : (
       <div className="overflow-x-auto rounded border">
         <table className="w-full text-left text-sm">
           <thead className="bg-muted">
@@ -65,6 +66,7 @@ export function PromoTable({ rows, batch }: { rows: PromoRow[]; batch: BatchActi
           </tbody>
         </table>
       </div>
+      )}
       <BatchDialog mode={run?.mode ?? null} rows={run?.rows ?? []} batch={batch} onClose={(ran) => { setRun(null); if (ran) selected.replace([]) }} />
     </div>
   )

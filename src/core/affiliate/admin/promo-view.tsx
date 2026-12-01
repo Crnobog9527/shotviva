@@ -67,14 +67,14 @@ function toRow(s: PromoSheet, topups: PromoTopup[], action: ViewProps['action'],
   }
 }
 
+// The table stays mounted when the filtered set is empty: a batch that empties it (e.g. confirming
+// every 待确认 sheet) must keep its result dialog open after the refresh.
 function Sheets({ list, rows, batch }: { list: PromoListPage; rows: PromoRow[]; batch: BatchAction }) {
   const t = list.totals
-  if (list.noOrg) return <p className="rounded border border-dashed p-4 text-muted-foreground">{B.noOrg}</p>
-  if (rows.length === 0) return <p className="rounded border border-dashed p-4 text-muted-foreground">{B.none}</p>
   return (
     <>
-      <p className="text-sm text-muted-foreground">{B.totals(t.count, t.granted, t.grantedCount, t.pending, t.pendingCount)}{t.capped ? B.totalsCapped : ''}</p>
-      <PromoTable rows={rows} batch={batch} />
+      {rows.length > 0 && <p className="text-sm text-muted-foreground">{B.totals(t.count, t.granted, t.grantedCount, t.pending, t.pendingCount)}{t.capped ? B.totalsCapped : ''}</p>}
+      <PromoTable rows={rows} batch={batch} empty={list.noOrg ? B.noOrg : B.none} />
     </>
   )
 }
