@@ -7,6 +7,7 @@ import { getPathname } from '@/core/i18n/navigation'
 
 import type { AgainContext } from '../../again/again-context'
 import type { DeleteWorkAction } from '../../result/delete-work'
+import type { MakePrivateAction } from '../../result/make-private'
 import type { PhotoItem } from '../photo-item'
 import { workPath } from './viewer-path'
 
@@ -15,6 +16,7 @@ export type ViewerMode = 'detail' | 'edit' | 'again'
 // The server actions the Photos layout hands in (modules never import app/).
 export type ViewerActions = {
   deleteWork(jobId: string): ReturnType<DeleteWorkAction>
+  makePrivate(jobId: string): ReturnType<MakePrivateAction>
   prepareAgain(jobId: string): Promise<AgainContext | null>
 }
 

@@ -1276,6 +1276,7 @@
       "shareText": "Made with {brand} {url}",
       "makeAgain": "Make again",
       "unlock": {"cta": "Unlock the clean original · {count} credits", "note": "The same picture, without the mark, licensed for commercial use. Paid credits only.", "title": "Unlock the clean original", "body": "{count} paid credits, once.", "same": "This unlocks this very picture: nothing is generated again. From then on every copy is the clean, full-size original, and you may use it commercially.", "confirm": "Unlock · {count} credits", "failure": {"org": "Your company’s paid credits don’t cover this. Ask your admin to give you more.", "unavailable": "This photo cannot be unlocked here. A personal photo can’t be unlocked while you are in a company.", "error": "That didn’t work. Please try again."}},
+      "makePrivate": {"open": "Make private", "title": "Make this photo private?", "body": "It leaves the public gallery and only you can see it. Share links you have sent still show it.", "oneWay": "Once private, it can’t be made public again for now.", "confirm": "Make private", "saving": "Saving…", "cancel": "Cancel", "failed": {"free": "A photo made with free credits can’t be private unless you unlock it.", "error": "That didn’t work. Please try again later."}},
       "removeWatermark": "Remove watermark: regenerate with paid credits",
       "removeWatermarkNote": "Free photos are for demo only and not licensed for commercial use.",
       "tierPx": "{tier}{px, plural, =0 {} other { · {px, number, ::group-off}}}",

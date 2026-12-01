@@ -13,9 +13,10 @@ import { DetailHead } from '../../detail/detail-head'
 import { EditTrigger } from '../../edit-ui/edit-trigger'
 import { SIDE_BY_SIDE } from '../../result/action-styles'
 import { DeleteWork } from '../../result/delete-work'
+import { MakePrivate } from '../../result/make-private'
 import { UnlockWork } from '../../result/unlock-work'
 import { AgainIcon, ResultView } from '../../result/result-view'
-import type { PhotoItem } from '../photo-item'
+import { canMakePrivate, type PhotoItem } from '../photo-item'
 import type { WorkView } from '../work-view'
 import { useSwipe } from './use-swipe'
 import type { ViewState } from './use-work-view'
@@ -73,7 +74,7 @@ function ReadyDetail({ view, listed, steps, viewer }: { view: WorkView; listed: 
           ),
           again: againSlot(view, viewer),
           batch: <BatchLine item={view.item} items={viewer.items} />,
-          clean: cleanSlot(view),
+          clean: cleanSlot(view, viewer),
         }}
       />
     </div>
@@ -81,7 +82,9 @@ function ReadyDetail({ view, listed, steps, viewer }: { view: WorkView; listed: 
 }
 
 // 解锁原图 for a marked work (ARCHITECTURE §6.2): the same picture, clean, for its own price.
-function cleanSlot(view: WorkView) {
+// A public clean one (paid, or unlocked) may be made private instead (§6.2「私密开关」).
+function cleanSlot(view: WorkView, viewer: Viewer) {
+  if (canMakePrivate(view.item)) return <MakePrivate action={() => viewer.actions.makePrivate(view.item.id)} nested />
   if (!view.item.mark) return null
   return <UnlockWork jobId={view.item.id} credits={view.item.credits} mark={view.item.mark} nested />
 }
