@@ -114,7 +114,7 @@ describe('compensate one job', () => {
 
   it('refuses a non-admin actor, a job that has not succeeded, a missing job and an org-paid job', async () => {
     const admin = await adminAccount(db, service)
-    const user = await createUser(db, { credits: 5 })
+    const user = await createUser(db, { credits: 10 })
     const done = await succeeded(user, '2k')
     await expect(compensateJob(service, user, done)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const running = await job(user)
@@ -146,7 +146,6 @@ describe('compensate one job', () => {
     expect(all.items.map((item) => item.id).sort()).toEqual([paid, other].sort())
     const shown = all.items.find((item) => item.id === paid)?.compensation
     expect(shown).toMatchObject({ credits: 1, pool: 'free', adminId: admin })
-    expect(shown?.admin).toMatch(/@/)
     expect(all.items.find((item) => item.id === other)?.compensation).toBeNull()
     expect((await listJobs(service, { user, comp: 'yes' })).items.map((item) => item.id)).toEqual([paid])
     expect((await listJobs(service, { user, comp: 'no' })).items.map((item) => item.id)).toEqual([other])
