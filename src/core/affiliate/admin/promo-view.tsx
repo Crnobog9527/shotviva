@@ -87,7 +87,7 @@ export async function PromoView({ db, action, filters, batch }: PromoViewProps) 
     promoSheetList(db, filter), pendingPromoCount(db, now), promoMonthSheets(db, period), promoPartners(db), promoTopups(db),
   ])
   return (
-    <div className="grid gap-8">
+    <div className="grid min-w-0 gap-8">
       <Section title={P.title}>
         <p className="text-sm text-muted-foreground">{P.intro}</p>
         {waiting > 0 && (

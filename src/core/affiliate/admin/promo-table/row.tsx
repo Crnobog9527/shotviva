@@ -46,7 +46,7 @@ export function SheetRow({ row, checked, expanded, onCheck, onToggle }: Props) {
       {expanded && (
         <tr className="bg-muted/20">
           <td colSpan={HEADS.length + 2} className="p-3 sm:p-4">
-            <div className="sticky left-3 max-w-[calc(100vw-4rem)] sm:max-w-3xl">{row.detail}</div>
+            <div className="sticky left-3 w-[calc(100vw-5rem)] max-w-3xl">{row.detail}</div>
           </td>
         </tr>
       )}

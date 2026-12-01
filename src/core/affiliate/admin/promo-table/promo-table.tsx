@@ -43,10 +43,10 @@ export function PromoTable({ rows, batch, empty }: { rows: PromoRow[]; batch: Ba
   const chosen = rows.filter((r) => selected.set.has(r.id) && (r.open || r.voidable))
   const all = selectable.length > 0 && chosen.length === selectable.length
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
       {chosen.length > 0 && <SelectionBar rows={chosen} onClear={() => selected.replace([])} onRun={(mode) => setRun({ mode, rows: mode === 'confirm' ? chosen.filter((r) => r.open) : chosen })} />}
       {rows.length === 0 ? <p className="rounded border border-dashed p-4 text-muted-foreground">{empty}</p> : (
-      <div className="overflow-x-auto rounded border">
+      <div className="max-w-full min-w-0 overflow-x-auto rounded border">
         <table className="w-full text-left text-sm">
           <thead className="bg-muted">
             <tr>
