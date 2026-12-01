@@ -35,7 +35,7 @@ type Props = {
 export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPage }: Props) {
   const { user, jobs, ledger, extras } = data
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       {user.membership !== undefined && <CreateMember userId={user.id} member={user.membership} />}
       {/* Two cards a row on a phone leave ~130px: the figures step down a size so dates stay on one line. */}
       <div className="grid grid-cols-2 gap-3 max-sm:[&_p.font-mono]:text-lg md:grid-cols-4">

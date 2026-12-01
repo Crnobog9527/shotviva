@@ -12,9 +12,8 @@ export function CompensationBadge({ compensation }: { compensation: JobCompensat
       <span className="w-fit rounded-sm bg-success/15 px-1.5 py-0.5 font-medium whitespace-nowrap text-success">
         {COPY.compensation.badge(compensation.credits, COPY.pools[compensation.pool])}
       </span>
-      <span className="whitespace-nowrap text-muted-foreground">{formatBeijing(compensation.at)}</span>
-      <span className="max-w-40 truncate text-muted-foreground" title={who}>
-        {who}
+      <span className="max-w-44 truncate text-muted-foreground" title={`${formatBeijing(compensation.at)} · ${who}`}>
+        {formatBeijing(compensation.at)?.slice(5)} · {who}
       </span>
     </div>
   )
