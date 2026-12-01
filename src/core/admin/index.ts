@@ -139,7 +139,10 @@ export {
   JobsView,
   getJob,
   jobFiltersSchema,
+  jobsCsv,
   listJobs,
+  loadJobsSummary,
+  resolveUserScope,
   listTemplateOptions,
   parseJobFilters,
   type AdminJob,
@@ -173,6 +176,9 @@ export {
 } from './users-ui'
 export {
   compensateJob,
+  compensateJobs,
+  BATCH_COMPENSATE_MAX,
+  type BatchCompensateResult,
   listStuckJobs,
   refundStuckJobs,
   viewWork,

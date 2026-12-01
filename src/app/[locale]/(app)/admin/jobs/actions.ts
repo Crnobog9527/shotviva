@@ -4,7 +4,7 @@ import { refresh } from 'next/cache'
 
 import { z } from 'zod'
 
-import { compensateJob, jobFiltersSchema, listJobs, refundStuckJobs, runAdminQuery, viewWork, type ActionValue, type JobsPage, type RefundOutcome, type WorkLinks } from '@/core/admin'
+import { compensateJob, compensateJobs, jobFiltersSchema, listJobs, refundStuckJobs, runAdminQuery, viewWork, type ActionValue, type BatchCompensateResult, type JobsPage, type RefundOutcome, type WorkLinks } from '@/core/admin'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { refundStalePhotos, type StaleRefund } from '@/core/poster/stale-photos'
 import { r2Store } from '@/core/storage'
@@ -26,6 +26,16 @@ export async function compensateJobAction(input: JobInput): Promise<ActionValue<
     const { applied } = await compensateJob(createAdminSupabase(), admin.id, input.jobId)
     refresh()
     return { applied }
+  })
+}
+
+// 批量补偿: each job through the same single-job path, outcome per job (core/admin/support).
+export async function compensateJobsAction(input: { jobIds?: unknown }): Promise<ActionValue<BatchCompensateResult[]>> {
+  const admin = await requireAdmin()
+  return runAdminQuery(async () => {
+    const results = await compensateJobs(createAdminSupabase(), admin.id, input.jobIds)
+    refresh()
+    return results
   })
 }
 
