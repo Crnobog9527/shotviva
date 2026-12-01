@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { AdminPage, StatCard } from '@/core/admin'
 import { listOrgWorks, OrgWorksSection, parseOrgWorkFilters, type OrgWorkFilters } from '@/core/admin/org-works'
-import { CUSTOMER_COPY, loadOrgCustomerCounts, loadOrgPromoMonth, loadOrgCustomers, loadOrgDetail, loadOrgInviteToken, ORG_DETAIL_TABS, orgDetailTabHref, ORGS_COPY as COPY, parseOrgDetailTab, type OrgDetail, type OrgDetailTab } from '@/core/admin/orgs'
+import { CUSTOMER_COPY, loadOrgCustomerCounts, loadOrgHeld, loadOrgPromoMonth, loadOrgCustomers, loadOrgDetail, loadOrgInviteToken, ORG_DETAIL_TABS, orgDetailTabHref, ORGS_COPY as COPY, parseOrgDetailTab, type OrgDetail, type OrgDetailTab } from '@/core/admin/orgs'
 import { AddMemberForm, AffiliateCard, PoolCards, BindCustomerCard, CustomerTable, GrantForm, LedgerTable, MemberTable, num, OrgEditForm, OrgStatusBadge, SignupBonusForm, StaffLinkCard, TransferOwnerForm } from '@/core/admin/orgs-ui'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { ORG_SIGNUP_BONUS_MAX } from '@/core/org'
@@ -25,12 +25,12 @@ const TAB = 'inline-flex min-h-11 shrink-0 items-center rounded-md px-4 text-sm 
 async function Overview({ db, detail }: { db: SupabaseClient; detail: OrgDetail }) {
   const { org } = detail
   const now = new Date()
-  const [counts, promoMonth] = await Promise.all([loadOrgCustomerCounts(db, org.id), loadOrgPromoMonth(db, org.id, now)])
+  const [counts, promoMonth, held] = await Promise.all([loadOrgCustomerCounts(db, org.id), loadOrgPromoMonth(db, org.id, now), loadOrgHeld(db, org.id)])
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <StatCard title={COPY.refCode} value={org.refCode} />
       <StatCard title={COPY.owner} value={detail.ownerAccount ?? '—'} />
-      <PoolCards detail={detail} promoMonth={promoMonth} now={now} />
+      <PoolCards detail={detail} held={held} promoMonth={promoMonth} now={now} />
       <StatCard title={CUSTOMER_COPY.l1} value={num(counts.l1)} />
       <StatCard title={CUSTOMER_COPY.l2} value={num(counts.l2)} />
       <StatCard title={CUSTOMER_COPY.bonusUsers} value={num(detail.signupBonusUsers)} />

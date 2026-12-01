@@ -4,12 +4,12 @@ import { StatCard } from '../shell/admin-blocks'
 import { formatBeijing } from '../shell/format'
 import { ORGS_COPY as COPY } from '../orgs/copy'
 import { promoPoolState } from '../orgs/pools'
-import type { OrgPromoMonth } from '../orgs/promo-month'
+import type { OrgHeld, OrgPromoMonth } from '../orgs/promo-month'
 import type { OrgDetail } from '../orgs/types'
 import { num } from './views'
 
 // 概览: the paid pool and the promotion pool as two cards (ARCHITECTURE §6.5, migration 1890), each
-// with what active members still hold of that kind, and this month's channel partner grant sheet.
+// with what all active members still hold of that kind (loadOrgHeld, not the capped member list), and this month's channel partner grant sheet.
 
 function promoHint(detail: OrgDetail, held: number, now: Date): string {
   const state = promoPoolState(detail.org, now)
@@ -34,14 +34,13 @@ function PromoMonthCard({ orgName, month }: { orgName: string; month: OrgPromoMo
   )
 }
 
-export function PoolCards({ detail, promoMonth, now }: { detail: OrgDetail; promoMonth: OrgPromoMonth; now: Date }) {
-  const active = detail.members.filter((m) => m.status === 'active')
-  const heldPaid = active.reduce((sum, m) => sum + m.heldCredits, 0)
-  const heldPromo = active.reduce((sum, m) => sum + m.heldPromoCredits, 0)
+type Props = { detail: OrgDetail; held: OrgHeld; promoMonth: OrgPromoMonth; now: Date }
+
+export function PoolCards({ detail, held, promoMonth, now }: Props) {
   return (
     <>
-      <StatCard title={COPY.paidPool} value={num(detail.org.poolCredits)} hint={COPY.paidPoolHint(num(heldPaid))} />
-      <StatCard title={COPY.promoPool} value={num(detail.org.promoPoolCredits)} hint={promoHint(detail, heldPromo, now)} />
+      <StatCard title={COPY.paidPool} value={num(detail.org.poolCredits)} hint={COPY.paidPoolHint(num(held.paid))} />
+      <StatCard title={COPY.promoPool} value={num(detail.org.promoPoolCredits)} hint={promoHint(detail, held.promo, now)} />
       <PromoMonthCard orgName={detail.org.name} month={promoMonth} />
     </>
   )

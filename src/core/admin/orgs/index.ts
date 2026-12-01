@@ -9,4 +9,4 @@ export { loadPickerUser, searchPickerUsers, type PickerStatus, type PickerUser }
 export { transferOrgOwner } from './transfer-owner'
 export { TRANSFER_COPY } from './transfer-copy'
 export { ORG_SORTS, parseOrgSort, promoPoolState, sortOrgs, type OrgSort, type PromoPoolState } from './pools'
-export { loadOrgPromoMonth, type OrgPromoMonth } from './promo-month'
+export { loadOrgHeld, loadOrgPromoMonth, type OrgHeld, type OrgPromoMonth } from './promo-month'
