@@ -10,6 +10,13 @@ const COPY = JOBS_COPY.filters
 
 const KEPT = ['user', 'pool', 'comp', 'error'] as const
 
+// The template filter is a substring (the user history types one, e.g. 'hotpot'); one that is not
+// a whole template id gets its own option, so submitting the bar keeps it instead of dropping it.
+function templateEntries(templates: { id: string; name: string }[], current: string | undefined): [string, string][] {
+  const entries: [string, string][] = templates.map((t) => [t.id, t.name])
+  return current && !templates.some((t) => t.id === current) ? [[current, `包含「${current}」`], ...entries] : entries
+}
+
 // A reference number or any 6+ character prefix of the job id (T78).
 function RefField({ value, invalid }: { value: string | undefined; invalid: boolean }) {
   return (
@@ -45,7 +52,7 @@ export function JobsFilters({ filters, templates }: { filters: JobFilters; templ
       </Field>
       <Field label={COPY.template}>
         <select name="template" defaultValue={filters.template ?? ''} className={SELECT}>
-          <Options entries={templates.map((t) => [t.id, t.name])} />
+          <Options entries={templateEntries(templates, filters.template)} />
         </select>
       </Field>
       <Field label={COPY.model}>
