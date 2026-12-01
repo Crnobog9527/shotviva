@@ -9043,7 +9043,11 @@ begin
     return jsonb_build_object('applied', false, 'credits', v_done.credits, 'pool', v_done.pool);
   end if;
   if v_job.status <> 'succeeded' then raise exception 'JOB_NOT_SUCCEEDED'; end if;
-  if v_job.org_id is not null then raise exception 'JOB_ORG_PAID'; end if;
+  if v_job.org_id is not null and (
+       exists (select 1 from public.org_held_draws d where d.debit_key = 'job:' || p_job_id::text || ':reserve')
+    or exists (select 1 from public.org_promo_draws d where d.debit_key = 'job:' || p_job_id::text || ':reserve')) then
+    raise exception 'JOB_ORG_PAID';
+  end if;
   v_change := public._apply_credit_change(
     v_job.user_id, v_job.credit_pool, 'admin_adjust', v_job.credits_cost,
     '补偿 job ' || p_job_id::text, v_key, p_job_id
