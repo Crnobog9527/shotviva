@@ -8,11 +8,12 @@ import { formatBeijing } from '../shell/format'
 import { JOBS_COPY as COPY } from './copy'
 import { jobCostCell, type UnitCost } from './cost'
 import { usdFine } from './cost-format'
-import { JobToggles } from './job-toggles'
-import type { AdminJob } from './repository'
+import { CompensationBadge } from './compensation-badge'
+import { JobTogglesInline } from './job-toggles'
+import type { AdminJob } from './job-row'
 import { UserLink } from '../users-ui/user-link'
 
-const COLUMNS = ['createdAt', 'ref', 'user', 'template', 'status', 'model', 'resolution', 'credits', 'cost', 'source', 'duration', 'actions'] as const
+const COLUMNS = ['createdAt', 'ref', 'user', 'template', 'status', 'model', 'resolution', 'credits', 'cost', 'compensation', 'source', 'duration', 'actions'] as const
 
 function CostCell({ job, unitCost }: { job: AdminJob; unitCost: UnitCost }) {
   if (job.receiptDetail) return <span className="text-xs">{job.receiptDetail}</span>
@@ -61,7 +62,7 @@ function TemplateCell({ job }: { job: AdminJob }) {
   return (
     <TableCell>
       <div className="font-mono text-xs">{job.templateId}</div>
-      <JobToggles toggles={job.toggles} />
+      <JobTogglesInline toggles={job.toggles} />
     </TableCell>
   )
 }
@@ -88,10 +89,13 @@ function JobRow({ job, actions, unitCost }: { job: AdminJob; actions: JobSupport
       <TableCell className="whitespace-nowrap">
         <CostCell job={job} unitCost={unitCost} />
       </TableCell>
+      <TableCell>
+        <CompensationBadge compensation={job.compensation} />
+      </TableCell>
       <TableCell className="text-xs">{COPY.sources[job.source]}</TableCell>
       <TableCell className="font-mono text-xs">{seconds(job.durationMs)}</TableCell>
       <TableCell className={STICKY}>
-        <JobActions job={job} actions={actions} />
+        <JobActions job={{ ...job, compensated: job.compensation !== null }} actions={actions} />
       </TableCell>
     </TableRow>
   )

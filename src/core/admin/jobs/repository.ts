@@ -4,130 +4,112 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
 import { AppError } from '@/core/errors'
-import { jobRef, jobRefRange, jobRefsOrShort, modelFromTag } from '@/core/jobs'
+import { jobRefRange, jobRefsOrShort } from '@/core/jobs'
 
 import { afterCursor, decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import { beijingDayStart, refFilter, type JobFilters } from './filters'
-import { receiptDetail } from './receipt-detail'
-import { TOGGLE_COLUMNS, toggleColumnsSchema, toJobToggles, type JobToggle } from './job-toggles-row'
+import { beijingDayStart, likeContains, refFilter, type JobFilters } from './filters'
+import { jobColumns, jobRowSchema, toJob, type AdminJob } from './job-row'
 
 // All generation jobs, newest first (ARCHITECTURE §10). Index generation_jobs_created_at_id_idx
-// (0160) drives the order, the keyset and the date range; status / template / source / model
-// are filters on that walk; a reference number (T78) is a range on generation_jobs_pkey. Only list columns are read: inputs is a jsonb, so just its
-// resolution key is selected. provider_usage (T33) is at most four integers, read only to tell
-// 「无法计算」 (usage, no price) from a pre-T33 job (neither). The template toggles (T89): job-toggles-row.
+// (0160) drives the order, the keyset and the date range; with a user it is
+// generation_jobs_user_id_created_at_idx. Status / template / source / model / pool / failure are
+// filters on that walk; a reference number (T78) is a range on generation_jobs_pkey; 已补偿 is an
+// inner join on job_compensations' primary key, 未补偿 an anti-join on it.
 
-const COLUMNS =
-  `id, created_at, finished_at, user_id, template_id, status, source, provider, credit_pool, credits_cost, error_code, resolution:inputs->>resolution, cost_usd, provider_usage, deleted_at, ${TOGGLE_COLUMNS}`
+export type { AdminJob } from './job-row'
 
-const rowSchema = z.object({
-  id: z.uuid(),
-  created_at: z.string(),
-  finished_at: z.string().nullable(),
-  user_id: z.uuid(),
-  template_id: z.string(),
-  status: z.enum(['running', 'succeeded', 'failed']),
-  source: z.enum(['web', 'graylum']),
-  provider: z.string().nullable(),
-  credit_pool: z.enum(['free', 'paid']),
-  credits_cost: z.number(),
-  error_code: z.string().nullable(),
-  resolution: z.string().nullable(),
-  cost_usd: z.coerce.number().nullable(),
-  provider_usage: z.record(z.string(), z.unknown()).nullable(),
-  // Absent before T41's migration.
-  deleted_at: z.string().nullable().optional(),
-  ...toggleColumnsSchema,
-})
+// Who `user` means: no filter, these ids, or nobody (nothing matched).
+type UserScope = { ids: string[] | null; tooMany: boolean }
 
-export type AdminJob = {
-  id: string
-  // Reference number (T78): the first 8 characters of the id, longer when another job shares them.
-  ref: string
-  createdAt: string
-  durationMs: number | null
-  userId: string
-  templateId: string
-  status: 'running' | 'succeeded' | 'failed'
-  source: 'web' | 'graylum'
-  model: string
-  resolution: string
-  creditPool: 'free' | 'paid'
-  creditsCost: number
-  errorCode: string | null
-  costUsd: number | null
-  receiptDetail?: string
-  hasUsage: boolean
-  // The user deleted this work (T41): the row stays for the ledger and costs, the files are gone.
-  deletedByUser: boolean
-  // Template toggles as chosen (T89), each with when the user accepted its confirm dialog.
-  toggles: JobToggle[]
+const FULL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// admin_list_users answers one page of 50: a fragment matching more is narrowed to those.
+const listedUsers = z.object({ total: z.number(), rows: z.array(z.object({ id: z.uuid() })) })
+
+export async function resolveUserScope(db: SupabaseClient, user: string | undefined): Promise<UserScope> {
+  if (!user) return { ids: null, tooMany: false }
+  if (FULL_UUID.test(user)) return { ids: [user.toLowerCase()], tooMany: false }
+  const { data, error } = await db.rpc('admin_list_users', { p_query: user })
+  if (error) throw new AppError('INTERNAL', 'jobs user search failed', { cause: new Error(error.message) })
+  const found = listedUsers.parse(data)
+  return { ids: found.rows.map((row) => row.id), tooMany: found.total > found.rows.length }
 }
 
-function toJob(row: z.infer<typeof rowSchema>): AdminJob {
-  return {
-    id: row.id,
-    ref: jobRef(row.id),
-    createdAt: row.created_at,
-    durationMs: row.finished_at ? Date.parse(row.finished_at) - Date.parse(row.created_at) : null,
-    userId: row.user_id,
-    templateId: row.template_id,
-    status: row.status,
-    source: row.source,
-    model: modelFromTag(row.provider) ?? row.provider ?? '—',
-    // Pre-T16 jobs carry no resolution and were all 1K.
-    resolution: row.resolution ?? '1k',
-    creditPool: row.credit_pool,
-    creditsCost: row.credits_cost,
-    errorCode: row.error_code,
-    costUsd: row.cost_usd,
-    receiptDetail: receiptDetail(row.provider_usage, row.cost_usd),
-    hasUsage: row.provider_usage !== null,
-    deletedByUser: Boolean(row.deleted_at),
-    toggles: toJobToggles(row),
-  }
-}
-
-const baseQuery = (db: SupabaseClient) =>
-  db
+function baseQuery(db: SupabaseClient, filters: JobFilters) {
+  return db
     .from('generation_jobs')
-    .select(COLUMNS)
+    .select(jobColumns(filters.comp === 'yes'))
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(PAGE_SIZE + 1)
-
-// A reference number is a range on generation_jobs_pkey (T78).
-function filtered(base: ReturnType<typeof baseQuery>, filters: JobFilters, ref: string | null) {
-  let query = base
-  if (ref) {
-    const { from, to } = jobRefRange(ref)
-    query = query.gte('id', from).lte('id', to)
-  }
-  if (filters.status) query = query.eq('status', filters.status)
-  if (filters.template) query = query.eq('template_id', filters.template)
-  if (filters.source) query = query.eq('source', filters.source)
-  if (filters.model) query = query.like('provider', `%/${filters.model}`)
-  if (filters.from) query = query.gte('created_at', beijingDayStart(filters.from))
-  if (filters.to) query = query.lt('created_at', beijingDayStart(filters.to, 1))
-  const after = decodeCursor(filters.cursor)
-  return after ? query.or(afterCursor(after)) : query
 }
 
-// A reference typed with the wrong shape (too short, not hex) matches nothing; the filter bar
-// says why.
-export async function listJobs(db: SupabaseClient, filters: JobFilters): Promise<Page<AdminJob>> {
+type Query = ReturnType<typeof baseQuery>
+
+// complexity: one line per filter; splitting it would only hide the list.
+// eslint-disable-next-line complexity
+function filtered(query: Query, filters: JobFilters, ref: string | null, users: string[] | null): Query {
+  let q = query
+  if (ref) {
+    const { from, to } = jobRefRange(ref)
+    q = q.gte('id', from).lte('id', to)
+  }
+  if (users) q = users.length === 1 ? q.eq('user_id', users[0]!) : q.in('user_id', users)
+  if (filters.status) q = q.eq('status', filters.status)
+  if (filters.template) q = q.ilike('template_id', likeContains(filters.template))
+  if (filters.source) q = q.eq('source', filters.source)
+  if (filters.model) q = q.like('provider', `%/${filters.model}`)
+  if (filters.pool) q = q.eq('credit_pool', filters.pool)
+  if (filters.error) q = q.ilike('error_code', likeContains(filters.error))
+  if (filters.comp === 'no') q = q.is('compensation', null)
+  if (filters.from) q = q.gte('created_at', beijingDayStart(filters.from))
+  if (filters.to) q = q.lt('created_at', beijingDayStart(filters.to, 1))
+  const after = decodeCursor(filters.cursor)
+  return after ? q.or(afterCursor(after)) : q
+}
+
+export type JobsPage = Page<AdminJob> & { userTooMany?: boolean }
+
+// A reference typed with the wrong shape (too short, not hex), or a user nobody matches, finds
+// nothing; the filter bar says why.
+export async function listJobs(db: SupabaseClient, filters: JobFilters): Promise<JobsPage> {
   const { ref, invalid } = refFilter(filters)
   if (invalid) return { items: [], nextCursor: null }
-  const { data, error } = await filtered(baseQuery(db), filters, ref)
+  const scope = await resolveUserScope(db, filters.user)
+  if (scope.ids?.length === 0) return { items: [], nextCursor: null }
+  const { data, error } = await filtered(baseQuery(db, filters), filters, ref, scope.ids)
   if (error) throw new AppError('INTERNAL', 'generation_jobs list failed', { cause: new Error(error.message) })
-  const page = toPage(rowSchema.array().parse(data), toJob)
-  return { ...page, items: await withRefs(db, page.items) }
+  const page = toPage(jobRowSchema.array().parse(data), toJob)
+  const items = await withAdmins(db, await withRefs(db, page.items))
+  return { ...page, items, ...(scope.tooMany ? { userTooMany: true } : {}) }
+}
+
+// One job by primary key (a lookup's focus, the detail drawer); scoped to a user when given.
+export async function getJob(db: SupabaseClient, jobId: string, userId?: string): Promise<AdminJob | null> {
+  if (!z.uuid().safeParse(jobId).success) return null
+  let query = db.from('generation_jobs').select(jobColumns()).eq('id', jobId)
+  if (userId) query = query.eq('user_id', userId)
+  const { data, error } = await query.maybeSingle()
+  if (error) throw new AppError('INTERNAL', 'generation_job read failed', { cause: new Error(error.message) })
+  if (!data) return null
+  const [job] = await withAdmins(db, await withRefs(db, [toJob(jobRowSchema.parse(data))]))
+  return job ?? null
 }
 
 // One more round trip on the primary key: does any other job share a row's first 8 characters?
 async function withRefs(db: SupabaseClient, jobs: AdminJob[]): Promise<AdminJob[]> {
+  if (jobs.length === 0) return jobs
   const refs = await jobRefsOrShort(db, jobs.map((job) => job.id))
   return jobs.map((job) => ({ ...job, ref: refs.get(job.id) ?? job.ref }))
+}
+
+// The admins who compensated jobs on the page, read live from Auth (never copied): a handful of
+// distinct ids at most, usually one.
+async function withAdmins(db: SupabaseClient, jobs: AdminJob[]): Promise<AdminJob[]> {
+  const ids = [...new Set(jobs.flatMap((job) => (job.compensation?.adminId ? [job.compensation.adminId] : [])))]
+  if (ids.length === 0) return jobs
+  const users = await Promise.all(ids.map((id) => db.auth.admin.getUserById(id)))
+  const names = new Map(ids.map((id, i) => [id, users[i]?.data.user?.email || users[i]?.data.user?.phone || null]))
+  return jobs.map((job) => (job.compensation?.adminId ? { ...job, compensation: { ...job.compensation, admin: names.get(job.compensation.adminId) ?? null } } : job))
 }
 
 // Filter dropdown: every template id and name. A handful of rows.

@@ -1,12 +1,14 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/core/ui/table'
 
-import { JobToggles } from '../jobs/job-toggles'
+import { CompensationBadge } from '../jobs/compensation-badge'
+import { JobTogglesInline } from '../jobs/job-toggles'
+import type { AdminJob } from '../jobs/job-row'
 import { formatBeijing } from '../shell/format'
 import { JobActions, type JobSupportActions } from '../support-ui'
-import type { LedgerEntry, UserJob } from '../users/types'
+import type { LedgerEntry } from '../users/types'
 import { USERS_COPY as COPY } from './copy'
 
-const JOB_COLUMNS = ['createdAt', 'template', 'status', 'cost', 'pool', 'error', 'actions'] as const
+const JOB_COLUMNS = ['createdAt', 'ref', 'template', 'status', 'model', 'credits', 'compensation', 'actions'] as const
 const LEDGER_COLUMNS = ['createdAt', 'pool', 'kind', 'delta', 'balance', 'reason'] as const
 
 function Head({ columns }: { columns: readonly string[] }) {
@@ -21,30 +23,52 @@ function Head({ columns }: { columns: readonly string[] }) {
   )
 }
 
-export function UserJobsTable({ jobs, actions, highlight }: { jobs: UserJob[]; actions: JobSupportActions; highlight?: string }) {
+const supportJob = (job: AdminJob) => ({ ...job, compensated: job.compensation !== null })
+
+// One row per job, toggles folded into a line under the template so rows stay one height.
+function UserJobRow({ job, actions, highlight }: { job: AdminJob; actions: JobSupportActions; highlight?: string }) {
+  return (
+    <TableRow data-state={job.id === highlight ? 'selected' : undefined}>
+      <TableCell className="font-mono text-xs whitespace-nowrap">{formatBeijing(job.createdAt)}</TableCell>
+      <TableCell className="font-mono text-xs">{job.ref}</TableCell>
+      <TableCell>
+        <div className="max-w-64 truncate font-mono text-xs" title={job.templateId}>
+          {job.templateId}
+        </div>
+        <JobTogglesInline toggles={job.toggles} />
+      </TableCell>
+      <TableCell className="text-xs">
+        {COPY.jobStatus[job.status]}
+        {job.deletedByUser ? <span className="ml-1 whitespace-nowrap text-muted-foreground">{COPY.jobDeletedByUser}</span> : null}
+        {job.errorCode ? <div className="font-mono text-destructive">{job.errorCode}</div> : null}
+      </TableCell>
+      <TableCell className="text-xs">
+        <div className="max-w-44 truncate font-mono" title={job.model}>
+          {job.model}
+        </div>
+        <div className="font-mono text-muted-foreground uppercase">{job.resolution}</div>
+      </TableCell>
+      <TableCell className="font-mono text-xs whitespace-nowrap">
+        {job.creditsCost} · {COPY.pools[job.creditPool]}
+      </TableCell>
+      <TableCell>
+        <CompensationBadge compensation={job.compensation} />
+      </TableCell>
+      <TableCell>
+        <JobActions job={supportJob(job)} actions={actions} />
+      </TableCell>
+    </TableRow>
+  )
+}
+
+export function UserJobsTable({ jobs, actions, highlight }: { jobs: AdminJob[]; actions: JobSupportActions; highlight?: string }) {
   if (jobs.length === 0) return <p className="text-sm text-muted-foreground">{COPY.detail.noJobs}</p>
   return (
     <Table>
       <Head columns={JOB_COLUMNS.map((column) => COPY.jobColumns[column])} />
       <TableBody>
         {jobs.map((job) => (
-          <TableRow key={job.id} data-state={job.id === highlight ? 'selected' : undefined}>
-            <TableCell className="font-mono text-xs whitespace-nowrap">{formatBeijing(job.createdAt)}</TableCell>
-            <TableCell>
-              <div className="font-mono text-xs">{job.templateId}</div>
-              <JobToggles toggles={job.toggles} />
-            </TableCell>
-            <TableCell>
-              {COPY.jobStatus[job.status]}
-              {job.deletedByUser ? <span className="ml-1 text-xs whitespace-nowrap text-muted-foreground">{COPY.jobDeletedByUser}</span> : null}
-            </TableCell>
-            <TableCell className="font-mono">{job.creditsCost}</TableCell>
-            <TableCell>{COPY.pools[job.creditPool]}</TableCell>
-            <TableCell className="font-mono text-xs">{job.errorCode ?? ''}</TableCell>
-            <TableCell>
-              <JobActions job={job} actions={actions} />
-            </TableCell>
-          </TableRow>
+          <UserJobRow key={job.id} job={job} actions={actions} highlight={highlight} />
         ))}
       </TableBody>
     </Table>

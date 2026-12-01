@@ -12,3 +12,17 @@ export function JobToggles({ toggles }: { toggles: readonly JobToggle[] }) {
     </div>
   ))
 }
+
+// The same toggles on one line under the template (lists): only the ones turned on stand out;
+// all-off reads as one muted line instead of a line per toggle. When each was confirmed is in the
+// detail view.
+export function JobTogglesInline({ toggles }: { toggles: readonly JobToggle[] }) {
+  if (toggles.length === 0) return null
+  const on = toggles.filter((toggle) => toggle.on)
+  const text = toggles.map((toggle) => COPY.toggle(toggle.key, toggle.on)).join(' · ')
+  return (
+    <div className={on.length > 0 ? 'max-w-64 truncate text-xs text-amber-700 dark:text-amber-400' : 'max-w-64 truncate text-xs text-muted-foreground'} title={text}>
+      {text}
+    </div>
+  )
+}

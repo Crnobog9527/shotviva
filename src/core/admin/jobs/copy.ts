@@ -10,6 +10,13 @@ export const JOBS_COPY = {
     model: '模型',
     modelPlaceholder: '如 gpt-image-2',
     source: '来源',
+    pool: '池',
+    comp: '补偿',
+    compOptions: { yes: '已补偿', no: '未补偿' },
+    error: '失败原因',
+    errorPlaceholder: '如 TIMEOUT',
+    templateText: '模板（包含）',
+    templatePlaceholder: '如 hotpot',
     from: '开始日期',
     to: '结束日期',
     any: '全部',
@@ -25,6 +32,11 @@ export const JOBS_COPY = {
   copied: '已复制',
   sources: { web: '网站', graylum: 'Graylum' },
   pools: { free: '免费', paid: '付费' },
+  compensation: {
+    badge: (credits: number, pool: string) => `已补偿 +${credits} ${pool}`,
+    adminUnknown: '操作人未记录（2026-12 之前的补偿）',
+    adminGone: '操作人账号已不存在',
+  },
   columns: {
     ref: '编号',
     createdAt: '时间',
@@ -37,6 +49,7 @@ export const JOBS_COPY = {
     source: '来源',
     duration: '耗时',
     cost: '成本',
+    compensation: '补偿',
     actions: '操作',
   },
   cost: {

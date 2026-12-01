@@ -1,5 +1,6 @@
 import type { Page } from '../cursor'
-import type { LedgerEntry, UserDetail, UserJob } from './types'
+import type { JobsPage } from '../jobs/repository'
+import type { LedgerEntry, UserDetail } from './types'
 
 // Shapes of the T25 user detail blocks (ARCHITECTURE §10「用户详情补全」). Money is in the
 // currency's minor unit, as Stripe and payments store it.
@@ -53,7 +54,8 @@ export const SAME_IP_ROWS = 20
 // Everything the user detail dialog shows (T77), as a server action hands it over.
 export type UserDetailData = {
   user: UserDetail
-  jobs: UserJob[]
+  // The first page of the user's 出图记录 (newest first).
+  jobs: JobsPage
   ledger: Page<LedgerEntry>
   // Whether `ledger` is a later page (the dialog offers a way back to the first).
   ledgerPaged: boolean

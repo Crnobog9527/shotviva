@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto'
 import type { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { compensateJob, listStuckJobs, refundStuckJobs, viewWork } from '@/core/admin'
+import { compensateJob, listJobs, listStuckJobs, refundStuckJobs, viewWork } from '@/core/admin'
+import { adminAdjustCredits } from '@/core/billing'
 import { confirmJob, reserveJob } from '@/core/jobs'
 
 import { createMemoryStore } from '../fakes/memory-store'
 import { connectAdmin, createPricedTemplate, createUser, ledgerOf, profileOf } from './helpers'
+import { adminAccount, orgWith } from './org-fixtures'
 import { serviceSupabase } from './supabase-env'
 
 // T25 job support tools against the real functions: stuck-job refunds through refund_job, the
@@ -79,23 +81,76 @@ describe('stuck jobs', () => {
 })
 
 describe('compensate one job', () => {
-  it('pays the job cost back to its pool exactly once', async () => {
-    const user = await createUser(db, { freeCredits: 6 })
-    const jobId = await job(user, null, '1k')
+  const succeeded = async (user: string, resolution: '1k' | '2k' = '1k') => {
+    const jobId = await job(user, null, resolution)
     await confirmJob(service, { jobId, outputKey: `outputs/${user}/${jobId}.png` })
+    return jobId
+  }
+  const compensationOf = async (jobId: string) =>
+    (await db.query('select user_id, credits, pool, admin_id, ledger_id is not null as linked from public.job_compensations where job_id = $1', [jobId])).rows
+
+  it('pays the job cost back to its pool exactly once and records the admin on the job', async () => {
+    const admin = await adminAccount(db, service)
+    const user = await createUser(db, { freeCredits: 6 })
+    const jobId = await succeeded(user)
     expect((await profileOf(db, user)).free_credits).toBe(5)
-    expect(await compensateJob(service, jobId)).toEqual({ applied: true, credits: 1, pool: 'free' })
-    expect(await compensateJob(service, jobId)).toEqual({ applied: false, credits: 1, pool: 'free' })
+    expect(await compensateJob(service, admin, jobId)).toEqual({ applied: true, credits: 1, pool: 'free' })
+    expect(await compensateJob(service, admin, jobId)).toEqual({ applied: false, credits: 1, pool: 'free' })
     expect((await profileOf(db, user)).free_credits).toBe(6)
     const rows = (await ledgerOf(db, user)).filter((row) => row.kind === 'admin_adjust')
     expect(rows).toEqual([{ kind: 'admin_adjust', pool: 'free', delta: 1, idempotency_key: `comp:${jobId}` }])
+    expect(await compensationOf(jobId)).toEqual([{ user_id: user, credits: 1, pool: 'free', admin_id: admin, linked: true }])
   })
 
-  it('refuses a job that has not succeeded', async () => {
+  it('pays once when two admins compensate the same job at the same moment', async () => {
+    const [first, second] = [await adminAccount(db, service), await adminAccount(db, service)]
+    const user = await createUser(db, { credits: 10 })
+    const jobId = await succeeded(user, '2k')
+    const outcomes = await Promise.all([compensateJob(service, first, jobId), compensateJob(service, second, jobId), compensateJob(service, first, jobId)])
+    expect(outcomes.filter((outcome) => outcome.applied)).toHaveLength(1)
+    expect((await profileOf(db, user)).credits).toBe(10)
+    expect(await compensationOf(jobId)).toHaveLength(1)
+  })
+
+  it('refuses a non-admin actor, a job that has not succeeded, a missing job and an org-paid job', async () => {
+    const admin = await adminAccount(db, service)
     const user = await createUser(db, { credits: 5 })
-    const jobId = await job(user)
-    await expect(compensateJob(service, jobId)).rejects.toMatchObject({ code: 'CONFLICT' })
-    await expect(compensateJob(service, randomUUID())).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const done = await succeeded(user, '2k')
+    await expect(compensateJob(service, user, done)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const running = await job(user)
+    await expect(compensateJob(service, admin, running)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(compensateJob(service, admin, randomUUID())).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const { orgId } = await orgWith(db, service, admin)
+    const orgJob = await succeeded(user, '2k')
+    await db.query('update public.generation_jobs set org_id = $2 where id = $1', [orgJob, orgId])
+    await expect(compensateJob(service, admin, orgJob)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await ledgerOf(db, user)).filter((row) => row.kind === 'admin_adjust')).toEqual([])
+  })
+
+  it('treats a compensation the previous code paid (same key) as done: no second payout, no admin', async () => {
+    const admin = await adminAccount(db, service)
+    const user = await createUser(db, { freeCredits: 3 })
+    const jobId = await succeeded(user)
+    await adminAdjustCredits(service, { userId: user, amount: 1, reason: `补偿 job ${jobId}`, pool: 'free', idempotencyKey: `comp:${jobId}` })
+    expect(await compensateJob(service, admin, jobId)).toEqual({ applied: false, credits: 1, pool: 'free' })
+    expect((await profileOf(db, user)).free_credits).toBe(3)
+    expect(await compensationOf(jobId)).toEqual([{ user_id: user, credits: 1, pool: 'free', admin_id: null, linked: true }])
+  })
+
+  it('shows the compensation on the job in the lists, and filters by it', async () => {
+    const admin = await adminAccount(db, service)
+    const user = await createUser(db, { freeCredits: 5 })
+    const [paid, other] = [await succeeded(user), await succeeded(user)]
+    await compensateJob(service, admin, paid)
+    const all = await listJobs(service, { user })
+    expect(all.items.map((item) => item.id).sort()).toEqual([paid, other].sort())
+    const shown = all.items.find((item) => item.id === paid)?.compensation
+    expect(shown).toMatchObject({ credits: 1, pool: 'free', adminId: admin })
+    expect(shown?.admin).toMatch(/@/)
+    expect(all.items.find((item) => item.id === other)?.compensation).toBeNull()
+    expect((await listJobs(service, { user, comp: 'yes' })).items.map((item) => item.id)).toEqual([paid])
+    expect((await listJobs(service, { user, comp: 'no' })).items.map((item) => item.id)).toEqual([other])
+    expect((await listJobs(service, { user, pool: 'paid' })).items).toEqual([])
   })
 })
 

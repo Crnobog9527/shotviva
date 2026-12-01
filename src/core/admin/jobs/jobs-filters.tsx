@@ -1,38 +1,12 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
-
 import { Button } from '@/core/ui/button'
 import { Input } from '@/core/ui/input'
 
 import { JOBS_COPY } from './copy'
+import { Field, Options, SELECT } from './filter-fields'
 import { refFilter, type JobFilters } from './filters'
 
 const COPY = JOBS_COPY.filters
-// w-full + min-w-0: a native select is as wide as its longest option unless told to fill its
-// grid cell, which is how the template names ran under the model field (T78).
-const SELECT = 'h-9 w-full min-w-0 truncate rounded-md border border-input bg-transparent px-3 text-base md:text-sm dark:bg-input/30'
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="grid min-w-0 gap-1 text-sm">
-      <span className="font-medium">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-function Options({ entries }: { entries: [string, string][] }) {
-  return (
-    <>
-      <option value="">{COPY.any}</option>
-      {entries.map(([value, label]) => (
-        <option key={value} value={value}>
-          {label}
-        </option>
-      ))}
-    </>
-  )
-}
 
 // A reference number or any 6+ character prefix of the job id (T78).
 function RefField({ value, invalid }: { value: string | undefined; invalid: boolean }) {

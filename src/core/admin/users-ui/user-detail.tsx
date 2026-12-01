@@ -5,14 +5,15 @@ import { StatCard } from '../shell/admin-blocks'
 import { formatBeijing } from '../shell/format'
 import type { JobSupportActions } from '../support-ui'
 import type { UserDetailData } from '../users/detail-types'
-import { RECENT_JOBS } from '../users/types'
 import { GraylumBlock, RequestsBlock, SameIpBlock, SubscriptionBlock } from './account-blocks'
 import { USERS_COPY as COPY } from './copy'
 import { UserCodesRow } from './user-codes-row'
 import { PaymentsBlock } from './payments-block'
 import { BindPartnerButton } from './bind-partner-button'
 import { UserActions, type UserAdminActions } from './user-actions'
-import { LedgerTable, UserJobsTable } from './user-tables'
+import { LedgerTable } from './user-tables'
+import type { UserJobsLoader } from './use-user-jobs'
+import { UserJobsSection } from './user-jobs-section'
 
 // Keep the profile's focus scope mounted while its optional enrollment panel loads.
 const CreateMember = dynamic(() => import('@/core/affiliate/admin/client').then((m) => m.CreateMember), { loading: () => null })
@@ -21,7 +22,8 @@ type Props = {
   data: UserDetailData
   actions: UserAdminActions
   // T25 support; focusJobId is the job a lookup landed on, highlighted in the jobs table.
-  support: { stripeLive: boolean; jobActions: JobSupportActions; focusJobId: string | null }
+  // history: the user's 出图记录 read with filters and later pages.
+  support: { stripeLive: boolean; jobActions: JobSupportActions; history: UserJobsLoader; focusJobId: string | null }
   // Another ledger page; null is the first.
   onCodesPage: (cursor: string | null) => void
   onLedgerPage: (cursor: string | null) => void
@@ -45,10 +47,7 @@ export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPa
       <UserCodesRow history={extras.codeHistory} onPage={onCodesPage} />
       <UserActions userId={user.id} banned={user.bannedAt !== null} balances={{ free: user.freeCredits, paid: user.credits }} actions={actions} />
       <BindPartnerButton userId={user.id} banned={user.bannedAt !== null} referrer={user.referrer} actions={actions} />
-      <section className="grid gap-2">
-        <h3 className="font-semibold">{COPY.detail.recentJobs(RECENT_JOBS)}</h3>
-        <UserJobsTable jobs={jobs} actions={support.jobActions} highlight={support.focusJobId ?? undefined} />
-      </section>
+      <UserJobsSection userId={user.id} initial={jobs} load={support.history} actions={support.jobActions} highlight={support.focusJobId ?? undefined} />
       <PaymentsBlock payments={extras.payments} stripeLive={support.stripeLive} />
       <div className="grid gap-3 md:grid-cols-2">
         <SubscriptionBlock subscription={extras.subscription} />

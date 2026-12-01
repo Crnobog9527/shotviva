@@ -6,10 +6,12 @@ import { z } from 'zod'
 import { loadUserExtras } from './detail-reads'
 import type { UserDetailData } from './detail-types'
 import { readReferrerDetail } from './referrer'
-import { ledgerPage, loadUser, recentJobs } from './repository'
+import { getJob, listJobs, type JobsPage } from '../jobs/repository'
+import { ledgerPage, loadUser } from './repository'
 
 // Everything the user detail dialog shows (ARCHITECTURE §10.a, T77), read the way the old
-// /admin/users/[id] page did: profile and Auth by primary key, recent jobs, one ledger page, then
+// /admin/users/[id] page did: profile and Auth by primary key, the first page of the user's jobs
+// (出图记录's own read; the dialog pages and filters it through listUserJobs), one ledger page, then
 // the five 「用户详情补全」 blocks. Plain data, so a server action can hand it to the dialog.
 
 const inputSchema = z.object({
@@ -26,8 +28,16 @@ export async function loadUserDetail(db: SupabaseClient, input: unknown, affilia
   const parsed = inputSchema.safeParse(input)
   if (!parsed.success) return null
   const { userId, jobId, cursor } = parsed.data
-  const [user, jobs, ledger, referrer] = await Promise.all([loadUser(db, userId, affiliate), recentJobs(db, userId, jobId), ledgerPage(db, userId, cursor), readReferrerDetail(db, userId)])
+  const [user, jobs, ledger, referrer] = await Promise.all([loadUser(db, userId, affiliate), firstJobsPage(db, userId, jobId), ledgerPage(db, userId, cursor), readReferrerDetail(db, userId)])
   if (!user) return null
   const extras = await loadUserExtras(db, user, parsed.data.codesCursor)
   return { user: { ...user, referrer }, jobs, ledger, ledgerPaged: Boolean(cursor), extras }
+}
+
+// The first page of the user's jobs, plus the job a lookup landed on (?job=) on top when it is
+// older than that page.
+async function firstJobsPage(db: SupabaseClient, userId: string, focusJobId: string | null | undefined): Promise<JobsPage> {
+  if (!z.uuid().safeParse(userId).success) return { items: [], nextCursor: null }
+  const [page, focus] = await Promise.all([listJobs(db, { user: userId }), focusJobId ? getJob(db, focusJobId, userId) : null])
+  return focus && !page.items.some((job) => job.id === focus.id) ? { ...page, items: [focus, ...page.items] } : page
 }
