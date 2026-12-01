@@ -81,7 +81,7 @@ export async function listJobs(db: SupabaseClient, filters: JobFilters, opts: { 
   const { data, error } = await filtered(baseQuery(db, filters, size), filters, ref, scope.ids)
   if (error) throw new AppError('INTERNAL', 'generation_jobs list failed', { cause: new Error(error.message) })
   const page = toPage(jobRowSchema.array().parse(data), toJob, size)
-  const items = await withAdmins(db, await withRefs(db, page.items))
+  const items = await withOrgFunding(db, await withAdmins(db, await withRefs(db, page.items)))
   return { ...page, items, ...(scope.tooMany ? { userTooMany: true } : {}) }
 }
 
@@ -93,7 +93,7 @@ export async function getJob(db: SupabaseClient, jobId: string, userId?: string)
   const { data, error } = await query.maybeSingle()
   if (error) throw new AppError('INTERNAL', 'generation_job read failed', { cause: new Error(error.message) })
   if (!data) return null
-  const [job] = await withAdmins(db, await withRefs(db, [toJob(jobRowSchema.parse(data))]))
+  const [job] = await withOrgFunding(db, await withAdmins(db, await withRefs(db, [toJob(jobRowSchema.parse(data))])))
   return job ?? null
 }
 
@@ -112,6 +112,21 @@ async function withAdmins(db: SupabaseClient, jobs: AdminJob[]): Promise<AdminJo
   const users = await Promise.all(ids.map((id) => db.auth.admin.getUserById(id)))
   const names = new Map(ids.map((id, i) => [id, users[i]?.data.user?.email || users[i]?.data.user?.phone || null]))
   return jobs.map((job) => (job.compensation?.adminId ? { ...job, compensation: { ...job.compensation, admin: names.get(job.compensation.adminId) ?? null } } : job))
+}
+
+// Which org works the org actually paid for: their reserve debit drew on the org's credits (the
+// same test as admin_compensate_job). Both tables are keyed by the debit key, so this is two
+// primary-key reads for the page's org works only (none on most pages).
+async function withOrgFunding(db: SupabaseClient, jobs: AdminJob[]): Promise<AdminJob[]> {
+  const keys = jobs.filter((job) => job.orgWork).map((job) => `job:${job.id}:reserve`)
+  if (keys.length === 0) return jobs
+  const reads = await Promise.all(['org_held_draws', 'org_promo_draws'].map((table) => db.from(table).select('debit_key').in('debit_key', keys)))
+  const funded = new Set<string>()
+  for (const { data, error } of reads) {
+    if (error) throw new AppError('INTERNAL', 'org draws read failed', { cause: new Error(error.message) })
+    for (const row of z.array(z.object({ debit_key: z.string() })).parse(data)) funded.add(row.debit_key)
+  }
+  return jobs.map((job) => (job.orgWork ? { ...job, orgPaid: funded.has(`job:${job.id}:reserve`) } : job))
 }
 
 // Filter dropdown: every template id and name. A handful of rows.

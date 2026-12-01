@@ -120,11 +120,24 @@ describe('compensate one job', () => {
     const running = await job(user)
     await expect(compensateJob(service, admin, running)).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(compensateJob(service, admin, randomUUID())).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    // The org's credits paid for the reserve (an org draw under the debit key): refused.
     const { orgId } = await orgWith(db, service, admin)
     const orgJob = await succeeded(user, '2k')
     await db.query('update public.generation_jobs set org_id = $2 where id = $1', [orgJob, orgId])
+    await db.query('insert into public.org_held_draws (debit_key, org_id, user_id, drawn) values ($1, $2, $3, 2)', [`job:${orgJob}:reserve`, orgId, user])
     await expect(compensateJob(service, admin, orgJob)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await listJobs(service, { user, ref: orgJob.slice(0, 8) })).items[0]).toMatchObject({ orgWork: true, orgPaid: true })
     expect((await ledgerOf(db, user)).filter((row) => row.kind === 'admin_adjust')).toEqual([])
+  })
+
+  it('compensates an org work the member paid for personally (org_id only inherited)', async () => {
+    const admin = await adminAccount(db, service)
+    const user = await createUser(db, { credits: 10 })
+    const { orgId } = await orgWith(db, service, admin)
+    const edit = await succeeded(user, '2k')
+    await db.query('update public.generation_jobs set org_id = $2 where id = $1', [edit, orgId])
+    expect((await listJobs(service, { user })).items[0]).toMatchObject({ orgWork: true, orgPaid: false })
+    expect(await compensateJob(service, admin, edit)).toEqual({ applied: true, credits: 2, pool: 'paid' })
   })
 
   it('treats a compensation the previous code paid (same key) as done: no second payout, no admin', async () => {
