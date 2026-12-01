@@ -24,6 +24,14 @@ export type JobsSummary = { jobs: number; credits: number; costUsd: number; fail
 
 const EMPTY: JobsSummary = { jobs: 0, credits: 0, costUsd: 0, failed: 0, compensated: 0, compensatedCredits: 0 }
 
+// Filters passed to the function as typed (the list applies the same ones).
+const PLAIN = ['status', 'template', 'source', 'model', 'pool', 'comp', 'error'] as const
+
+const dateArgs = (filters: JobFilters) => ({
+  p_from: filters.from ? beijingDayStart(filters.from) : null,
+  p_to: filters.to ? beijingDayStart(filters.to, 1) : null,
+})
+
 // users: the ids the user search resolved (null: no user filter; empty: nobody matched).
 export async function loadJobsSummary(db: SupabaseClient, filters: JobFilters, users: string[] | null): Promise<JobsSummary> {
   const { ref, invalid } = refFilter(filters)
@@ -31,15 +39,8 @@ export async function loadJobsSummary(db: SupabaseClient, filters: JobFilters, u
   const range = ref ? jobRefRange(ref) : null
   const { data, error } = await db.rpc('admin_jobs_summary', {
     p_users: users,
-    p_status: filters.status ?? null,
-    p_template: filters.template ?? null,
-    p_source: filters.source ?? null,
-    p_model: filters.model ?? null,
-    p_pool: filters.pool ?? null,
-    p_comp: filters.comp ?? null,
-    p_error: filters.error ?? null,
-    p_from: filters.from ? beijingDayStart(filters.from) : null,
-    p_to: filters.to ? beijingDayStart(filters.to, 1) : null,
+    ...Object.fromEntries(PLAIN.map((key) => [`p_${key}`, filters[key] ?? null])),
+    ...dateArgs(filters),
     p_id_from: range?.from ?? null,
     p_id_to: range?.to ?? null,
   })
