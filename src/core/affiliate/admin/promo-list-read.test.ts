@@ -7,8 +7,10 @@ vi.mock('server-only', () => ({}))
 // A table of `n` granted sheets of 10 credits each, served like PostgREST: at most 1,000 rows a request.
 function fakeDb(n: number) {
   const ranges: [number, number][] = []
+  const selects: string[] = []
+  const filters: string[][] = []
   const builder = (columns: string, opts?: { count?: string }) => {
-    const filters: string[][] = []
+    selects.push(columns)
     const self = {
       filter: (...f: string[]) => { filters.push(f); return self },
       order: () => self,
@@ -22,7 +24,8 @@ function fakeDb(n: number) {
     }
     return self
   }
-  return { db: { from: () => ({ select: builder }) } as unknown as SupabaseClient, ranges }
+  const from = vi.fn(() => ({ select: builder }))
+  return { db: { from } as unknown as SupabaseClient, ranges, selects, filters, from }
 }
 
 it('adds up every matching sheet past the 1,000-row cap and counts pages from the exact count', async () => {
@@ -38,4 +41,12 @@ it('stops at 5,000 rows and says the totals are capped', async () => {
   const list = await promoSheetList(db, { month: 'all', page: 1 })
   expect(list.totals).toMatchObject({ count: 7000, grantedCount: 5000, capped: true })
   expect(ranges).toHaveLength(5)
+})
+
+it('matches an enterprise name inside the sheet reads, never through a capped org lookup', async () => {
+  const { db, selects, filters, from } = fakeDb(3)
+  await promoSheetList(db, { month: '2026-12', q: '餐饮_50%', page: 1 })
+  expect(from).not.toHaveBeenCalledWith('orgs')
+  expect(selects.every((c) => c.includes('orgs!inner(name)'))).toBe(true)
+  expect(filters).toContainEqual(['orgs.name', 'ilike', '%餐饮\\_50\\%%'])
 })
