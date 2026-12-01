@@ -8,6 +8,8 @@ import { refFilter, type JobFilters } from './filters'
 
 const COPY = JOBS_COPY.filters
 
+const KEPT = ['user', 'pool', 'comp', 'error'] as const
+
 // A reference number or any 6+ character prefix of the job id (T78).
 function RefField({ value, invalid }: { value: string | undefined; invalid: boolean }) {
   return (
@@ -33,6 +35,8 @@ export function JobsFilters({ filters, templates }: { filters: JobFilters; templ
   const badRef = refFilter(filters).invalid
   return (
     <form action="/admin/jobs" className="grid grid-cols-2 items-end gap-3 md:grid-cols-4 2xl:grid-cols-8">
+      {/* Filters this bar has no field for yet (the user history's link sets them): kept on submit. */}
+      {KEPT.map((key) => (filters[key] ? <input key={key} type="hidden" name={key} value={filters[key]} /> : null))}
       <RefField value={filters.ref} invalid={badRef} />
       <Field label={COPY.status}>
         <select name="status" defaultValue={filters.status ?? ''} className={SELECT}>
