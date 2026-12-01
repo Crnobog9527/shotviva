@@ -11,7 +11,7 @@ import type { PosterStudioState, StudioTemplate } from '../use-poster-studio'
 import type { PhotoSort } from '../use-photo-sort'
 import type { PosterWeekly } from '../use-poster-weekly'
 import { BlockTabs } from './block-tabs'
-import { GenerateButton, GeneratePanel, TierShortNote, waitsOnReview } from './generate-panel'
+import { GenerateButton, GeneratePanel, TierShortNote, waitsOnReview, type PosterCredits } from './generate-panel'
 import { ReviewNudge } from './review-check'
 import { pagePhotos } from './page-slots'
 import { PasteStep, SortButton } from './paste-step'
@@ -48,7 +48,7 @@ export function StudioForm({ studio, template, balance, reuse, photoBalance = ba
 
 // The one primary of each step: 整理内容 while pasting, 生成 once the blocks are there.
 // Above 生成, one line when the sample's organiser, phone or address is still there; it never blocks.
-export function StudioBar({ studio, template, balance }: Props) {
+export function StudioBar({ studio, template, balance, credits }: Props & { credits: PosterCredits }) {
   const t = useTranslations('app.poster')
   if (studio.draft.step === 'paste') return <SortButton studio={studio} />
   const left = sampleContactsLeft(studio.draft.content, template.poster.sample)
@@ -57,7 +57,7 @@ export function StudioBar({ studio, template, balance }: Props) {
       {left ? <p role="status" className="text-caption text-primary">{t('sample.contactsLeft')}</p> : null}
       {waitsOnReview(studio, balance, template) ? <ReviewNudge studio={studio} /> : null}
       <TierShortNote studio={studio} template={template} balance={balance} />
-      <GenerateButton studio={studio} template={template} balance={balance} />
+      <GenerateButton studio={studio} template={template} balance={balance} credits={credits} />
     </div>
   )
 }
