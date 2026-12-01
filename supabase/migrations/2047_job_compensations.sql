@@ -40,8 +40,10 @@ on conflict (job_id) do nothing;
 
 -- Pays a succeeded job's cost back into the pool it was charged from, once. The job row is locked,
 -- so two admins (or a double click) queue here: the second finds the compensation and pays nothing.
--- A job the org paid for (org_id) is refused: crediting the member's own balance would hand them
--- credits the org spent. Returns {applied, credits, pool}; applied=false when it was already paid.
+-- A job the org paid for, in whole or in part, is refused: crediting the member's own balance would
+-- hand them credits the org spent. What decides is the reserve debit's own org draw (org_held_draws
+-- or org_promo_draws under 'job:<id>:reserve'), not org_id: an edit, again or redraw of an org work
+-- inherits org_id (1970) even when the member paid with personal credits, and stays compensable. Returns {applied, credits, pool}; applied=false when it was already paid.
 create function public.admin_compensate_job(p_actor uuid, p_job_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -59,7 +61,11 @@ begin
     return jsonb_build_object('applied', false, 'credits', v_done.credits, 'pool', v_done.pool);
   end if;
   if v_job.status <> 'succeeded' then raise exception 'JOB_NOT_SUCCEEDED'; end if;
-  if v_job.org_id is not null then raise exception 'JOB_ORG_PAID'; end if;
+  if v_job.org_id is not null and (
+       exists (select 1 from public.org_held_draws d where d.debit_key = 'job:' || p_job_id::text || ':reserve')
+    or exists (select 1 from public.org_promo_draws d where d.debit_key = 'job:' || p_job_id::text || ':reserve')) then
+    raise exception 'JOB_ORG_PAID';
+  end if;
   v_change := public._apply_credit_change(
     v_job.user_id, v_job.credit_pool, 'admin_adjust', v_job.credits_cost,
     '补偿 job ' || p_job_id::text, v_key, p_job_id

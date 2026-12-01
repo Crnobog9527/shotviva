@@ -54,7 +54,10 @@ export type AdminJob = {
   creditPool: 'free' | 'paid'
   creditsCost: number
   errorCode: string | null
-  // 企业作品 (1941): the org's credits paid, so it is never compensated to the member.
+  // 企业作品 (1941): org_id set, which an edit of an org work inherits whoever paid (1970).
+  orgWork: boolean
+  // The org's credits paid for it (its reserve drew on the org): never compensated to the member.
+  // Filled by the repository from the draws; false until then.
   orgPaid: boolean
   costUsd: number | null
   receiptDetail?: string
@@ -82,7 +85,8 @@ export function toJob(row: z.infer<typeof jobRowSchema>): AdminJob {
     creditPool: row.credit_pool,
     creditsCost: row.credits_cost,
     errorCode: row.error_code,
-    orgPaid: row.org_id !== null,
+    orgWork: row.org_id !== null,
+    orgPaid: false,
     costUsd: row.cost_usd,
     receiptDetail: receiptDetail(row.provider_usage, row.cost_usd),
     hasUsage: row.provider_usage !== null,
