@@ -9,6 +9,7 @@ import { cn } from '@/core/ui/cn'
 
 import { startJob } from '../../generation/job-store'
 import type { PosterWork } from '../poster-work'
+import { redrawJob } from './poster-redraw'
 
 // A poster's text check (ARCHITECTURE §5.3 自动核对), where other works show Make again: all
 // lines found, or the lines that differ (what was confirmed, and the closest text on the poster),
@@ -17,11 +18,7 @@ export function PosterCheckNote({ poster, templateName, onRedraw }: { poster: Po
   const t = useTranslations('app.poster.check')
   const [dismissed, setDismissed] = useState(false)
   const redraw = () => {
-    const { redo } = poster
-    startJob({
-      templateId: redo.templateId, templateName, resolution: redo.resolution, aspect: redo.aspect, credits: redo.credits, inputKey: null, batchId: undefined,
-      body: { template_id: redo.templateId, input_key: null, expected_credits: redo.credits, inputs: { copy: {}, aspect_ratio: redo.aspect, resolution: redo.resolution }, poster: { set_id: redo.setId, part: redo.part, redraw_of: redo.jobId } },
-    }, 1)
+    startJob(redrawJob(poster.redo, templateName), 1)
     onRedraw()
   }
   const showDiffs = poster.status === 'mismatch' && !dismissed

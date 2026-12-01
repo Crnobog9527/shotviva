@@ -3,16 +3,18 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
+import type { CreditPool } from '@/core/billing/pools'
 import type { Job } from '@/core/jobs'
 import type { PosterDiff } from '@/core/poster'
 import { OUTPUT_ASPECTS, RESOLUTIONS, type OutputAspect, type Resolution } from '@/core/templates/output-options'
 
 // A poster work in the Photos viewer (ARCHITECTURE §5.3): its text check, and what Redraw sends
-// to make the same poster of the same set again (an ordinary job, charged like the first).
+// to make the same poster of the same set again (an ordinary job, charged like the first, from the
+// pool the first was charged from: `pool`, sent as the choice, 2042).
 export type PosterWork = {
   status: 'pending' | 'match' | 'mismatch' | 'unchecked'
   diffs: PosterDiff[]
-  redo: { templateId: string; aspect: OutputAspect; resolution: Resolution; credits: number; setId: string; part: number; jobId: string }
+  redo: { templateId: string; aspect: OutputAspect; resolution: Resolution; credits: number; setId: string; part: number; jobId: string; pool: CreditPool }
   // The first redraw after a failed check is free (refunded once it succeeds, 1347), once per poster.
   freeRedraw: boolean
 }
@@ -38,7 +40,7 @@ export async function loadPosterWork(admin: SupabaseClient, job: Job): Promise<P
   return {
     status,
     diffs: check.success ? check.data.diffs : [],
-    redo: { templateId: job.templateId, aspect, resolution, credits: job.creditsCost, setId: poster.set_id, part: poster.part, jobId: job.id },
+    redo: { templateId: job.templateId, aspect, resolution, credits: job.creditsCost, setId: poster.set_id, part: poster.part, jobId: job.id, pool: job.creditPool },
     freeRedraw: status === 'mismatch' && !used.error && used.data === null,
   }
 }
