@@ -40,12 +40,12 @@ export function BatchDialogSlot({ templates, browse, create }: Props) {
       requested={query.templateIds}
       templates={templates}
       browse={browse}
-      // An org member pays a batch from the org's paid share only (§6.5).
-      balance={create.poolChoice ? orgBalance(create.poolChoice) : create.balance}
+      // A batch never takes personal free credits; an org member's uses the org's shares (§6.5,
+      // 2051). The page's read decides; without it, the paid credits alone.
+      balance={create.batchBalance ?? { paid: (create.poolChoice ? orgBalance(create.poolChoice) : create.balance).paid, free: 0 }}
       tier={create.tier}
       batch={create.batch}
       limit={create.concurrency.limit}
-      promo={create.batchPromo === true}
     />
   )
 }

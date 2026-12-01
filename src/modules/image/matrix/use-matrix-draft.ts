@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import type { Balance } from '@/core/billing/pools'
+import type { Balance, CreditPool } from '@/core/billing/pools'
 
 import { preflightBatch, preflightCells, withPreflight, type PreflightError } from '../batch/preflight'
 import type { CatalogueTemplate } from '../catalogue/catalogue-template'
@@ -20,11 +20,11 @@ import { EMPTY_MATRIX, matrixBlock, matrixCells, matrixTotal, sharedOptions, typ
 export const MATRIX_VIEW = 'matrix'
 
 // `caps` is what one batch may hold on this plan (Pro 1 template × 10, Max 5 templates, 30 in all).
-// `promo`: an active member of an affiliate org, whose batch may use 1K from the promotion share
-// (2034); everyone else's batch is paid only.
-type Input = { templates: readonly CatalogueTemplate[]; initial: string[]; balance: Balance; limit: number; caps: BatchCaps; promo?: boolean }
+// `balance`: the batch balance (readBatchBalance, 2051): paid credits, and an org member's
+// promotion share as the free pool; never personal free credits.
+type Input = { templates: readonly CatalogueTemplate[]; initial: string[]; balance: Balance; limit: number; caps: BatchCaps }
 
-export function useMatrixDraft({ templates, initial, balance, limit, caps, promo = false }: Input) {
+export function useMatrixDraft({ templates, initial, balance, limit, caps }: Input) {
   const photos = usePhotoBatch(caps.cells)
   const [requested, setValues] = useState<MatrixValues>(() => ({ ...EMPTY_MATRIX, templateIds: initial.slice(0, caps.templates) }))
   const [checking, setChecking] = useState(false)
@@ -37,10 +37,10 @@ export function useMatrixDraft({ templates, initial, balance, limit, caps, promo
   const selected = requested.templateIds.flatMap((id) => byId.get(id) ?? [])
   const forms = useCatalogueForms(selected)
   const chosen = selected.map(forms.fill)
-  const options = sharedOptions(chosen, promo)
+  const options = sharedOptions(chosen)
   // A choice the current templates cannot make moves to the nearest one they share.
   const values = { ...requested, resolution: closestResolution(requested.resolution, options) ?? requested.resolution, aspect: selectedAspect(requested.aspect, options) }
-  const cells = matrixCells(chosen, photos.photos.filter((photo) => photo.upload.phase !== 'error'), values, promo)
+  const cells = matrixCells(chosen, photos.photos.filter((photo) => photo.upload.phase !== 'error'), values)
   const block = matrixBlock(cells, chosen.length, { picked: photos.summary.planned, uploading: photos.summary.photo === 'uploading' }, options, caps.cells)
   const total = matrixTotal(cells)
   const count = cells.filter((cell) => !cell.removed).length
@@ -52,8 +52,9 @@ export function useMatrixDraft({ templates, initial, balance, limit, caps, promo
   }
 
   // The preflight's refusal, or whether the batch was queued (false: nothing ready to send).
-  const start = async (): Promise<{ error: PreflightError } | { started: boolean }> => {
-    const request = cta.kind === 'generate' ? matrixStartInputs(cells, values, photos.summary.ready) : null
+  // pool: the one the user picked (or the only one that covers the batch), sent with every cell.
+  const start = async (pool: CreditPool): Promise<{ error: PreflightError } | { started: boolean }> => {
+    const request = cta.kind === 'generate' && cta.pools.includes(pool) ? matrixStartInputs(cells, values, photos.summary.ready, pool) : null
     const sent = request ? preflightCells(request.inputs, request.names) : null
     if (!request || !sent) return { started: false }
     setChecking(true)
@@ -67,7 +68,7 @@ export function useMatrixDraft({ templates, initial, balance, limit, caps, promo
     return { started: true }
   }
 
-  return { caps, promo, balance, photos, values, change, setValues, chosen, options, cells, total, count, cta, start, error, forms }
+  return { caps, balance, photos, values, change, setValues, chosen, options, cells, total, count, cta, start, error, forms }
 }
 
 export type MatrixDraft = ReturnType<typeof useMatrixDraft>

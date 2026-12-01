@@ -30,7 +30,6 @@ export function useReviewList(draft: MatrixDraft) {
   const rows = groups.flatMap((group) => group.rows)
   const { change } = draft
   const actions: ReviewActions = {
-    promo: draft.promo,
     selected: bulk.selected,
     toggleSelect: bulk.toggle,
     editing,

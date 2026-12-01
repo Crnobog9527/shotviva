@@ -1,13 +1,12 @@
 import 'server-only'
-import { readBatchPromoAllowed } from '@/core/org/batch-promo'
-import { readPoolChoiceOffer } from '@/core/org/pool-choice'
+import { readBatchBalance, type BatchBalance } from '@/core/org/pool-choice'
 
 import { randomUUID } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
 import { MAX_BATCH_SIZE, readBalance } from '../../billing'
-import { orgBalance, tierPool, type Balance, type CreditPool, type PoolChoiceOffer } from '../../billing/pools'
+import type { CreditPool } from '../../billing/pools'
 import { accountLimits } from '../account-limits'
 import { AppError } from '../../errors'
 import { isOwnInputKey } from '../../storage'
@@ -16,6 +15,7 @@ import { generateBodySchema, toGenerationRequest } from '../generation-request'
 import type { TemplateProvider } from '../provider'
 import { assertBatchRoutes, BatchTemplateError, quoteBatchRoute } from './sale'
 import { assertBatchAllowed } from './limits'
+import { oldPagePool } from './cell-pool'
 import { signCell } from './proof'
 
 const cell = generateBodySchema.pick({ template_id: true, inputs: true, expected_credits: true, pool_choice: true }).extend({
@@ -24,7 +24,9 @@ const cell = generateBodySchema.pick({ template_id: true, inputs: true, expected
 export const preflightSchema = z.object({ cells: z.array(cell).min(1).max(MAX_BATCH_SIZE) })
 type Selected = z.infer<typeof cell>
 
-function checkGrid(userId: string, cells: Selected[], promo: boolean) {
+// The grid's own checks, and the one pool the batch uses; null: a page from before 2051 that sends
+// no choice at all (each cell then takes the pool that page showed, see cellPools).
+export function checkGrid(userId: string, cells: Selected[]): CreditPool | null {
   if (cells.some(c => !isOwnInputKey(userId, c.input_key))) throw new AppError('INVALID_INPUT', 'Unknown upload')
   if (new Set(cells.map(c => JSON.stringify([c.template_id, c.input_key]))).size !== cells.length) {
     throw new AppError('INVALID_INPUT', 'Duplicate grid cell')
@@ -33,28 +35,30 @@ function checkGrid(userId: string, cells: Selected[], promo: boolean) {
   if (new Set(cells.map(c => c.inputs.aspect_ratio ?? 'original')).size > 1) {
     throw new AppError('INVALID_INPUT', 'Use one aspect ratio across the batch')
   }
-  // One pool per batch (2042): every cell carries the same choice, or none (an older page: the
-  // tier decides, 1996, and only an affiliate org's promotion share may pay a 1K cell, 2036).
-  const pools = new Set(cells.map(c => choicePool(c)))
+  // One pool per batch (2042). A batch never takes personal free credits (Owner 2026-12-01, 2051):
+  // the free pool ('free' / 'promo') is an org member's promotion share only.
+  if (cells.every(c => !c.pool_choice)) return null
+  const pools = new Set(cells.map(choicePool))
   if (pools.size > 1) throw new AppError('INVALID_INPUT', 'Use one kind of credits across the batch')
-  if (!promo && cells.some(c => !c.pool_choice && tierPool(c.inputs.resolution ?? '1k') === 'free')) {
-    throw new AppError('INVALID_INPUT', 'A batch is paid credits only: pick 2K or 4K')
-  }
+  return [...pools][0]!
 }
 
-// The pool a cell is paid from: its choice ('promo' is the free pool), else its tier's (1996).
-function choicePool(c: Selected): CreditPool {
-  if (c.pool_choice) return c.pool_choice === 'paid' ? 'paid' : 'free'
-  return tierPool(c.inputs.resolution ?? '1k')
+const choicePool = (c: Selected): CreditPool => (c.pool_choice === 'free' || c.pool_choice === 'promo' ? 'free' : 'paid')
+
+// Each cell's pool: the batch's choice, or for a page from before 2051 (no choice at all) the pool it
+// showed, as runGeneration will charge it (cell-pool.ts oldPagePool): a personal account's paid
+// credits; an org member's 1K from the promotion share, 2K / 4K from the paid share (2036 mixed them).
+export function cellPools(cells: readonly Selected[], pool: CreditPool | null, member: boolean): CreditPool[] {
+  return cells.map(c => pool ?? (oldPagePool(member, c.inputs.resolution) === 'promo' ? 'free' : 'paid'))
 }
 
-// What the batch needs from each pool against what the account can spend there: an active member
-// spends the org's shares only (§6.5, 1897), promotion as the free pool.
-function assertCovered(quotes: { pool: CreditPool; price: { expected_credits: number } }[], balance: Balance, offer: PoolChoiceOffer | null) {
+// What each pool's cells cost against what the account can spend there (readBatchBalance). Only an
+// active org member's batch may use the free pool (the org's promotion share).
+export function assertCovered(cells: { pool: CreditPool; credits: number }[], spend: BatchBalance) {
+  if (cells.some(c => c.pool === 'free') && !spend.member) throw new AppError('INVALID_INPUT', 'A batch is paid credits only')
   const need = { paid: 0, free: 0 }
-  for (const q of quotes) need[q.pool] += q.price.expected_credits
-  const have = offer ? orgBalance(offer) : balance
-  if (need.paid > have.paid || need.free > have.free) throw new AppError('CREDITS_INSUFFICIENT', 'Credits do not cover this batch')
+  for (const c of cells) need[c.pool] += c.credits
+  if (need.paid > spend.balance.paid || need.free > spend.balance.free) throw new AppError('CREDITS_INSUFFICIENT', 'Credits do not cover this batch')
 }
 
 function quote(userId: string, selected: Selected, template: Template, position: number,
@@ -69,7 +73,7 @@ function quote(userId: string, selected: Selected, template: Template, position:
   const inputs = validateGenerationInputs(template.fields, { ...req, imageCount: 1, aspects: allowedWebAspects(template.imageOptions, resolution) })
   if (inputs.aspectRatio !== (req.aspectRatio ?? 'original')) throw new AppError('INVALID_INPUT', 'Select a supported batch aspect ratio')
   const names = { position, photo_name: selected.photo_name, template_name: template.name }
-  return { toggles: JSON.stringify(inputs.toggles), pool: choicePool(selected),
+  return { toggles: JSON.stringify(inputs.toggles),
     price: { expected_credits, batch_cell: { ...names, signature: signCell(req, names) } } }
 }
 
@@ -99,20 +103,19 @@ async function quoteTemplate(db: SupabaseClient, userId: string, id: string, sel
 
 export async function preflightBatch(db: SupabaseClient, userId: string, cells: Selected[], provider: TemplateProvider) {
   const ids = [...new Set(cells.map(c => c.template_id))]
-  const [limits, promo] = await Promise.all([accountLimits(db, userId), readBatchPromoAllowed(db, userId)])
+  const limits = await accountLimits(db, userId)
   assertBatchAllowed(limits, cells.length, ids.length)
-  checkGrid(userId, cells, promo)
+  const pool = checkGrid(userId, cells)
   const batch = { batch_id: randomUUID(), batch_size: cells.length, batch_templates: ids.length }
   const selections = cells.map((selected, i) => ({ selected, position: i + 1 }))
-  const [groups, balance, offer] = await Promise.all([
+  const [groups, spend] = await Promise.all([
     Promise.all(ids.map(id => quoteTemplate(db, userId, id, selections.filter(c => c.selected.template_id === id), batch, provider))),
-    readBalance(db, userId),
-    readPoolChoiceOffer(db, userId),
+    readBalance(db, userId).then(own => readBatchBalance(db, userId, own)),
   ])
   await assertBatchRoutes(db, groups.flatMap(group => group.routes))
-  const quotes = groups.flatMap(group => group.quotes)
-  assertCovered(quotes, balance, offer)
-  const prices = quotes.map(q => q.price).sort((a, b) => a.batch_cell.position - b.batch_cell.position)
+  const prices = groups.flatMap(group => group.quotes).map(q => q.price).sort((a, b) => a.batch_cell.position - b.batch_cell.position)
+  const pools = cellPools(cells, pool, spend.member)
+  assertCovered(prices.map((p, i) => ({ pool: pools[i]!, credits: p.expected_credits })), spend)
   const total_credits = prices.reduce((sum, c) => sum + c.expected_credits, 0)
   return { ...batch, total_credits, cells: prices }
 }

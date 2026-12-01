@@ -39,7 +39,6 @@ function CellTierSheet({ draft, list }: { draft: MatrixDraft; list: ReviewList }
       description={`${cell.template.name}${row.photo.name ? ` · ${row.photo.name}` : ''}. ${t('tierHint')}`}
       choices={cell.tiers.map((tier) => ({ tier, credits: cell.template.creditsCost[tier] }))}
       current={cell.tier}
-      promo={draft.promo}
       others={others}
       removed={cell.removed}
       onPick={(tier, also) => {
@@ -67,7 +66,6 @@ function BatchTierSheet({ draft, list }: { draft: MatrixDraft; list: ReviewList 
       description={t('batchTierLine')}
       choices={draft.options.resolutions.map((tier) => ({ tier, credits: totals[tier] }))}
       current={draft.values.resolution}
-      promo={draft.promo}
       onPick={(tier) => {
         list.pickTier('batch', tier, false)
         close()
@@ -93,7 +91,6 @@ function SelectionTierSheet({ draft, list }: { draft: MatrixDraft; list: ReviewL
       description={t('bulkTierLine')}
       choices={tiers.map((tier) => ({ tier, credits: cost(tier) }))}
       current={single.size === 1 ? [...single][0]! : null}
-      promo={draft.promo}
       onPick={(tier) => {
         list.pickTier('selection', tier, false)
         close()

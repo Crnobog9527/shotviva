@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/core/ui/cn'
 
 import { BulkBar } from './bulk-bar'
-import { poolTotals } from './cell-choices'
+import { paidTotal } from './cell-choices'
 import { CheckBox, pressedOf } from './check-box'
 import { keptCells } from './matrix-state'
 import { ReviewGroupView } from './review-group'
@@ -51,7 +51,9 @@ export function ReviewListView({ draft, page = false }: { draft: MatrixDraft; pa
 
 function ReviewSummary({ draft, list }: { draft: MatrixDraft; list: ReviewList }) {
   const t = useTranslations('app.matrix.review')
-  const need = poolTotals(draft.cells)
+  const need = paidTotal(draft.cells)
+  // Only an org member's batch balance has a free pool (its promotion share, readBatchBalance).
+  const org = draft.balance.free > 0
   const b = (chunks: ReactNode) => <b className="font-mono font-medium text-foreground">{chunks}</b>
   const kept = keptCells(draft.cells)
   const tiers = new Set(kept.map((cell) => cell.tier))
@@ -59,9 +61,10 @@ function ReviewSummary({ draft, list }: { draft: MatrixDraft; list: ReviewList }
   return (
     <div className="hairline-lit flex flex-col gap-2.5 rounded-panel bg-card p-3 md:flex-row md:items-center md:pl-4">
       <p className="min-w-0 flex-1 text-caption text-muted-foreground">
-        <span className="block md:inline">{t.rich(draft.promo ? 'orgPaidLine' : 'paidLine', { b, need: need.paid, left: draft.balance.paid })}</span>
+        {/* An org member's batch may use either org share (2051); everyone else's paid credits only. */}
+        <span className="block md:inline">{t.rich(org ? 'needLine' : 'paidLine', { b, need, left: draft.balance.paid })}</span>
         <span className="max-md:hidden"> · </span>
-        <span className="block md:inline">{draft.promo ? t.rich('promoLine', { b, need: need.free, left: draft.balance.free }) : t('paidOnly')}</span>
+        <span className="block md:inline">{org ? t.rich('orgPools', { b, paid: draft.balance.paid, free: draft.balance.free }) : t('paidOnly')}</span>
       </p>
       {draft.options.resolutions.length > 1 && kept.length > 0 ? (
         <button type="button" onClick={() => list.setTierFor('batch')} className="press hairline inline-flex h-10 items-center justify-between gap-2 rounded-[14px] bg-wash pr-3 pl-3.5 text-caption font-semibold whitespace-nowrap">
