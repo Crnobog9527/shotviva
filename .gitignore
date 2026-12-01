@@ -63,3 +63,6 @@ supabase/.temp/
 # the pre-sized copies of public/{home,cases,intros,partners}: written by `pnpm images:presize`,
 # which `pnpm dev` and `pnpm build` run first (scripts/presize-public.ts)
 public/presized/
+
+# Python bytecode
+__pycache__/
