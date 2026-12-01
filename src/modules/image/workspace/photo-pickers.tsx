@@ -1,10 +1,11 @@
 'use client'
 
 import { useFormatter, useTranslations } from 'next-intl'
-import { useRef, type DragEvent } from 'react'
+import { useRef, type DragEvent, type RefObject } from 'react'
 
 import { UPLOAD_ACCEPT } from '@/core/storage/rules'
 
+import { opensPickerOnClick } from './drop-files'
 import { UPLOAD_FORMAT_NAMES, UPLOAD_MAX_MB } from './upload-formats'
 
 // Upload zone, empty (DESIGN §4.3 step 1, "Upload Zone"): a 16:9 viewfinder frame (B comp app.css
@@ -13,9 +14,10 @@ import { UPLOAD_FORMAT_NAMES, UPLOAD_MAX_MB } from './upload-formats'
 // "Choose from gallery" the library (no capture). No HEIC in accept: iOS converts to JPEG.
 // `multiple` (Pro and Max, T28) lets the gallery pick a batch; the camera always takes one.
 // Every picked file goes to onPick; the caller decides how many fit.
-export function PhotoPickers({ onPick, multiple = false }: { onPick(files: File[]): void; multiple?: boolean }) {
+export function PhotoPickers({ onPick, multiple = false, clickToPick = false }: { onPick(files: File[]): void; multiple?: boolean; clickToPick?: boolean }) {
   const t = useTranslations('app.workspace')
   const formats = t('formats', { formats: useFormatter().list(UPLOAD_FORMAT_NAMES, { type: 'disjunction' }), mb: UPLOAD_MAX_MB })
+  const gallery = useRef<HTMLInputElement>(null)
   const onDrop = (event: DragEvent) => {
     event.preventDefault()
     const files = Array.from(event.dataTransfer.files)
@@ -26,12 +28,13 @@ export function PhotoPickers({ onPick, multiple = false }: { onPick(files: File[
       <div
         onDragOver={(event) => event.preventDefault()}
         onDrop={onDrop}
-        className="viewfinder relative grid aspect-video place-content-center justify-items-center gap-2 rounded-button bg-background p-4 text-center shadow-[inset_0_0_0_1px_var(--input)]"
+        onClick={clickToPick ? () => { if (opensPickerOnClick(window.matchMedia('(pointer: fine)').matches)) gallery.current?.click() } : undefined}
+        className={`viewfinder relative grid aspect-video place-content-center justify-items-center gap-2 rounded-button bg-background p-4 text-center shadow-[inset_0_0_0_1px_var(--input)]${clickToPick ? ' md:cursor-pointer' : ''}`}
       >
         <b className="text-body leading-[1.2] font-semibold">{t(multiple ? 'addPhotos' : 'addPhoto')}</b>
         <span className="text-caption text-muted-foreground">{formats}</span>
       </div>
-      <PickButtons onPick={onPick} multiple={multiple} className="mt-3" />
+      <PickButtons onPick={onPick} multiple={multiple} galleryRef={gallery} className="mt-3" />
     </div>
   )
 }
@@ -39,10 +42,11 @@ export function PhotoPickers({ onPick, multiple = false }: { onPick(files: File[
 // "Take photo" and "Choose from gallery" with their hidden file inputs. Both quiet: the one
 // primary is Generate (B comp, round 2); side by side from md up. Also Make again's "original
 // isn't available" panel (T40).
-export function PickButtons({ onPick, multiple = false, className = '' }: { onPick(files: File[]): void; multiple?: boolean; className?: string }) {
+export function PickButtons({ onPick, multiple = false, galleryRef, className = '' }: { onPick(files: File[]): void; multiple?: boolean; galleryRef?: RefObject<HTMLInputElement | null>; className?: string }) {
   const t = useTranslations('app.workspace')
   const camera = useRef<HTMLInputElement>(null)
-  const gallery = useRef<HTMLInputElement>(null)
+  const own = useRef<HTMLInputElement>(null)
+  const gallery = galleryRef ?? own
   const take = (input: HTMLInputElement | null) => {
     const files = Array.from(input?.files ?? [])
     if (files.length) onPick(files)
