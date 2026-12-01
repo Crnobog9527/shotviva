@@ -45,7 +45,7 @@ export function MatrixForm({ draft, templates, browse, tier, page = false }: Pro
       <TemplatesBlock draft={draft} templates={templates} browse={browse} tier={tier} />
       <Section id="photo-h" title={t('workspace.yourPhotos')} aside={shown.length ? <Counter count={photos.photos.length} max={caps.cells} /> : null}>
         <BatchDrop room={caps.cells - photos.photos.length} max={caps.cells} onAdd={photos.add}>
-          {photos.photos.length ? <BatchPhotos photos={photos.photos} max={caps.cells} tier={tier} onAdd={photos.add} onRemove={photos.remove} /> : <PhotoPickers onPick={photos.add} multiple />}
+          {photos.photos.length ? <BatchPhotos photos={photos.photos} max={caps.cells} tier={tier} onAdd={photos.add} onRemove={photos.remove} /> : <PhotoPickers onPick={photos.add} multiple clickToPick />}
         </BatchDrop>
         {caps.templates === 1 && photos.photos.length >= caps.cells ? <MoreLocked tier={tier} tab="batch" /> : null}
       </Section>

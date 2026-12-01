@@ -21,3 +21,9 @@ export function sortDropped<T extends Dropped>(files: readonly T[], room: number
 export function carriesFiles(types: readonly string[] | undefined): boolean {
   return Array.from(types ?? []).includes('Files')
 }
+
+// Clicking the empty frame opens the picker only on a mouse (fine pointer): a phone tap on the
+// frame stays as it was, with its two buttons.
+export function opensPickerOnClick(finePointer: boolean): boolean {
+  return finePointer
+}

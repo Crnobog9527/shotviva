@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MAX_UPLOAD_BYTES } from '@/core/storage/rules'
 
-import { carriesFiles, sortDropped } from './drop-files'
+import { carriesFiles, opensPickerOnClick, sortDropped } from './drop-files'
 
 const file = (type: string, size = 1000) => ({ type, size })
 
@@ -49,5 +49,12 @@ describe('carriesFiles', () => {
     expect(carriesFiles(['Files'])).toBe(true)
     expect(carriesFiles(['text/plain', 'text/uri-list'])).toBe(false)
     expect(carriesFiles(undefined)).toBe(false)
+  })
+})
+
+describe('opensPickerOnClick', () => {
+  it('opens on a mouse, not on a touch screen', () => {
+    expect(opensPickerOnClick(true)).toBe(true)
+    expect(opensPickerOnClick(false)).toBe(false)
   })
 })

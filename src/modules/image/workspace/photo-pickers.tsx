@@ -5,6 +5,7 @@ import { useRef, type DragEvent, type RefObject } from 'react'
 
 import { UPLOAD_ACCEPT } from '@/core/storage/rules'
 
+import { opensPickerOnClick } from './drop-files'
 import { UPLOAD_FORMAT_NAMES, UPLOAD_MAX_MB } from './upload-formats'
 
 // Upload zone, empty (DESIGN §4.3 step 1, "Upload Zone"): a 16:9 viewfinder frame (B comp app.css
@@ -13,7 +14,7 @@ import { UPLOAD_FORMAT_NAMES, UPLOAD_MAX_MB } from './upload-formats'
 // "Choose from gallery" the library (no capture). No HEIC in accept: iOS converts to JPEG.
 // `multiple` (Pro and Max, T28) lets the gallery pick a batch; the camera always takes one.
 // Every picked file goes to onPick; the caller decides how many fit.
-export function PhotoPickers({ onPick, multiple = false }: { onPick(files: File[]): void; multiple?: boolean }) {
+export function PhotoPickers({ onPick, multiple = false, clickToPick = false }: { onPick(files: File[]): void; multiple?: boolean; clickToPick?: boolean }) {
   const t = useTranslations('app.workspace')
   const formats = t('formats', { formats: useFormatter().list(UPLOAD_FORMAT_NAMES, { type: 'disjunction' }), mb: UPLOAD_MAX_MB })
   const gallery = useRef<HTMLInputElement>(null)
@@ -27,8 +28,8 @@ export function PhotoPickers({ onPick, multiple = false }: { onPick(files: File[
       <div
         onDragOver={(event) => event.preventDefault()}
         onDrop={onDrop}
-        onClick={multiple ? () => gallery.current?.click() : undefined}
-        className={`viewfinder relative grid aspect-video place-content-center justify-items-center gap-2 rounded-button bg-background p-4 text-center shadow-[inset_0_0_0_1px_var(--input)]${multiple ? ' cursor-pointer' : ''}`}
+        onClick={clickToPick ? () => { if (opensPickerOnClick(window.matchMedia('(pointer: fine)').matches)) gallery.current?.click() } : undefined}
+        className={`viewfinder relative grid aspect-video place-content-center justify-items-center gap-2 rounded-button bg-background p-4 text-center shadow-[inset_0_0_0_1px_var(--input)]${clickToPick ? ' md:cursor-pointer' : ''}`}
       >
         <b className="text-body leading-[1.2] font-semibold">{t(multiple ? 'addPhotos' : 'addPhoto')}</b>
         <span className="text-caption text-muted-foreground">{formats}</span>
