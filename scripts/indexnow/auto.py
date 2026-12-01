@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import time
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -16,6 +17,9 @@ KEY_PATH = Path(__file__).resolve().parents[2] / 'public/indexnow-key.txt'
 STATE_PATH = Path(os.environ.get('INDEXNOW_STATE', '.indexnow-state/pages.json'))
 NS = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
 AGENT = 'Mozilla/5.0 (compatible; ShotvivaIndexBot/1.0; +https://shotviva.com/)'
+# Without a saved snapshot (first run, or GitHub evicted the cache) only pages whose sitemap lastmod
+# is this recent are sent; resending every unchanged URL tells IndexNow nothing and wastes its trust.
+BASELINE_DAYS = 2
 
 
 def read_url(url, data=None):
@@ -119,14 +123,29 @@ def page_hash(html, lastmod=''):
     return hashlib.sha256(json.dumps([lastmod, sorted(content.parts)], ensure_ascii=False).encode()).hexdigest()
 
 
+def recently_modified(lastmod, today=None):
+    try:
+        day = date.fromisoformat(lastmod[:10])
+    except ValueError:
+        return False
+    today = today or datetime.now(timezone.utc).date()
+    return day >= today - timedelta(days=BASELINE_DAYS)
+
+
 def main():
     key = KEY_PATH.read_text().strip()
     _, hosted_key = read_url(ORIGIN + '/indexnow-key.txt')
     if hosted_key.decode().strip() != key:
         raise ValueError('Production IndexNow key does not match')
-    previous = json.loads(STATE_PATH.read_text()) if STATE_PATH.exists() else {}
-    current = {url: page_hash(read_url(url)[1], lastmod) for url, lastmod in sitemap_urls().items()}
-    changed = [url for url, digest in current.items() if previous.get(url) != digest]
+    baseline = not STATE_PATH.exists()
+    previous = {} if baseline else json.loads(STATE_PATH.read_text())
+    lastmods = sitemap_urls()
+    current = {url: page_hash(read_url(url)[1], lastmod) for url, lastmod in lastmods.items()}
+    if baseline:
+        print('No saved snapshot; only pages with a recent sitemap lastmod count as changed')
+        changed = [url for url in current if recently_modified(lastmods[url])]
+    else:
+        changed = [url for url, digest in current.items() if previous.get(url) != digest]
     if changed:
         payload = json.dumps({'host': 'shotviva.com', 'key': key, 'keyLocation': ORIGIN + '/indexnow-key.txt', 'urlList': changed}).encode()
         status, _ = read_url('https://api.indexnow.org/indexnow', payload)
