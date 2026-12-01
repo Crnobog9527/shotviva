@@ -23,6 +23,8 @@ comment on table public.job_compensations is
 
 alter table public.job_compensations enable row level security;
 revoke all on table public.job_compensations from anon, authenticated;
+-- The admin lists read it (embedded in the jobs read); only admin_compensate_job writes it.
+grant select on table public.job_compensations to service_role;
 
 -- Every compensation made so far: its ledger row's key is exactly 'comp:' || job id (compensate.ts,
 -- T25), and the job must still exist. The key is unique, so this matches each job at most once.
