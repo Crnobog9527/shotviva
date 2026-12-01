@@ -19,7 +19,7 @@ import { jobColumns, jobRowSchema, toJob, type AdminJob } from './job-row'
 export type { AdminJob } from './job-row'
 
 // Who `user` means: no filter, these ids, or nobody (nothing matched).
-type UserScope = { ids: string[] | null; tooMany: boolean }
+export type UserScope = { ids: string[] | null; tooMany: boolean }
 
 const FULL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // admin_list_users answers one page of 50: a fragment matching more is narrowed to those.
@@ -34,13 +34,13 @@ export async function resolveUserScope(db: SupabaseClient, user: string | undefi
   return { ids: found.rows.map((row) => row.id), tooMany: found.total > found.rows.length }
 }
 
-function baseQuery(db: SupabaseClient, filters: JobFilters) {
+function baseQuery(db: SupabaseClient, filters: JobFilters, size: number) {
   return db
     .from('generation_jobs')
     .select(jobColumns(filters.comp === 'yes'))
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
-    .limit(PAGE_SIZE + 1)
+    .limit(size + 1)
 }
 
 type Query = ReturnType<typeof baseQuery>
@@ -70,15 +70,17 @@ function filtered(query: Query, filters: JobFilters, ref: string | null, users: 
 export type JobsPage = Page<AdminJob> & { userTooMany?: boolean }
 
 // A reference typed with the wrong shape (too short, not hex), or a user nobody matches, finds
-// nothing; the filter bar says why.
-export async function listJobs(db: SupabaseClient, filters: JobFilters): Promise<JobsPage> {
+// nothing; the filter bar says why. `scope`: the user search already resolved (the page shares it
+// with the summary); `size`: rows a page (the CSV export reads bigger pages).
+export async function listJobs(db: SupabaseClient, filters: JobFilters, opts: { scope?: UserScope; size?: number } = {}): Promise<JobsPage> {
   const { ref, invalid } = refFilter(filters)
   if (invalid) return { items: [], nextCursor: null }
-  const scope = await resolveUserScope(db, filters.user)
+  const scope = opts.scope ?? (await resolveUserScope(db, filters.user))
   if (scope.ids?.length === 0) return { items: [], nextCursor: null }
-  const { data, error } = await filtered(baseQuery(db, filters), filters, ref, scope.ids)
+  const size = opts.size ?? PAGE_SIZE
+  const { data, error } = await filtered(baseQuery(db, filters, size), filters, ref, scope.ids)
   if (error) throw new AppError('INTERNAL', 'generation_jobs list failed', { cause: new Error(error.message) })
-  const page = toPage(jobRowSchema.array().parse(data), toJob)
+  const page = toPage(jobRowSchema.array().parse(data), toJob, size)
   const items = await withAdmins(db, await withRefs(db, page.items))
   return { ...page, items, ...(scope.tooMany ? { userTooMany: true } : {}) }
 }
