@@ -17,7 +17,7 @@ const detail = z.object({
   window_start: z.string().optional(),
   window_end: z.string().optional(),
 })
-const sheet = z.object({
+export const promoSheetSchema = z.object({
   id: z.coerce.string(),
   org_id: z.uuid(),
   period: z.string(),
@@ -44,19 +44,11 @@ const sheet = z.object({
   void_reason: z.string().nullable(),
   orgs: z.object({ name: z.string() }).nullable(),
 })
-export type PromoSheet = z.infer<typeof sheet>
+export type PromoSheet = z.infer<typeof promoSheetSchema>
 
-const SHEET_COLUMNS =
+export const SHEET_COLUMNS =
   'id,org_id,period,status,recipient_user_id,base,bonus,raw_credits,counted_credits,customer_cap,customers,capped_customers,' +
   'clawback_owed,clawback_applied,total,detail,fingerprint,computed_at,expires_at,decided_at,decision_note,expired_credits,voided_at,void_reason,orgs(name)'
-
-/** The latest sheets, newest month first (partner_promo_grants_list_idx); two partners × a year fits. */
-export async function promoSheets(db: SupabaseClient, limit = 30): Promise<PromoSheet[]> {
-  const rows = checked(
-    await db.from('partner_promo_grants').select(SHEET_COLUMNS).order('period', { ascending: false }).order('id', { ascending: false }).limit(limit),
-  )
-  return z.array(sheet).parse(rows)
-}
 
 /** Sheets waiting for a decision whose month is not over (partner_promo_grants_pending_idx): the badge. */
 export async function pendingPromoCount(db: SupabaseClient, now = new Date()): Promise<number> {

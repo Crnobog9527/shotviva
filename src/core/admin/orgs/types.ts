@@ -19,7 +19,11 @@ export type OrgRow = {
   affiliateLevels: 1 | 2
   // Extra free credits for a new level-1 customer of the org (0 = off).
   signupBonusCredits: number
+  // The two org balances (migration 1890): paid credits, and promotion credits from the monthly
+  // channel partner grants and top-ups, which expire at promoExpiresAt (null: no live month).
   poolCredits: number
+  promoPoolCredits: number
+  promoExpiresAt: string | null
   adminNote: string | null
   createdAt: string
   updatedAt: string
@@ -56,6 +60,7 @@ export type MemberRow = {
   role: 'owner' | 'member'
   monthlyAllowance: number
   heldCredits: number
+  heldPromoCredits: number
   status: 'active' | 'removed'
   joinedAt: string
 }

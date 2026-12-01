@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import type { PromoPartner, PromoSheet } from './promo-read'
-import { PromoSheetCard } from './promo-sheet'
+import { PromoSheetDetail } from './promo-sheet'
 import { TOPUP_COPY as T } from './promo-topup-copy'
 import type { PromoTopup } from './promo-topup-read'
 import { PromoTopups } from './promo-topups-view'
@@ -52,7 +52,7 @@ it('counts a sheet only once it is granted, and offers no form to a non-partner 
 })
 
 it('adds the top-ups of its month to a sheet', () => {
-  const html = renderToStaticMarkup(createElement(PromoSheetCard, { sheet, topups: 7500, action: vi.fn(), now: new Date('2026-12-05T00:00:00Z') }))
+  const html = renderToStaticMarkup(createElement(PromoSheetDetail, { sheet, topups: 7500, action: vi.fn(), now: new Date('2026-12-05T00:00:00Z') }))
   expect(html).toContain(T.sheetMonthTotal)
   expect(html).toContain('17,500')
 })

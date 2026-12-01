@@ -8,7 +8,7 @@ import { createAdminSupabase, createServerSupabase, requireApiUser } from '@/cor
 import { AppError, toAppError } from '@/core/errors'
 import { GALLERY_CACHE_TAG } from '@/core/gallery/cache'
 import { currentLocale, localized } from '@/core/i18n/server'
-import { deleteOwnWork, deleteOwnWorks } from '@/core/jobs'
+import { deleteOwnWork, deleteOwnWorks, setJobVisibility } from '@/core/jobs'
 import { logger } from '@/core/logger'
 import { r2Store } from '@/core/storage'
 import { loadAgainContext, type AgainContext, type BulkDeleteResult } from '@/modules/image'
@@ -37,6 +37,25 @@ export async function deleteWorkAction(jobId: string): Promise<{ failed: 'runnin
   revalidatePath('/[locale]/photos', 'layout')
   // Replace: the viewer pushed the work's address, and Back must not land on a deleted work.
   redirect(await localized('/photos?deleted=1'), RedirectType.replace)
+}
+
+// 「设为私密」 (Owner 2026-11-29, ARCHITECTURE §6.2「私密开关」): one way only, so this only ever asks
+// for 'private'. set_job_visibility checks ownership and refuses a free work that is not unlocked
+// (FREE_WORK_PUBLIC → FORBIDDEN). The gallery's cached pages drop the work at once; its image at
+// the old address may stay in the CDN for at most its s-maxage (10 minutes, §9 第 6 条).
+export async function makeWorkPrivateAction(jobId: string): Promise<{ failed: 'free' | 'error' } | undefined> {
+  try {
+    const user = await requireApiUser()
+    if (!z.uuid().safeParse(jobId).success) throw new AppError('NOT_FOUND', 'Not a job id')
+    await setJobVisibility(createAdminSupabase(), { jobId, userId: user.id, visibility: 'private' })
+  } catch (error) {
+    const appError = toAppError(error)
+    if (appError.code === 'FORBIDDEN') return { failed: 'free' }
+    if (appError.code !== 'NOT_FOUND') logger.error('photos.make_private.failed', { jobId, error: appError.cause ?? appError })
+    return { failed: 'error' }
+  }
+  updateTag(GALLERY_CACHE_TAG)
+  revalidatePath('/[locale]/photos', 'layout')
 }
 
 // Delete the works picked on Photos (作品页改版 PR④): at most 30 at once, each through the same

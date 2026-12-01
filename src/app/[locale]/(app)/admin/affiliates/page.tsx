@@ -5,7 +5,7 @@ import { isAffiliateEnabled } from '@/core/affiliate/feature'
 import { AffiliateSwitchCard } from '@/core/affiliate/switch-card'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { latestAffiliateTermsVersion } from '@/site/content/affiliate-terms'
-import { saveAffiliate, saveAffiliateSwitchAction } from './actions'
+import { batchPromoAction, saveAffiliate, saveAffiliateSwitchAction } from './actions'
 
 export const instant = false
 export const metadata = { title: COPY.title }
@@ -19,5 +19,5 @@ export default async function AffiliatesPage({ searchParams }: PageProps<'/[loca
   const enabled = await isAffiliateEnabled()
   const master = <AffiliateSwitchCard enabled={enabled} save={saveAffiliateSwitchAction} />
   if (!enabled) return <AdminPage title={COPY.title}>{master}</AdminPage>
-  return <AffiliateAdminView db={createAdminSupabase()} filters={parsed.data} action={saveAffiliate} actor={admin.id} latestTerms={latestAffiliateTermsVersion()} master={master} />
+  return <AffiliateAdminView db={createAdminSupabase()} filters={parsed.data} action={saveAffiliate} promoBatch={batchPromoAction} actor={admin.id} latestTerms={latestAffiliateTermsVersion()} master={master} />
 }

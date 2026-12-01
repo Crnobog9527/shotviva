@@ -3,6 +3,7 @@ import { AdminPage } from '@/core/admin'
 import { COPY } from './copy'
 import { FeesView } from './payment-fees-view'
 import { PromoView } from './promo-view'
+import type { BatchAction } from './promo-table/types'
 import { pendingPromoCount } from './promo-read'
 import { CommissionsView, PayoutsView } from './financial-view'
 import { MembersView, type ViewProps } from './members-view'
@@ -11,7 +12,7 @@ import { LinkTo } from './parts'
 import { tabs } from './query'
 
 // master: the program's on/off switch, shown above the tabs.
-type Props = ViewProps & { actor: string; master?: ReactNode }
+type Props = ViewProps & { actor: string; master?: ReactNode; promoBatch: BatchAction }
 const VIEWS: Record<Props['filters']['tab'], (props: Props) => ReactNode> = {
   overview: (p) => <OverviewView {...p} />,
   applications: (p) => <MembersView {...p} />,
@@ -21,7 +22,7 @@ const VIEWS: Record<Props['filters']['tab'], (props: Props) => ReactNode> = {
   attribution: (p) => <AttributionView {...p} />,
   settings: (p) => <SettingsView {...p} />,
   fees: (p) => <FeesView {...p} />,
-  promo: (p) => <PromoView {...p} />,
+  promo: (p) => <PromoView {...p} batch={p.promoBatch} />,
   errors: (p) => <ErrorsView {...p} />,
 }
 // The promo tab carries the number of grant sheets waiting for a confirm (0 hides it).

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { formatBeijing } from '@/core/admin/shell'
 import { UserLink } from '@/core/admin/users-ui'
-import { Badge } from '@/core/ui/badge'
 import { Input } from '@/core/ui/input'
 import { MutationForm, type SaveAction } from './form'
 import { GridTable, Hidden } from './parts'
@@ -9,7 +8,7 @@ import { PROMO_COPY as P } from './promo-copy'
 import type { PromoSheet } from './promo-read'
 import { TOPUP_COPY as T } from './promo-topup-copy'
 
-// One monthly grant sheet (ARCHITECTURE §6.5 渠道商推广积分): every number the grant is made of, the
+// One monthly grant sheet in full (ARCHITECTURE §6.5 渠道商推广积分): every number the grant is made of, the
 // per-customer breakdown and, while it is pending and its month not over, the three decisions.
 
 const n = (value: number) => value.toLocaleString('zh-CN')
@@ -123,29 +122,18 @@ function VoidForm({ s, action }: { s: PromoSheet; action: SaveAction }) {
   )
 }
 
-function Header({ s }: { s: PromoSheet }) {
-  return (
-    <header className="flex flex-wrap items-center gap-2">
-      <h3 className="font-semibold">{s.orgs?.name ?? short(s.org_id)}</h3>
-      <span className="text-sm text-muted-foreground">{P.period(s.period)}</span>
-      <Badge variant={s.status === 'pending' ? 'default' : 'outline'}>{P.status[s.status] ?? s.status}</Badge>
-      {s.voided_at && <Badge variant="destructive">{P.voided}</Badge>}
-    </header>
-  )
-}
-
 type CardProps = { sheet: PromoSheet; topups?: number; action: SaveAction; now: Date }
 
-export function PromoSheetCard({ sheet: s, topups = 0, action, now }: CardProps) {
+/** Everything a sheet is made of and its single-sheet decisions: the table's expanded row. */
+export function PromoSheetDetail({ sheet: s, topups = 0, action, now }: CardProps) {
   const open = s.status === 'pending' && new Date(s.expires_at) > now
   const voidable = s.status === 'granted' && !s.voided_at && s.expired_credits === null
   return (
-    <article className="grid gap-4 rounded-lg border p-4">
-      <Header s={s} />
+    <div className="grid min-w-0 gap-4">
       <Numbers s={s} topups={topups} now={now} />
       <Breakdown s={s} />
       {open && <Decisions s={s} action={action} />}
       {voidable && <VoidForm s={s} action={action} />}
-    </article>
+    </div>
   )
 }
