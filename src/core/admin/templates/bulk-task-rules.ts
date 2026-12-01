@@ -1,14 +1,15 @@
 import { z } from 'zod'
+import { BULK_MAX } from './bulk-limit'
 
 // The batch actions that go template by template through each one's own audited path (删除,
 // 售卖, 系列, 复制): which went through and which were skipped, with the reason in Chinese.
 export type BulkTaskOutcome = { done: string[]; skipped: { id: string; reason: string }[] }
 
-// 200 covers the whole catalogue many times over, as for 批量上架 (T60).
+// At most BULK_MAX templates, as for 批量上架 (T60); the bulk bar stops a larger selection.
 export const idsSchema = z
   .array(z.string().min(1).max(64))
   .min(1)
-  .max(200)
+  .max(BULK_MAX)
   .refine(ids => new Set(ids).size === ids.length, 'ids must be unique')
 
 // 删除 is offered for unpublished, non-built-in templates only (1401). The bar says up front how

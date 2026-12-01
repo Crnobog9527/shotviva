@@ -12,6 +12,7 @@ import { creditsBelowFloor, promptInputSchema, slotFloorFactor, slotSurfaceProbl
 import { describeBlockers, planActiveChange, type ActiveChangeOutcome } from './publish-rules'
 import * as repo from './repository'
 import type { SaveTemplatePayload } from './types'
+import { BULK_MAX } from './bulk-limit'
 
 // Validation and business rules for the admin page. Callers pass a service-role client and
 // the admin's id, after requireAdmin(); the repository never sees unvalidated input.
@@ -91,12 +92,12 @@ async function saveLegacyTemplate(client: SupabaseClient, template: z.infer<type
 }
 
 // The 上架 switch and the bulk bar (T60) share this one path: same rules, same log line, same
-// single write. 200 covers the whole catalogue many times over.
+// single write, at most BULK_MAX templates (the bulk bar stops a larger selection).
 const setActiveSchema = z.object({
   ids: z
     .array(z.string().min(1).max(64))
     .min(1)
-    .max(200)
+    .max(BULK_MAX)
     .refine((ids) => new Set(ids).size === ids.length, 'ids must be unique'),
   active: z.boolean(),
   reason: z.string().trim().max(500).optional(),
