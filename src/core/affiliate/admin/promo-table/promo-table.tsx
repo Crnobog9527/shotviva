@@ -46,7 +46,7 @@ export function PromoTable({ rows, batch, empty }: { rows: PromoRow[]; batch: Ba
     <div className="grid min-w-0 gap-3">
       {chosen.length > 0 && <SelectionBar rows={chosen} onClear={() => selected.replace([])} onRun={(mode) => setRun({ mode, rows: mode === 'confirm' ? chosen.filter((r) => r.open) : chosen })} />}
       {rows.length === 0 ? <p className="rounded border border-dashed p-4 text-muted-foreground">{empty}</p> : (
-      <div className="max-w-full min-w-0 overflow-x-auto rounded border">
+      <div className="relative max-w-full min-w-0 overflow-x-auto rounded border">
         <table className="w-full text-left text-sm">
           <thead className="bg-muted">
             <tr>
