@@ -1,37 +1,20 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
-
 import { Button } from '@/core/ui/button'
 import { Input } from '@/core/ui/input'
 
 import { JOBS_COPY } from './copy'
+import { Field, Options, SELECT } from './filter-fields'
 import { refFilter, type JobFilters } from './filters'
 
 const COPY = JOBS_COPY.filters
-// w-full + min-w-0: a native select is as wide as its longest option unless told to fill its
-// grid cell, which is how the template names ran under the model field (T78).
-const SELECT = 'h-9 w-full min-w-0 truncate rounded-md border border-input bg-transparent px-3 text-base md:text-sm dark:bg-input/30'
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="grid min-w-0 gap-1 text-sm">
-      <span className="font-medium">{label}</span>
-      {children}
-    </label>
-  )
-}
+const KEPT = ['user', 'pool', 'comp', 'error'] as const
 
-function Options({ entries }: { entries: [string, string][] }) {
-  return (
-    <>
-      <option value="">{COPY.any}</option>
-      {entries.map(([value, label]) => (
-        <option key={value} value={value}>
-          {label}
-        </option>
-      ))}
-    </>
-  )
+// The template filter is a substring (the user history types one, e.g. 'hotpot'); one that is not
+// a whole template id gets its own option, so submitting the bar keeps it instead of dropping it.
+function templateEntries(templates: { id: string; name: string }[], current: string | undefined): [string, string][] {
+  const entries: [string, string][] = templates.map((t) => [t.id, t.name])
+  return current && !templates.some((t) => t.id === current) ? [[current, `包含「${current}」`], ...entries] : entries
 }
 
 // A reference number or any 6+ character prefix of the job id (T78).
@@ -59,6 +42,8 @@ export function JobsFilters({ filters, templates }: { filters: JobFilters; templ
   const badRef = refFilter(filters).invalid
   return (
     <form action="/admin/jobs" className="grid grid-cols-2 items-end gap-3 md:grid-cols-4 2xl:grid-cols-8">
+      {/* Filters this bar has no field for yet (the user history's link sets them): kept on submit. */}
+      {KEPT.map((key) => (filters[key] ? <input key={key} type="hidden" name={key} value={filters[key]} /> : null))}
       <RefField value={filters.ref} invalid={badRef} />
       <Field label={COPY.status}>
         <select name="status" defaultValue={filters.status ?? ''} className={SELECT}>
@@ -67,7 +52,7 @@ export function JobsFilters({ filters, templates }: { filters: JobFilters; templ
       </Field>
       <Field label={COPY.template}>
         <select name="template" defaultValue={filters.template ?? ''} className={SELECT}>
-          <Options entries={templates.map((t) => [t.id, t.name])} />
+          <Options entries={templateEntries(templates, filters.template)} />
         </select>
       </Field>
       <Field label={COPY.model}>

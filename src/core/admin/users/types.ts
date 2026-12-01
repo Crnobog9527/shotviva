@@ -1,5 +1,4 @@
 import type { Enrollment } from '@/core/affiliate/enrollment'
-import type { JobToggle } from '../jobs/job-toggles-row'
 import type { UserReferrer } from './list-types'
 
 // /admin/users data shapes (ARCHITECTURE §10). credits = paid pool, freeCredits = free pool.
@@ -12,20 +11,6 @@ export type LedgerEntry = {
   delta: number
   balanceAfter: number
   reason: string
-}
-
-export type UserJob = {
-  id: string
-  createdAt: string
-  templateId: string
-  status: 'running' | 'succeeded' | 'failed'
-  creditsCost: number
-  creditPool: 'free' | 'paid'
-  errorCode: string | null
-  // The user deleted this work (T41).
-  deletedByUser: boolean
-  // Template toggles as chosen (T89), shown like 出图记录.
-  toggles: JobToggle[]
 }
 
 export type UserDetail = {
@@ -44,4 +29,3 @@ export type UserDetail = {
   signupIp: string | null
 }
 
-export const RECENT_JOBS = 10

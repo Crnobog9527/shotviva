@@ -30,6 +30,9 @@ export const SUPPORT_COPY = {
     confirm: '确认补偿',
     done: '已补偿',
     already: '这一单已经补偿过了，没有重复发放。',
+    compensated: '已补偿',
+    orgPaid: '企业作品',
+    orgPaidHint: '企业积分支付的作品，不补偿到成员自己的余额',
   },
   view: {
     button: '查看',

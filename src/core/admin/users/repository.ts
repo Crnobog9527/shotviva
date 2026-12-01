@@ -7,11 +7,10 @@ import { enrollmentRow } from '@/core/affiliate/enrollment'
 import { AppError } from '@/core/errors'
 
 import { afterCursor, decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import { TOGGLE_COLUMNS, toggleColumnsSchema, toJobToggles } from '../jobs/job-toggles-row'
-import { RECENT_JOBS, type LedgerEntry, type UserDetail, type UserJob } from './types'
+import type { LedgerEntry, UserDetail } from './types'
 
 // Reads for the user detail (T77: a dialog), service-role client only. Indexes: profiles primary
-// key; credit_ledger_user_id_created_at_idx; generation_jobs_user_id_created_at_idx.
+// key; credit_ledger_user_id_created_at_idx. The user's jobs are 出图记录's own read (jobs/repository).
 
 const fail = (what: string, error: { message: string }): never => {
   throw new AppError('INTERNAL', `admin users ${what} failed`, { cause: new Error(error.message) })
@@ -92,50 +91,4 @@ export async function ledgerPage(db: SupabaseClient, userId: string, cursor?: st
     balanceAfter: row.balance_after,
     reason: row.reason,
   }))
-}
-
-const jobRow = z.object({
-  id: z.uuid(),
-  created_at: z.string(),
-  template_id: z.string(),
-  status: z.enum(['running', 'succeeded', 'failed']),
-  credits_cost: z.number(),
-  credit_pool: z.enum(['free', 'paid']),
-  error_code: z.string().nullable(),
-  deleted_at: z.string().nullable().optional(),
-  ...toggleColumnsSchema,
-})
-
-const JOB_COLUMNS = `id, created_at, template_id, status, credits_cost, credit_pool, error_code, deleted_at, ${TOGGLE_COLUMNS}`
-
-const toUserJob = (row: z.infer<typeof jobRow>): UserJob => ({
-  id: row.id,
-  createdAt: row.created_at,
-  templateId: row.template_id,
-  status: row.status,
-  creditsCost: row.credits_cost,
-  creditPool: row.credit_pool,
-  errorCode: row.error_code,
-  deletedByUser: Boolean(row.deleted_at),
-  toggles: toJobToggles(row),
-})
-
-// The job a lookup landed on (?job=), by primary key, and only if it belongs to this user.
-async function focusedJob(db: SupabaseClient, userId: string, jobId: string | null | undefined): Promise<UserJob | null> {
-  if (!jobId || !isUuid(jobId)) return null
-  const { data, error } = await db.from('generation_jobs').select(JOB_COLUMNS).eq('id', jobId).eq('user_id', userId).maybeSingle()
-  if (error) fail('job', error)
-  return data ? toUserJob(jobRow.parse(data)) : null
-}
-
-// The recent jobs, plus the focused job on top when it is older than those.
-export async function recentJobs(db: SupabaseClient, userId: string, focusJobId?: string | null): Promise<UserJob[]> {
-  if (!isUuid(userId)) return []
-  const [recent, focus] = await Promise.all([
-    db.from('generation_jobs').select(JOB_COLUMNS).eq('user_id', userId).order('created_at', { ascending: false }).limit(RECENT_JOBS),
-    focusedJob(db, userId, focusJobId),
-  ])
-  if (recent.error) fail('jobs', recent.error)
-  const jobs = jobRow.array().parse(recent.data).map(toUserJob)
-  return focus && !jobs.some((job) => job.id === focus.id) ? [focus, ...jobs] : jobs
 }

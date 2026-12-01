@@ -9,13 +9,14 @@ import type { JobSupportActions } from '../support-ui'
 import type { ActionValue } from '../templates/types'
 import { USERS_COPY } from './copy'
 import { useUserDetail, type UserDetailLoader } from './use-user-detail'
+import type { UserJobsLoader } from './use-user-jobs'
 import type { UserAdminActions } from './user-actions'
 import { UserDetailView } from './user-detail'
 import { UserDialogHeader } from './user-dialog-header'
 
 const COPY = USERS_COPY.dialog
 
-export type UserDialogActions = { load: UserDetailLoader; user: UserAdminActions; jobs: JobSupportActions }
+export type UserDialogActions = { load: UserDetailLoader; user: UserAdminActions; jobs: JobSupportActions; history: UserJobsLoader }
 
 type Props = { userId: string; jobId: string | null; actions: UserDialogActions; stripeLive: boolean; onClose: () => void }
 
@@ -57,7 +58,7 @@ export function UserDetailDialog({ userId, jobId, actions, stripeLive, onClose }
             <UserDetailView
               data={detail.data}
               actions={userActions}
-              support={{ stripeLive, jobActions, focusJobId: jobId }}
+              support={{ stripeLive, jobActions, history: actions.history, focusJobId: jobId }}
               onLedgerPage={detail.setCursor}
               onCodesPage={detail.setCodesCursor}
             />

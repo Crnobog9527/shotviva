@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { Button } from '@/core/ui/button'
 
@@ -16,10 +16,19 @@ export type JobSupportActions = {
   compensate: (input: { jobId: string }) => Promise<ActionValue<{ applied: boolean }>>
 }
 
-export type SupportJob = { id: string; status: 'running' | 'succeeded' | 'failed'; creditsCost: number; creditPool: 'free' | 'paid' }
+// compensated: a job_compensations row exists (2047); orgPaid: 企业作品, never compensated.
+export type SupportJob = {
+  id: string
+  status: 'running' | 'succeeded' | 'failed'
+  creditsCost: number
+  creditPool: 'free' | 'paid'
+  compensated?: boolean
+  orgPaid?: boolean
+}
 
 // Per-job buttons for the jobs list and the user detail: view the work (writes view_work to
-// the audit log on the server) and, for a succeeded job, compensate it once.
+// the audit log on the server) and, for a succeeded job, compensate it once: a compensated job
+// shows 已补偿 instead of the button (the database refuses a second payout anyway).
 // Without `compensate` only 查看 is offered (企业作品: compensating would credit the member's own
 // balance for credits the org paid).
 export function JobActions({ job, actions }: { job: SupportJob; actions: Pick<JobSupportActions, 'view'> & Partial<Pick<JobSupportActions, 'compensate'>> }) {
@@ -41,18 +50,20 @@ export function JobActions({ job, actions }: { job: SupportJob; actions: Pick<Jo
       <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => actions.view({ jobId: job.id }), setLinks)}>
         {SUPPORT_COPY.view.button}
       </Button>
-      {job.status === 'succeeded' && compensateAction ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            clearError()
-            setOpen('compensate')
-          }}
-        >
-          {SUPPORT_COPY.compensate.button}
-        </Button>
-      ) : null}
+      <CompensateSlot job={job} done={notice === SUPPORT_COPY.compensate.done || notice === SUPPORT_COPY.compensate.already}>
+        {compensateAction ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              clearError()
+              setOpen('compensate')
+            }}
+          >
+            {SUPPORT_COPY.compensate.button}
+          </Button>
+        ) : null}
+      </CompensateSlot>
       {notice ? <span className="text-xs text-success">{notice}</span> : null}
       {error && open === null ? <span className="text-xs text-destructive">{error}</span> : null}
       {open === 'compensate' ? (
@@ -69,4 +80,19 @@ export function JobActions({ job, actions }: { job: SupportJob; actions: Pick<Jo
       {links ? <WorkDialog links={links} onClose={() => setLinks(null)} /> : null}
     </div>
   )
+}
+
+// What sits where 补偿 goes: nothing for a job that did not succeed, 已补偿 once paid (or right
+// after this click, before the list reloads), 企业作品 for an org-paid job, else the button.
+function CompensateSlot({ job, done, children }: { job: SupportJob; done: boolean; children: ReactNode }) {
+  if (job.status !== 'succeeded') return null
+  if (job.compensated || done) return <span className="px-2 text-xs text-muted-foreground">{SUPPORT_COPY.compensate.compensated}</span>
+  if (job.orgPaid) {
+    return (
+      <span className="px-2 text-xs text-muted-foreground" title={SUPPORT_COPY.compensate.orgPaidHint}>
+        {SUPPORT_COPY.compensate.orgPaid}
+      </span>
+    )
+  }
+  return children
 }

@@ -13,7 +13,7 @@ import { openTicketCount } from '@/core/support'
 import { isWishlistEnabled } from '@/core/wishlist'
 import { site } from '@/site/site.config'
 
-import { compensateJobAction, viewWorkAction } from './jobs/actions'
+import { compensateJobAction, listUserJobsAction, viewWorkAction } from './jobs/actions'
 import { adjustCreditsAction, banUserAction, bindPartnerAction, searchPartnersAction, unbanUserAction, userDetailAction } from './users/actions'
 
 // One admin gate for every /admin/* route (T23). The proxy already answers non-admins with a
@@ -69,6 +69,7 @@ const userDialogActions = {
   load: userDetailAction,
   user: { adjust: adjustCreditsAction, ban: banUserAction, unban: unbanUserAction, bind: bindPartnerAction, searchPartners: searchPartnersAction },
   jobs: { view: viewWorkAction, compensate: compensateJobAction },
+  history: listUserJobsAction,
 }
 
 export default async function AdminLayout({ children }: LayoutProps<'/[locale]/admin'>) {
