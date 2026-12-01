@@ -51,6 +51,19 @@ export function defaultTier<T extends string>(balance: Balance, costs: Partial<R
   return (['2k', '1k'] as T[]).find(fits) ?? null
 }
 
+// The tier a form without a tier picker starts on (the home bar, the poster editor's first tier),
+// on the pages that send a pool choice: defaultTier's pick when it has one, so the tier that moves
+// revenue stays where the workspace puts it; else the first offered tier, 2K first, that some pool
+// covers whole (a free-only account on a template that sells no 1K gets 2K on its free credits,
+// 2042), else null (the caller keeps its own default and Generate shows the shortfall).
+export function startTier<T extends string>(balance: Balance, costs: Partial<Record<T, number>>, tiers: readonly T[]): T | null {
+  const covered = (tier: T) => {
+    const cost = costs[tier]
+    return tiers.includes(tier) && cost !== undefined && coveringPools(balance, cost).length > 0
+  }
+  return defaultTier(balance, costs, tiers) ?? (['2k', '1k', '4k'] as T[]).find(covered) ?? null
+}
+
 // 在职成员只用企业积分 (ARCHITECTURE §6.5): an active org member pays only with the org's shares.
 // 'promo' is the free pool (a free work), 'paid' the paid pool.
 export type PoolChoice = 'paid' | 'promo'

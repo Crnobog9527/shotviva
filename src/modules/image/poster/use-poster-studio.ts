@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-import { defaultTier, type Balance } from '@/core/billing/pools'
+import { startTier, type Balance, type CreditPool } from '@/core/billing/pools'
 import { posterContentSchema, splitPoster, unusedPhotoSlots, type PosterBlock, type PosterContent, type PosterFields, type PosterPart } from '@/core/poster'
 import type { OutputAspect, Resolution } from '@/core/templates/output-options'
 
 import type { CatalogueImageSlot } from '../catalogue/catalogue-template'
 import { useSlotPhotos } from '../workspace/use-photo-batch'
 
-import { startJob } from '../generation/job-store'
+import { startJob, type StartInput } from '../generation/job-store'
 import { clearAll, emptyContent, startContent, tidyContent, withDefaults } from './content-edit'
 import { extractPoster, savePosterSet } from './poster-api'
 import { useBlockNav } from './editor/use-block-nav'
@@ -105,12 +105,13 @@ export const defaultResolution = (resolutions: readonly Resolution[]): Resolutio
 export const sortFailure = (reply: { status: string; code?: string }): 'rateLimited' | 'sortFailed' =>
   reply.status === 'error' && reply.code === 'RATE_LIMITED' ? 'rateLimited' : 'sortFailed'
 
-// balance: what the account can spend, for the first tier (2K on paid credits, else 1K on free
-// credits, 1996); without it the editor starts on defaultResolution.
+// balance: what the account can spend, for the first tier (the workspace's: 2K on paid credits,
+// else 1K on free credits; else a tier either pool covers, 2042); without it, or when nothing is
+// covered, the editor starts on defaultResolution.
 export function usePosterStudio(template: StudioTemplate, concurrency: number, onStarted: () => void, balance?: Balance) {
   const [draft, setDraft, ready] = useStoredDraft(template)
   const [aspect, setAspect] = useState<OutputAspect>(template.aspects[0] ?? '9:16')
-  const [resolution, setResolution] = useState<Resolution>(() => (balance && defaultTier(balance, template.creditsCost, template.resolutions)) || defaultResolution(template.resolutions))
+  const [resolution, setResolution] = useState<Resolution>(() => (balance && startTier(balance, template.creditsCost, template.resolutions)) || defaultResolution(template.resolutions))
   const [busy, setBusy] = useState(false)
   // The block the model is writing while 整理内容 runs (null before the first one starts).
   const [stage, setStage] = useState<PosterBlock | null>(null)
@@ -148,20 +149,18 @@ export function usePosterStudio(template: StudioTemplate, concurrency: number, o
     if (failed === 'sortFailed') setDraft((d) => ({ ...d, step: 'edit', sorted: false }))
   }
 
-  async function generate() {
+  // pool: the credits that pay every poster of the set (one pool per set), sent as the choice
+  // (ARCHITECTURE §6.1: every new page sends one, also when only one pool covers it).
+  async function generate(pool: CreditPool) {
     if (!parsed.success) return setNotice('invalid')
     setBusy(true)
     setNotice(null)
     const saved = await savePosterSet(template.id, parsed.data, draft.origin?.source ?? (draft.sorted ? 'paste' : 'manual'))
     setBusy(false)
     if (!saved.ok) return setNotice(saved.code === 'INVALID_INPUT' ? 'invalid' : 'error')
-    const credits = template.creditsCost[resolution]
     saved.parts.forEach((page, part) => {
       const slots = pageUploads(template, page.kind, photos.uploads, unusedPhotoSlots(template.poster.featured, parsed.data.prizes?.rows))
-      startJob({
-        templateId: template.id, templateName: template.name, resolution, aspect, credits, inputKey: null, batchId: undefined,
-        body: { template_id: template.id, input_key: null, expected_credits: credits, inputs: { copy: {}, aspect_ratio: aspect, resolution }, poster: { set_id: saved.id, part }, ...(slots ? { input_slots: slots } : {}) },
-      }, concurrency)
+      startJob(posterJob(template, { resolution, aspect, setId: saved.id, part, slots, pool }), concurrency)
     })
     onStarted()
   }
@@ -199,4 +198,15 @@ export function pageUploads(template: Pick<StudioTemplate, 'poster'>, kind: stri
   const listed = [...(template.poster.kinds.find((item) => item.key === kind)?.slots ?? []), ...(qr ? [qr] : [])]
   const entries = Object.entries(uploads).filter(([key]) => listed.includes(key) && !unused.includes(key))
   return entries.length ? Object.fromEntries(entries) : null
+}
+
+type PosterJob = { resolution: Resolution; aspect: OutputAspect; setId: string; part: number; slots: Record<string, string> | null; pool: CreditPool }
+
+// One poster of a saved set as an ordinary job, with the set's pool as the choice (2042).
+export function posterJob(template: Pick<StudioTemplate, 'id' | 'name' | 'creditsCost'>, { resolution, aspect, setId, part, slots, pool }: PosterJob): StartInput {
+  const credits = template.creditsCost[resolution]
+  return {
+    templateId: template.id, templateName: template.name, resolution, aspect, credits, inputKey: null, batchId: undefined,
+    body: { template_id: template.id, input_key: null, expected_credits: credits, inputs: { copy: {}, aspect_ratio: aspect, resolution }, poster: { set_id: setId, part }, pool_choice: pool, ...(slots ? { input_slots: slots } : {}) },
+  }
 }

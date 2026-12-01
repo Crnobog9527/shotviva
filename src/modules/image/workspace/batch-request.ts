@@ -1,3 +1,5 @@
+import type { CreditPool } from '@/core/billing/pools'
+
 import { chosenAspect, closestResolution, templateOptions } from './output-choice'
 import { allowsNoPhoto, type CatalogueTemplate } from '../catalogue/catalogue-template'
 import type { StartInput } from '../generation/job-store'
@@ -50,4 +52,9 @@ export function slotStartInput(template: CatalogueTemplate, values: FormValues, 
     templateId: template.id, templateName: template.name, resolution, aspect, credits: template.creditsCost[resolution], inputKey: null,
     body: { expected_credits: template.creditsCost[resolution], template_id: template.id, input_key: null, input_slots: uploads, inputs },
   }
+}
+
+// Every job of a run carries the one pool the user chose (one pool per batch, 2042).
+export function withPool(inputs: StartInput[], pool: CreditPool): StartInput[] {
+  return inputs.map((input) => ('template_id' in input.body ? { ...input, body: { ...input.body, pool_choice: pool } } : input))
 }

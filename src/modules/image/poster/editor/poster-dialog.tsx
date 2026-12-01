@@ -44,13 +44,18 @@ export function PosterDialog({ id, summary, series, onSwitch, onClose, ...contex
 
 type SheetProps = Context & Switcher & { template: StudioTemplate; summary: CatalogueTemplate | null; open: boolean; onClose(): void }
 
+// Poster works stay out of the public library, so a free one is private too.
+const posterCredits = (poolChoice: PoolChoiceOffer | null, summary: CatalogueTemplate | null) =>
+  ({ orgOnly: poolChoice !== null, privateOnly: summary?.privateOnly ?? true })
+
 function PosterSheet({ template, summary, open, series, onSwitch, onClose, balance: held, concurrency, poolChoice = null }: SheetProps) {
   const t = useTranslations('app.poster')
   const tApp = useTranslations('app')
   const router = useRouter()
-  // An org member spends the org's shares only (their own credits are frozen); the tier picks
-  // which share pays (1996).
+  // An org member spends the org's shares only (their own credits are frozen); either share pays
+  // any tier, picked like the user's own two pools (2042).
   const balance = poolChoice ? orgBalance(poolChoice) : held
+  const credits = posterCredits(poolChoice, summary)
   // Generate queues every poster of the set and moves to Photos, where they develop.
   const studio = usePosterStudio(template, concurrency, () => {
     onClose()
@@ -76,7 +81,7 @@ function PosterSheet({ template, summary, open, series, onSwitch, onClose, balan
       ) : undefined}
       sample={<PosterSample cover={summary?.cover ?? null} name={template.name} />}
       form={<StudioForm studio={studio} template={template} balance={balance} photoBalance={balance} reuse={{ weekly, names, photo }} />}
-      bar={<ActionBar inline><StudioBar studio={studio} template={template} balance={balance} /></ActionBar>}
+      bar={<ActionBar inline><StudioBar studio={studio} template={template} balance={balance} credits={credits} /></ActionBar>}
     />
   )
 }

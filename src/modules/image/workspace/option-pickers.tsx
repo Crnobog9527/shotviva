@@ -3,13 +3,13 @@
 import { useFormatter, useTranslations } from 'next-intl'
 
 import type { ImageOptions } from '@/core/templates/image-options'
-import { chargeAnyPool, tierPool, type Balance } from '@/core/billing/pools'
+import { chargeAnyPool, type Balance } from '@/core/billing/pools'
 import type { CreditsCost } from '@/core/templates/pricing'
 import type { OutputAspect, Resolution } from '@/core/templates/output-options'
 import { setCredits } from '@/core/templates/set-price'
 import { cn } from '@/core/ui/cn'
 
-import { canAfford, canAffordAtTier } from './cta-state'
+import { canAfford } from './cta-state'
 import { sizeChoices, TIER_OPTIONS, tierSize } from './workspace-options'
 
 const radioInput = 'peer sr-only'
@@ -49,51 +49,42 @@ type ResolutionProps = {
   aspect?: OutputAspect; photoRatio?: number | null
   // Images one run makes (a poster set's pages): each card then shows that set's total.
   images?: number
-  // 作品编辑 is exempt from the tier → pool rule (1996): either pool pays any tier, no pool note.
+  // 作品编辑 is charged paid first without asking (1897): the short use line, no pool note.
   anyPool?: boolean
-  // The pages that send a pool choice (2026-11-29): either pool pays any tier, so each card says
-  // in plain words what the tier is good for instead of which pool pays.
+  // The pages that send a pool choice (2026-11-29): each card says in plain words what the tier
+  // is good for. Without either flag, the short use line.
   choice?: boolean
 }
 
-type PoolMode = 'any' | 'choice' | 'tier'
+type PoolMode = 'any' | 'choice' | 'use'
 
-// Signed out (no balance) nothing is greyed: the sign-up gift decides later.
-function tierAffordable(balance: Balance | null, cost: number, tier: Resolution, mode: PoolMode): boolean {
+// Signed out (no balance) nothing is greyed: the sign-up gift decides later. Either pool pays any
+// tier everywhere now (2042); an edit only differs in charging paid first without asking.
+function tierAffordable(balance: Balance | null, cost: number, mode: PoolMode): boolean {
   if (!balance) return true
-  if (mode === 'any') return chargeAnyPool(balance, cost) !== null
-  return mode === 'choice' ? canAfford(balance, cost) : canAffordAtTier(balance, cost, tier)
+  return mode === 'any' ? chargeAnyPool(balance, cost) !== null : canAfford(balance, cost)
 }
 
-// Under the use line: what the tier is good for (choice), the pool it is paid from (tier), or nothing.
-// What the tier is for: one plain line where the user picks the pool (the generate dialog and the
-// desktop form, 总控 2026-11-29: not both lines); else the short use line, with the pool it is paid
-// from on the pages still on 1996, or alone for an edit (either pool).
+// What the tier is for: one plain line where the user picks the pool (the generate dialog, the
+// desktop form and the poster editor, 总控 2026-11-29); else the short use line (an edit).
 function TierNote({ tier, mode }: { tier: Resolution; mode: PoolMode }) {
   const t = useTranslations('app')
-  if (mode === 'choice') return <>{t(`tiers.${tier}.plain`)}</>
-  return (
-    <>
-      {t(`tiers.${tier}.use`)}
-      {mode === 'tier' ? <span className="block">{t(`tiers.pool.${tierPool(tier)}`)}</span> : null}
-    </>
-  )
+  return <>{t(mode === 'choice' ? `tiers.${tier}.plain` : `tiers.${tier}.use`)}</>
 }
 
 // Resolution (DESIGN §4.3 step 3b): 1K / 2K / 4K as stacked cards with the output size and this
-// template's credits on the right; under the use line, either the pool the tier is paid from
-// (pages still on 1996: 1K free credits, 2K / 4K paid) or, with `choice`, a plain line on what the
-// tier is good for (DESIGN step 6). A tier no pool can cover shows its credits greyed. Only the
+// template's credits on the right; under the name, the short use line or, with `choice`, a plain
+// line on what the tier is good for (DESIGN step 6). A tier no pool can cover shows its credits greyed. Only the
 // tiers the template's model supports are offered.
 export function ResolutionPicker({ value, costs, balance, onChange, options, aspect = 'original', photoRatio, images = 1, anyPool = false, choice = false }: ResolutionProps) {
   const t = useTranslations('app')
   const format = useFormatter()
-  const mode: PoolMode = anyPool ? 'any' : choice ? 'choice' : 'tier'
+  const mode: PoolMode = anyPool ? 'any' : choice ? 'choice' : 'use'
   return (
     <div role="radiogroup" aria-labelledby="res-h" className="grid gap-2">
       {TIER_OPTIONS.filter(({ id }) => options.resolutions.includes(id)).map((tier) => {
         const cost = setCredits(costs[tier.id], images)
-        const affordable = tierAffordable(balance, cost, tier.id, mode)
+        const affordable = tierAffordable(balance, cost, mode)
         const size = tierSize(tier.id, aspect, photoRatio)
         return (
           <label key={tier.id} className="relative cursor-pointer">

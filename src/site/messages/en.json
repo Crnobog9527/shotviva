@@ -810,13 +810,7 @@
         "plain": "For large prints, display boards and pull-up banners"
       },
       "notEnough": "(not enough credits)",
-      "pool": {
-        "free": "Free credits · watermarked",
-        "paid": "Paid credits · no watermark"
-      },
-      "freeOnly": "1K uses free credits only (promotion credits for company members), and they don’t cover this one. Pick 2K or 4K to use paid credits.",
-      "paidOnly": "Batches and Remove watermark use paid credits only, and 1K uses free credits only. Pick 2K or 4K.",
-      "paidShort": "2K and 4K use paid credits only, and yours don’t cover this set."
+      "setShort": "No single kind of credits covers this set: a set is paid from paid or free credits, not both."
     },
     "poster": {
       "dialogHint": "Paste your event notice, check every line, then make the whole set.",
@@ -1170,8 +1164,7 @@
         "joiner": ", "
       },
       "orgNeedsCredits": "Your company's credits don't cover this one. Ask your admin to allocate more; your own credits can't be used while you're a member.",
-      "orgShortCta": "Not enough company credits",
-      "tierPoolCta": "Pick another resolution"
+      "orgShortCta": "Not enough company credits"
     },
     "errors": {
       "NETWORK": "Couldn't reach Shotviva. Check your connection and try again.",

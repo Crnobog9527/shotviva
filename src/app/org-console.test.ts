@@ -215,18 +215,6 @@ describe.each(['en', 'zh'] as const)('org member action bar (%s)', (locale) => {
     expect(member.text).toContain(locale === 'en' ? 'Ask your admin to allocate more' : '请联系管理员分配额度')
     expect(member.html).toContain('disabled')
   })
-
-  // 1996: 1K is free (for a member, promotion) credits only; the bar says so instead of a paywall.
-  it('says 1K uses free credits only when they are short, for members and everyone else', async () => {
-    const { FormAction } = await import('@/modules/image/workspace/form-action')
-    const state = { kind: 'tier-pool' as const, reason: 'free-only' as const, cost: 20, count: 1 }
-    for (const orgOnly of [true, false]) {
-      const bar = render(locale, createElement(FormAction, { state, resolution: '1k', batch: false, onGenerate: () => {}, orgOnly }))
-      expect(bar.errors).toEqual([])
-      expect(bar.text).toContain(locale === 'en' ? '1K uses free credits only' : '1K 只用免费积分')
-      expect(bar.html).toContain('disabled')
-    }
-  })
 })
 
 describe.each(['en', 'zh'] as const)('defaults and bulk (%s)', (locale) => {
