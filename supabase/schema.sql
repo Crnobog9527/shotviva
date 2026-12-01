@@ -10216,6 +10216,42 @@ $$;
 ALTER FUNCTION "public"."admin_import_template"("p_template" "jsonb", "p_prompt" "jsonb", "p_open_sale" boolean, "p_actor" "uuid", "p_style_refs" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_jobs_summary"("p_users" "uuid"[] DEFAULT NULL::"uuid"[], "p_status" "text" DEFAULT NULL::"text", "p_template" "text" DEFAULT NULL::"text", "p_source" "text" DEFAULT NULL::"text", "p_model" "text" DEFAULT NULL::"text", "p_pool" "text" DEFAULT NULL::"text", "p_comp" "text" DEFAULT NULL::"text", "p_error" "text" DEFAULT NULL::"text", "p_from" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_to" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_id_from" "uuid" DEFAULT NULL::"uuid", "p_id_to" "uuid" DEFAULT NULL::"uuid") RETURNS "jsonb"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  with picked as (
+    select g.status, g.credits_cost, g.cost_usd, c.job_id is not null as compensated, coalesce(c.credits, 0) as comp_credits
+      from public.generation_jobs g
+      left join public.job_compensations c on c.job_id = g.id
+     where (p_users is null or g.user_id = any (p_users))
+       and (p_status is null or g.status = p_status)
+       and (p_template is null or g.template_id ilike '%' || replace(replace(replace(p_template, '\', '\\'), '%', '\%'), '_', '\_') || '%')
+       and (p_source is null or g.source = p_source)
+       and (p_model is null or g.provider like '%/' || p_model)
+       and (p_pool is null or g.credit_pool = p_pool)
+       and (p_comp is null or (p_comp = 'yes') = (c.job_id is not null))
+       and (p_error is null or g.error_code ilike '%' || replace(replace(replace(p_error, '\', '\\'), '%', '\%'), '_', '\_') || '%')
+       and (p_from is null or g.created_at >= p_from)
+       and (p_to is null or g.created_at < p_to)
+       and (p_id_from is null or g.id >= p_id_from)
+       and (p_id_to is null or g.id <= p_id_to)
+  )
+  select jsonb_build_object(
+    'jobs', count(*),
+    -- Credits actually kept: failed jobs were refunded, so only succeeded and running count.
+    'credits', coalesce(sum(credits_cost) filter (where status <> 'failed'), 0),
+    'cost_usd', coalesce(sum(cost_usd), 0),
+    'failed', count(*) filter (where status = 'failed'),
+    'compensated', count(*) filter (where compensated),
+    'compensated_credits', coalesce(sum(comp_credits), 0)
+  ) from picked
+$$;
+
+
+ALTER FUNCTION "public"."admin_jobs_summary"("p_users" "uuid"[], "p_status" "text", "p_template" "text", "p_source" "text", "p_model" "text", "p_pool" "text", "p_comp" "text", "p_error" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_id_from" "uuid", "p_id_to" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."admin_list_codes"("p_actor" "uuid", "p_cursor" "jsonb" DEFAULT NULL::"jsonb", "p_kind" "text" DEFAULT NULL::"text", "p_code_id" "uuid" DEFAULT NULL::"uuid") RETURNS SETOF "jsonb"
     LANGUAGE "plpgsql" STABLE
     SET "search_path" TO ''
@@ -30759,6 +30795,11 @@ GRANT ALL ON FUNCTION "public"."admin_image_provider_pricing"("p_env_model" "tex
 
 REVOKE ALL ON FUNCTION "public"."admin_import_template"("p_template" "jsonb", "p_prompt" "jsonb", "p_open_sale" boolean, "p_actor" "uuid", "p_style_refs" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_import_template"("p_template" "jsonb", "p_prompt" "jsonb", "p_open_sale" boolean, "p_actor" "uuid", "p_style_refs" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_jobs_summary"("p_users" "uuid"[], "p_status" "text", "p_template" "text", "p_source" "text", "p_model" "text", "p_pool" "text", "p_comp" "text", "p_error" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_id_from" "uuid", "p_id_to" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_jobs_summary"("p_users" "uuid"[], "p_status" "text", "p_template" "text", "p_source" "text", "p_model" "text", "p_pool" "text", "p_comp" "text", "p_error" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_id_from" "uuid", "p_id_to" "uuid") TO "service_role";
 
 
 
