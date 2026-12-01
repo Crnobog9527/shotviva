@@ -1,15 +1,25 @@
+import Link from 'next/link'
+import { formatBeijing } from '@/core/admin/shell'
 import { MutationForm } from './form'
 import type { ViewProps } from './members-view'
 import { GridTable, Hidden, Section } from './parts'
 import { PROMO_COPY as P } from './promo-copy'
-import { promoPartners, promoSheets, type PromoPartner } from './promo-read'
-import { PromoSheetCard } from './promo-sheet'
-import { currentPeriod, promoTopups, topupsOf } from './promo-topup-read'
+import { BATCH_COPY as B } from './promo-batch-copy'
+import { PromoFilters, PromoPager } from './promo-filters'
+import { promoListFilter, promoMonthSheets, promoSheetList, type PromoListPage } from './promo-list-read'
+import { pendingPromoCount, promoPartners, type PromoPartner, type PromoSheet } from './promo-read'
+import { PromoSheetDetail } from './promo-sheet'
+import { PromoTable } from './promo-table/promo-table'
+import type { BatchAction, PromoRow } from './promo-table/types'
+import { currentPeriod, promoTopups, topupsOf, type PromoTopup } from './promo-topup-read'
 import { PromoTopups } from './promo-topups-view'
+import { href } from './query'
 
 // The 免费推广积分 tab (ARCHITECTURE §6.5 渠道商推广积分): the pending notice, "generate now", the
-// monthly sheets (with the month's top-ups), the ad-hoc top-ups per partner and the channel
-// partner switch per org.
+// monthly sheets as a filtered table with batch confirm / void, the ad-hoc top-ups per partner and
+// the channel partner switch per org.
+
+export type PromoViewProps = ViewProps & { batch: BatchAction }
 
 function Partners({ partners, action }: { partners: PromoPartner[]; action: ViewProps['action'] }) {
   return (
@@ -37,18 +47,53 @@ function Partners({ partners, action }: { partners: PromoPartner[]; action: View
   )
 }
 
-export async function PromoView({ db, action }: ViewProps) {
-  const [sheets, partners, topups] = await Promise.all([promoSheets(db), promoPartners(db), promoTopups(db)])
+// What can still be done to a sheet: the same tests the single-sheet card uses.
+function rowState(s: PromoSheet, now: Date) {
+  return {
+    state: s.voided_at ? 'voided' : s.status,
+    open: s.status === 'pending' && new Date(s.expires_at) > now,
+    voidable: s.status === 'granted' && !s.voided_at && s.expired_credits === null,
+  }
+}
+
+function toRow(s: PromoSheet, topups: PromoTopup[], action: ViewProps['action'], now: Date): PromoRow {
+  return {
+    id: s.id, fingerprint: s.fingerprint, org: s.orgs?.name ?? s.org_id.slice(0, 8), period: s.period,
+    ...rowState(s, now),
+    base: s.base, bonus: s.bonus, clawback: s.clawback_applied, carry: s.clawback_owed - s.clawback_applied, total: s.total,
+    expires: formatBeijing(s.expires_at) ?? '—',
+    time: formatBeijing(s.voided_at ?? s.decided_at ?? s.computed_at) ?? '—',
+    detail: <PromoSheetDetail sheet={s} topups={topupsOf(topups, s.org_id, s.period).sum} action={action} now={now} />,
+  }
+}
+
+function Sheets({ list, rows, batch }: { list: PromoListPage; rows: PromoRow[]; batch: BatchAction }) {
+  const t = list.totals
+  if (list.noOrg) return <p className="rounded border border-dashed p-4 text-muted-foreground">{B.noOrg}</p>
+  if (rows.length === 0) return <p className="rounded border border-dashed p-4 text-muted-foreground">{B.none}</p>
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">{B.totals(t.count, t.granted, t.grantedCount, t.pending, t.pendingCount)}{t.capped ? B.totalsCapped : ''}</p>
+      <PromoTable rows={rows} batch={batch} />
+    </>
+  )
+}
+
+export async function PromoView({ db, action, filters, batch }: PromoViewProps) {
   const now = new Date()
   const period = currentPeriod(now)
-  const waiting = sheets.filter((s) => s.status === 'pending' && new Date(s.expires_at) > now).length
+  const filter = promoListFilter(filters, now)
+  const [list, waiting, monthSheets, partners, topups] = await Promise.all([
+    promoSheetList(db, filter), pendingPromoCount(db, now), promoMonthSheets(db, period), promoPartners(db), promoTopups(db),
+  ])
   return (
     <div className="grid gap-8">
       <Section title={P.title}>
         <p className="text-sm text-muted-foreground">{P.intro}</p>
         {waiting > 0 && (
           <p role="status" className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm font-medium">
-            {P.pendingNotice(waiting)}
+            {P.pendingNotice(waiting)}{' '}
+            <Link className="text-primary underline-offset-4 hover:underline" href={href({ tab: 'promo', month: 'all', sheet: 'pending' })}>{B.pendingLink}</Link>
           </p>
         )}
         <MutationForm action={action} operation="promoRun" label={P.runNow}>
@@ -56,13 +101,11 @@ export async function PromoView({ db, action }: ViewProps) {
         </MutationForm>
       </Section>
       <Section title={P.sheets}>
-        {sheets.length === 0 ? (
-          <p className="rounded border border-dashed p-4 text-muted-foreground">{P.noSheets}</p>
-        ) : (
-          sheets.map((s) => <PromoSheetCard key={s.id} sheet={s} topups={topupsOf(topups, s.org_id, s.period).sum} action={action} now={now} />)
-        )}
+        <PromoFilters filter={filter} now={now} />
+        <Sheets list={list} rows={list.rows.map((s) => toRow(s, topups, action, now))} batch={batch} />
+        <PromoPager filter={filter} pages={list.pages} />
       </Section>
-      <PromoTopups partners={partners} sheets={sheets} topups={topups} period={period} action={action} />
+      <PromoTopups partners={partners} sheets={monthSheets} topups={topups} period={period} action={action} />
       <Partners partners={partners} action={action} />
     </div>
   )
