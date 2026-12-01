@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { refresh, updateTag } from 'next/cache'
 
-import { runAdminAction, saveFeatureAccess, setFeatureInvite, savePosterPhotoPrice, saveSettingSwitch, saveSignupGiftRules, saveSignupLimits, saveWishlistSwitch, WISHLIST_SWITCH_COPY, type ActionResult } from '@/core/admin'
+import { runAdminAction, saveFeatureAccess, setFeatureInvite, savePartnerTier, savePosterPhotoPrice, saveSettingSwitch, saveSignupGiftRules, saveSignupLimits, saveWishlistSwitch, WISHLIST_SWITCH_COPY, type ActionResult } from '@/core/admin'
 import { AppError } from '@/core/errors'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { FEATURES_CACHE_TAG } from '@/core/features'
@@ -87,6 +87,15 @@ export async function saveSignupLimitsAction(input: unknown): Promise<ActionResu
 export async function savePosterPhotoPriceAction(input: unknown): Promise<ActionResult> {
   const admin = await requireAdmin()
   return runAdminAction(() => savePosterPhotoPrice({ db: createAdminSupabase(), invalidate: settingsChanged }, admin.id, input))
+}
+
+// 2050: the partner (Graylum) tier. The partner routes read it on every call, so there is no
+// cache to expire; the page reads again so the card shows who saved it.
+export async function savePartnerTierAction(input: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const result = await runAdminAction(() => savePartnerTier(createAdminSupabase(), admin.id, input))
+  if (result.ok) refresh()
+  return result
 }
 
 // 2009: 优化摆盘 and 优化器皿 site-wide, one switch each. The root layout, /api/generate and test

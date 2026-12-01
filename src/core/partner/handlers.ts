@@ -18,6 +18,7 @@ import {
   type LinkResponse,
   type TemplatesResponse,
 } from './partner-types'
+import { readPartnerTier } from './partner-tier'
 import { partnerDisplayName, partnerImageUrl, partnerProfile, toJobResponse, toPartnerTemplate } from './partner-views'
 import { allowlistedUrl, topUpUrl } from './return-to'
 
@@ -88,8 +89,9 @@ export async function handleTemplates(request: Request, deps: PartnerRouteDeps):
     assertPartnerKey(request.headers.get('authorization'), deps.env)
     const asked = new URL(request.url).searchParams.get('locale')
     const locale = isLocale(asked) ? asked : DEFAULT_LOCALE
-    const templates = await listTemplates(deps.db, 'partner')
-    const response: TemplatesResponse = { templates: templates.map((template) => toPartnerTemplate(withLocaleCover(template, locale))) }
+    // The catalogue (partner_image_aspects) and the price both follow the partner tier as it is now.
+    const [templates, tier] = await Promise.all([listTemplates(deps.db, 'partner'), readPartnerTier(deps.db)])
+    const response: TemplatesResponse = { templates: templates.map((template) => toPartnerTemplate(withLocaleCover(template, locale), tier)) }
     return partnerJson(response)
   } catch (error) {
     return partnerErrorResponse(error, { route: 'partner-templates' })

@@ -1772,13 +1772,14 @@ CREATE OR REPLACE FUNCTION "admin"."partner_image_aspects"("public"."templates")
     SET "search_path" TO ''
     AS $_$
   select array(select r.ratio from public.templates t
+    cross join (select public.partner_resolution() tier) pt
     left join public.template_sale_approvals s on s.template_id=t.id
     left join public.ai_providers p on p.module='image' and p.is_active
     cross join lateral jsonb_array_elements_text(t.fields->'aspectRatios') with ordinality r(ratio, ord)
     where t.id=$1.id and t.is_active and t.visible_in @> array['partner']
-      and not('1k'=any(coalesce(s.unpriced_resolutions,'{}')))
-      and (p.id is null or '1k'=any(p.resolutions)) and (p.adapter is distinct from 'openrouter_images'
-        or ((p.capabilities->'resolutions') ? '1k' and coalesce(p.capabilities->'providerAspectRatios',p.capabilities->'aspectRatios') ? r.ratio))
+      and not(pt.tier=any(coalesce(s.unpriced_resolutions,'{}')))
+      and (p.id is null or pt.tier=any(p.resolutions)) and (p.adapter is distinct from 'openrouter_images'
+        or ((p.capabilities->'resolutions') ? pt.tier and coalesce(p.capabilities->'providerAspectRatios',p.capabilities->'aspectRatios') ? r.ratio))
     order by r.ord)
 $_$;
 
@@ -13417,6 +13418,37 @@ $_$;
 ALTER FUNCTION "public"."admin_set_openai_costs_project"("p_project_id" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_set_partner_resolution"("p_actor" "uuid", "p_resolution" "text", "p_expected" "text") RETURNS "text"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  previous text;
+begin
+  if not exists (select 1 from public.profiles where id = p_actor and role = 'admin' and banned_at is null) then
+    raise exception 'NOT_ADMIN';
+  end if;
+  if p_resolution is null or p_resolution not in ('1k', '2k', '4k') then
+    raise exception 'INVALID_INPUT' using detail = 'partner_resolution must be 1k, 2k or 4k';
+  end if;
+  -- One save at a time: the row may not exist yet, so lock on the key, not the row.
+  perform pg_advisory_xact_lock(hashtextextended('shotviva.partner_resolution', 0));
+  previous := public.partner_resolution();
+  if previous is distinct from p_expected then raise exception 'PARTNER_TIER_CHANGED'; end if;
+  if previous = p_resolution then return previous; end if;
+  insert into public.system_settings(key, value, updated_at, updated_by)
+    values ('partner_resolution', to_jsonb(p_resolution), now(), p_actor)
+    on conflict (key) do update set value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by;
+  insert into public.admin_audit_log(action, user_id, target_id, reason)
+    values ('partner_resolution', p_actor, 'partner_resolution', jsonb_build_object('before', previous, 'after', p_resolution)::text);
+  return p_resolution;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_set_partner_resolution"("p_actor" "uuid", "p_resolution" "text", "p_expected" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."admin_set_prompt_lab_reverse"("p_actor" "uuid", "p_model" "text", "p_instruction" "text") RETURNS "void"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -18877,6 +18909,18 @@ $_$;
 ALTER FUNCTION "public"."partner_promo_run"("p_period" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."partner_resolution"() RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select coalesce((select s.value #>> '{}' from public.system_settings s
+                   where s.key = 'partner_resolution' and s.value #>> '{}' in ('1k', '2k', '4k')), '1k')
+$$;
+
+
+ALTER FUNCTION "public"."partner_resolution"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."payment_clawback_preview"("p_payment_id" bigint) RETURNS "jsonb"
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -23348,7 +23392,7 @@ CREATE TABLE IF NOT EXISTS "public"."admin_audit_log" (
     "reason" "text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "target_id" "text",
-    CONSTRAINT "admin_audit_log_action_check" CHECK (("action" = ANY (ARRAY['ban_user'::"text", 'unban_user'::"text", 'view_work'::"text", 'replay_checkout'::"text", 'decide_refund'::"text", 'submit_dispute'::"text", 'clawback_payment'::"text", 'save_code'::"text", 'set_code_active'::"text", 'affiliate_create'::"text", 'affiliate_decide'::"text", 'affiliate_set'::"text", 'affiliate_rebind'::"text", 'affiliate_adjust'::"text", 'affiliate_commission_release'::"text", 'affiliate_payout_decide'::"text", 'affiliate_settings'::"text", 'affiliate_recompute'::"text", 'waffo_renewal_settled'::"text", 'waffo_renewal_refunded'::"text", 'catalog_save'::"text", 'catalog_prepare'::"text", 'catalog_publish'::"text", 'catalog_retry'::"text", 'catalog_archive'::"text", 'catalog_waffo'::"text", 'gallery_setting'::"text", 'moderate_work'::"text", 'template_sync_active'::"text", 'template_sync_sale'::"text", 'series_sync_active'::"text", 'template_apply_active'::"text", 'template_apply_cover'::"text", 'series_set_active'::"text", 'series_set_show_members'::"text", 'template_delete'::"text", 'provider_declare_tiers'::"text", 'series_delete'::"text", 'series_sync_delete'::"text", 'experiment_save'::"text", 'experiment_start'::"text", 'experiment_pause'::"text", 'experiment_resume'::"text", 'experiment_end'::"text", 'experiment_archive_variant'::"text", 'experiment_delete'::"text", 'blog_save'::"text", 'blog_publish'::"text", 'blog_unpublish'::"text", 'org_create'::"text", 'org_update'::"text", 'org_grant'::"text", 'org_package_save'::"text", 'org_add_member'::"text", 'payment_fees_start'::"text", 'partner_promo_set'::"text", 'partner_promo_confirm'::"text", 'partner_promo_reject'::"text", 'partner_promo_run'::"text", 'partner_promo_topup'::"text", 'payment_acknowledge'::"text", 'payment_unacknowledge'::"text", 'partner_promo_void'::"text", 'org_transfer_owner'::"text", 'experiment_restore_default'::"text"]))),
+    CONSTRAINT "admin_audit_log_action_check" CHECK (("action" = ANY (ARRAY['ban_user'::"text", 'unban_user'::"text", 'view_work'::"text", 'replay_checkout'::"text", 'decide_refund'::"text", 'submit_dispute'::"text", 'clawback_payment'::"text", 'save_code'::"text", 'set_code_active'::"text", 'affiliate_create'::"text", 'affiliate_decide'::"text", 'affiliate_set'::"text", 'affiliate_rebind'::"text", 'affiliate_adjust'::"text", 'affiliate_commission_release'::"text", 'affiliate_payout_decide'::"text", 'affiliate_settings'::"text", 'affiliate_recompute'::"text", 'waffo_renewal_settled'::"text", 'waffo_renewal_refunded'::"text", 'catalog_save'::"text", 'catalog_prepare'::"text", 'catalog_publish'::"text", 'catalog_retry'::"text", 'catalog_archive'::"text", 'catalog_waffo'::"text", 'gallery_setting'::"text", 'moderate_work'::"text", 'template_sync_active'::"text", 'template_sync_sale'::"text", 'series_sync_active'::"text", 'template_apply_active'::"text", 'template_apply_cover'::"text", 'series_set_active'::"text", 'series_set_show_members'::"text", 'template_delete'::"text", 'provider_declare_tiers'::"text", 'series_delete'::"text", 'series_sync_delete'::"text", 'experiment_save'::"text", 'experiment_start'::"text", 'experiment_pause'::"text", 'experiment_resume'::"text", 'experiment_end'::"text", 'experiment_archive_variant'::"text", 'experiment_delete'::"text", 'blog_save'::"text", 'blog_publish'::"text", 'blog_unpublish'::"text", 'org_create'::"text", 'org_update'::"text", 'org_grant'::"text", 'org_package_save'::"text", 'org_add_member'::"text", 'payment_fees_start'::"text", 'partner_promo_set'::"text", 'partner_promo_confirm'::"text", 'partner_promo_reject'::"text", 'partner_promo_run'::"text", 'partner_promo_topup'::"text", 'payment_acknowledge'::"text", 'payment_unacknowledge'::"text", 'partner_promo_void'::"text", 'org_transfer_owner'::"text", 'experiment_restore_default'::"text", 'partner_resolution'::"text"]))),
     CONSTRAINT "admin_audit_log_reason_check" CHECK (("length"("reason") > 0)),
     CONSTRAINT "admin_audit_log_target_id_check" CHECK (("length"("target_id") > 0))
 );
@@ -31237,6 +31281,11 @@ GRANT ALL ON FUNCTION "public"."admin_set_openai_costs_project"("p_project_id" "
 
 
 
+REVOKE ALL ON FUNCTION "public"."admin_set_partner_resolution"("p_actor" "uuid", "p_resolution" "text", "p_expected" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_set_partner_resolution"("p_actor" "uuid", "p_resolution" "text", "p_expected" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."admin_set_prompt_lab_reverse"("p_actor" "uuid", "p_model" "text", "p_instruction" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_set_prompt_lab_reverse"("p_actor" "uuid", "p_model" "text", "p_instruction" "text") TO "service_role";
 
@@ -32058,6 +32107,11 @@ GRANT ALL ON FUNCTION "public"."partner_promo_expire_run"() TO "service_role";
 
 REVOKE ALL ON FUNCTION "public"."partner_promo_run"("p_period" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."partner_promo_run"("p_period" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."partner_resolution"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."partner_resolution"() TO "service_role";
 
 
 

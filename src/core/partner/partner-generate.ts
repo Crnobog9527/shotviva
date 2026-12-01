@@ -6,6 +6,7 @@ import { AppError } from '../errors'
 import { findJobByIdempotencyKey, GenerationFailure, runGeneration, type GenerationDeps, type Job } from '../jobs'
 import { newInputKey, outputKeyFor } from '../storage'
 import { fetchPartnerImage, type FetchLike } from './fetch-image'
+import { readPartnerTier } from './partner-tier'
 import type { generateRequestSchema } from './partner-types'
 import { partnerFailureCode } from './partner-views'
 
@@ -61,6 +62,9 @@ export async function partnerGenerate(deps: PartnerGenerateDeps, req: PartnerGen
     return existing
   }
 
+  // The admin's partner tier as it is now (2050): the job is made and charged at it, and a
+  // template that does not sell it is refused (TEMPLATE_UNAVAILABLE), never moved to another tier.
+  const resolution = await readPartnerTier(deps.db)
   const inputKey = req.body.image ? await storePartnerImage(deps, req.userId, req.body.image) : null
   const view = await runGeneration(deps, {
     userId: req.userId,
@@ -70,6 +74,7 @@ export async function partnerGenerate(deps: PartnerGenerateDeps, req: PartnerGen
     inputKey,
     copy: req.body.inputs.copy,
     aspectRatio: req.body.inputs.aspect_ratio,
+    resolution,
     idempotencyKey: req.idempotencyKey,
   })
   // A concurrent request with the same key may have created the job; it settles it.

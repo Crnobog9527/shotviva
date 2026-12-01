@@ -120,7 +120,7 @@ describe('three-level catalogue', () => {
     expect(available.find(template => template.id === member)?.name).toBe(member)
     expect((await listTemplatesIn(anon, 'en')).some(template => template.id === member)).toBe(false)
     const partner = (await listTemplates(service, 'partner')).find(t => t.id === member)
-    expect(toPartnerTemplate(partner!)).toMatchObject({ category: root, category_path: path, series: { id: series, slug: 't102-set', name: 'Set' } })
+    expect(toPartnerTemplate(partner!, '1k')).toMatchObject({ category: root, category_path: path, series: { id: series, slug: 't102-set', name: 'Set' } })
     await pg.query('update public.template_series set show_members=true where id=$1', [series])
     expect((await readCategoryEntries(service, [root], 'en')).items).toHaveLength(3)
     await pg.query('update public.template_series set is_active=false where id=$1', [series])
