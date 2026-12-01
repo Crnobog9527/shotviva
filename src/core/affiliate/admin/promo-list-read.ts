@@ -56,23 +56,39 @@ function totalsOf(rows: z.infer<typeof totalsRow>[]): PromoTotals {
 
 const EMPTY: PromoTotals = { count: 0, granted: 0, grantedCount: 0, pending: 0, pendingCount: 0, capped: false }
 
+// PostgREST returns at most 1,000 rows a request (supabase/config.toml max_rows), so the totals are
+// read in 1,000-row slices (ordered by id so slices do not overlap), up to TOTALS_LIMIT rows.
+const SLICE = 1000
+
+async function totalsRows(db: SupabaseClient, where: [string, string, string][]) {
+  const rows: z.infer<typeof totalsRow>[] = []
+  for (let from = 0; from < TOTALS_LIMIT; from += SLICE) {
+    let query = db.from('partner_promo_grants').select('status,total,voided_at')
+    for (const [column, op, value] of where) query = query.filter(column, op, value)
+    const slice = z.array(totalsRow).parse(checked(await query.order('id').range(from, from + SLICE - 1)))
+    rows.push(...slice)
+    if (slice.length < SLICE) break
+  }
+  return rows
+}
+
 export async function promoSheetList(db: SupabaseClient, filter: PromoListFilter): Promise<PromoListPage> {
   const orgs = filter.q ? await matchingOrgs(db, filter.q) : null
   if (orgs && orgs.length === 0) return { rows: [], totals: EMPTY, pages: 0, noOrg: true }
   const from = (filter.page - 1) * PROMO_PAGE_SIZE
   const where = conditions(filter, orgs)
-  let page = db.from('partner_promo_grants').select(SHEET_COLUMNS)
-  let totals = db.from('partner_promo_grants').select('status,total,voided_at')
-  for (const [column, op, value] of where) {
-    page = page.filter(column, op, value)
-    totals = totals.filter(column, op, value)
-  }
-  const [pageRows, totalRows] = await Promise.all([
+  let page = db.from('partner_promo_grants').select(SHEET_COLUMNS, { count: 'exact' })
+  for (const [column, op, value] of where) page = page.filter(column, op, value)
+  const [pageAnswer, totals] = await Promise.all([
     page.order('period', { ascending: false }).order('id', { ascending: false }).range(from, from + PROMO_PAGE_SIZE - 1),
-    totals.limit(TOTALS_LIMIT),
+    totalsRows(db, where),
   ])
-  const sums = totalsOf(z.array(totalsRow).parse(checked(totalRows)))
-  return { rows: z.array(promoSheetSchema).parse(checked(pageRows)), totals: sums, pages: Math.ceil(sums.count / PROMO_PAGE_SIZE), noOrg: false }
+  // A page past the end (an old link) is an empty page, not an error (PostgREST PGRST103).
+  const past = pageAnswer.error?.code === 'PGRST103'
+  const rows = past ? [] : z.array(promoSheetSchema).parse(checked(pageAnswer))
+  // The page count comes from the exact count, not from the (possibly capped) totals read.
+  const count = pageAnswer.count ?? totals.length
+  return { rows, totals: { ...totalsOf(totals), count }, pages: Math.ceil(count / PROMO_PAGE_SIZE), noOrg: false }
 }
 
 /** This month's sheets of every partner, for the 临时追加 cards (unique (org_id, period) per partner). */
