@@ -71,7 +71,7 @@ export type GenerationRequest = {
   inputSlots?: Record<string, string>
   copy?: Record<string, unknown>
   aspectRatio?: string
-  // Web only: the partner route is fixed at '1k' with no note (ARCHITECTURE §14.6).
+  // The web form's choice; the partner route sends the admin's partner tier (2050), with no note.
   resolution?: Resolution
   note?: string
   // Web only (T89): the partner route never sends toggles, so they stay off there (§14.6).

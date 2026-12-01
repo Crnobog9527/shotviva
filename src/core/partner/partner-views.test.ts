@@ -42,10 +42,17 @@ describe('partner template taxonomy', () => {
   }
 
   it('keeps the original English category and every existing field when a template joins a nested series', () => {
-    const flat = toPartnerTemplate(template)
+    const flat = toPartnerTemplate(template, '1k')
     expect(flat).toMatchObject({ category: 'Food & Drink', category_path: ['food-drink'], series: null })
     const categoryPath = ['food-drink', 'dark', 'dish']
     const series = { id: '233f41ae-dccb-4c34-b0af-0bc319a1f211', slug: 'night', name: 'Night' }
-    expect(toPartnerTemplate({ ...template, categoryPath, series })).toEqual({ ...flat, category_path: categoryPath, series })
+    expect(toPartnerTemplate({ ...template, categoryPath, series }, '1k')).toEqual({ ...flat, category_path: categoryPath, series })
+  })
+
+  // 2050: the price shown is the template's price at the admin's partner tier.
+  it('shows the price at the partner tier', () => {
+    expect(toPartnerTemplate(template, '1k').credits_cost).toBe(2)
+    expect(toPartnerTemplate(template, '2k').credits_cost).toBe(4)
+    expect(toPartnerTemplate(template, '4k').credits_cost).toBe(6)
   })
 })

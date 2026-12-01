@@ -10,3 +10,4 @@ export { assertPartnerKey, configuredPartnerKey, PARTNER_KEY_PREFIX, type Partne
 export { partnerErrorResponse, PartnerError, toPartnerErrorBody } from './partner-error'
 export { maskEmail, PARTNER_IMAGE_URL_SECONDS } from './partner-views'
 export { allowlistedUrl, connectRedirectUrl, parseConnectRequest, pricingReturnTarget, topUpUrl } from './return-to'
+export { readPartnerTier } from './partner-tier'
