@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { PROMO_COPY as P } from './promo-copy'
 import type { PromoSheet } from './promo-read'
-import { PromoSheetCard } from './promo-sheet'
+import { PromoSheetDetail } from './promo-sheet'
 
 vi.mock('server-only', () => ({}))
 
@@ -22,11 +22,11 @@ const sheet: PromoSheet = {
     window_start: '2026-11-01T00:00:00Z', window_end: '2026-12-01T00:00:00Z',
   },
 }
-const render = (s: PromoSheet) => renderToStaticMarkup(createElement(PromoSheetCard, { sheet: s, action: vi.fn(), now }))
+const render = (s: PromoSheet) => renderToStaticMarkup(createElement(PromoSheetDetail, { sheet: s, action: vi.fn(), now }))
 
 it('shows every number the grant is made of, the breakdown and the decisions while pending', () => {
   const html = render(sheet)
-  for (const text of ['Acme', '10,000', '30,000', '300,000', '200,000', '37,000', P.bonus, P.counted, P.sourceRow('2026-11', 3000, 3000), P.confirm, P.reject, P.recompute]) {
+  for (const text of ['10,000', '30,000', '300,000', '200,000', '37,000', P.bonus, P.counted, P.sourceRow('2026-11', 3000, 3000), P.confirm, P.reject, P.recompute]) {
     expect(html).toContain(text)
   }
   expect(html).toContain('value="0123456789abcdef0123456789abcdef"')
@@ -51,7 +51,7 @@ it('offers no decision once decided or past its month', () => {
     expect(html).not.toContain(P.confirm)
     expect(html).not.toContain(P.reject)
   }
-  expect(render({ ...sheet, status: 'granted', decided_at: '2026-12-02T00:00:00Z' })).toContain(P.status.granted)
+  expect(render({ ...sheet, status: 'granted', decided_at: '2026-12-02T00:00:00Z' })).toContain(P.decidedBy)
 })
 
 it('flags a granted sheet past its month that the expiry pass has not taken back yet', () => {
@@ -67,14 +67,13 @@ it('offers 作废 on a granted sheet not yet taken back, and shows the void once
   expect(html).toContain(P.void)
   expect(html).toContain('value="promoVoid"')
   expect(html).toContain('name="reason"')
-  expect(html).not.toContain(P.voided)
+  expect(html).not.toContain(P.voidedAt)
   // Not offered while pending or once the expiry pass has taken it back.
   expect(render(sheet)).not.toContain('value="promoVoid"')
   expect(render({ ...granted, expires_at: '2026-12-01T00:00:00Z', expired_credits: 0 })).not.toContain('value="promoVoid"')
 
   const voided = { ...granted, expires_at: '2026-12-01T00:00:00Z', voided_at: '2026-11-30T02:00:00Z', void_reason: '已手动收回' }
   const after = render(voided)
-  expect(after).toContain(P.voided)
   expect(after).toContain(P.voidedAt)
   expect(after).toContain('已手动收回')
   expect(after).not.toContain('value="promoVoid"')

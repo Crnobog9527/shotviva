@@ -13,7 +13,7 @@ vi.mock('@/core/affiliate/admin', async (importOriginal) => ({
 }))
 const { default: page } = await import('./page')
 const { enrollAffiliate } = await import('@/core/affiliate/admin')
-const { saveAffiliate, saveAffiliateSwitchAction } = await import('./actions')
+const { batchPromoAction, saveAffiliate, saveAffiliateSwitchAction } = await import('./actions')
 const { GET } = await import('@/app/api/admin/affiliates/export/route')
 const endpoints = [
   () => page({ searchParams: Promise.resolve({}), params: Promise.resolve({ locale: 'en' }) }),
@@ -21,6 +21,7 @@ const endpoints = [
   () => saveAffiliateSwitchAction({ enabled: true }),
   () => enrollAffiliate(new FormData()),
   () => GET(new Request('http://localhost/api/admin/affiliates/export?tab=commissions')),
+  () => batchPromoAction({ mode: 'confirm', items: [{ grant_id: '1', fingerprint: '0123456789abcdef0123456789abcdef' }] }),
 ]
 describe('affiliate admin endpoints', () => {
   beforeEach(() => vi.resetAllMocks())
@@ -33,8 +34,8 @@ describe('affiliate admin endpoints', () => {
   it('404s every entry point but the page and its switch for an admin when the program is disabled', async () => {
     spies.admin.mockResolvedValue({ id: 'admin' })
     spies.enabled.mockResolvedValue(false)
-    const [, saveEndpoint, , enrollEndpoint, exportEndpoint] = endpoints
-    for (const endpoint of [saveEndpoint, enrollEndpoint, exportEndpoint]) {
+    const [, saveEndpoint, , enrollEndpoint, exportEndpoint, batchEndpoint] = endpoints
+    for (const endpoint of [saveEndpoint, enrollEndpoint, exportEndpoint, batchEndpoint]) {
       await expect(endpoint()).rejects.toMatchObject({ digest: expect.stringMatching(/404/) })
     }
     expect(spies.db).not.toHaveBeenCalled()
