@@ -12,7 +12,7 @@ import type { PaymentAccountRow, LedgerRow, LimitCaps, MemberRow, OrgAffiliate, 
 // Read side of the enterprise admin (ARCHITECTURE §6.5). The org tables have no client grant and
 // the service role may select; every write goes through the E1 functions in core/org.
 
-const ORG_FIELDS = 'id,name,ref_code,owner_user_id,status,concurrency,per_window,batch_max,multi_template_max,batch_zip,early_features,affiliate_enabled,affiliate_levels,signup_bonus_credits,pool_credits,admin_note,created_at,updated_at'
+const ORG_FIELDS = 'id,name,ref_code,owner_user_id,status,concurrency,per_window,batch_max,multi_template_max,batch_zip,early_features,affiliate_enabled,affiliate_levels,signup_bonus_credits,pool_credits,promo_pool_credits,promo_expires_at,admin_note,created_at,updated_at'
 const LEDGER_LIMIT = 100
 const MEMBER_LIMIT = 100
 
@@ -32,6 +32,8 @@ const orgSchema = z.object({
   affiliate_levels: z.union([z.literal(1), z.literal(2)]),
   signup_bonus_credits: z.number(),
   pool_credits: z.number(),
+  promo_pool_credits: z.coerce.number(),
+  promo_expires_at: z.string().nullable(),
   admin_note: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -65,6 +67,7 @@ const memberSchema = z.object({
   role: z.enum(['owner', 'member']),
   monthly_allowance: z.number(),
   held_credits: z.number(),
+  held_promo_credits: z.number(),
   status: z.enum(['active', 'removed']),
   joined_at: z.string(),
 })
@@ -91,6 +94,8 @@ function toOrg(row: z.infer<typeof orgSchema>): OrgRow {
     affiliateLevels: row.affiliate_levels,
     signupBonusCredits: row.signup_bonus_credits,
     poolCredits: row.pool_credits,
+    promoPoolCredits: row.promo_pool_credits,
+    promoExpiresAt: row.promo_expires_at,
     adminNote: row.admin_note,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -173,7 +178,7 @@ export async function loadOrgDetail(db: SupabaseClient, id: string): Promise<Org
   const [ledgerRows, memberRows, memberCount, packages, caps, affiliate, bonusCount] = await Promise.all([
     db.from('org_credit_ledger').select('id,kind,delta,pool_after,member_user_id,package_id,amount_cny_fen,reference,note,created_at')
       .eq('org_id', id).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(LEDGER_LIMIT),
-    db.from('org_members').select('user_id,role,monthly_allowance,held_credits,status,joined_at')
+    db.from('org_members').select('user_id,role,monthly_allowance,held_credits,held_promo_credits,status,joined_at')
       .eq('org_id', id).order('status').order('joined_at').order('user_id').limit(MEMBER_LIMIT),
     db.from('org_members').select('user_id', { count: 'exact' }).eq('org_id', id).limit(1),
     listPackages(db),
@@ -192,7 +197,7 @@ export async function loadOrgDetail(db: SupabaseClient, id: string): Promise<Org
     ownerAccount: accounts.get(org.ownerUserId) ?? null,
     members: members.map((m): MemberRow => ({
       userId: m.user_id, account: accounts.get(m.user_id) ?? null, role: m.role, monthlyAllowance: m.monthly_allowance,
-      heldCredits: m.held_credits, status: m.status, joinedAt: m.joined_at,
+      heldCredits: m.held_credits, heldPromoCredits: m.held_promo_credits, status: m.status, joinedAt: m.joined_at,
     })),
     memberTotal: total,
     ledger: ledger.map((l): LedgerRow => ({

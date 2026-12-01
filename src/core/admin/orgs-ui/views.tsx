@@ -9,6 +9,7 @@ import { formatBeijing } from '../shell/format'
 import { ORG_WORKS_COPY } from '../org-works/copy'
 import { orgWorksHref } from '../org-works/filters'
 import { ORGS_COPY as COPY } from '../orgs/copy'
+import { promoPoolState, type OrgSort } from '../orgs/pools'
 import type { LedgerRow, MemberRow, OrgListItem } from '../orgs/types'
 import { Card } from './fields'
 
@@ -34,7 +35,36 @@ export function OrgSearch({ q }: { q: string }) {
   )
 }
 
-export function OrgTable({ orgs, searching = false }: { orgs: OrgListItem[]; searching?: boolean }) {
+// A balance header that sorts the list by it (most first); clicking the sorted one goes back to newest first.
+function SortHead({ label, sort, current, q }: { label: string; sort: OrgSort; current: OrgSort; q: string }) {
+  const next = current === sort ? 'created' : sort
+  const search = new URLSearchParams()
+  if (q) search.set('q', q)
+  if (next !== 'created') search.set('sort', next)
+  const query = search.toString()
+  return (
+    <TableHead className="text-right" aria-sort={current === sort ? 'descending' : undefined}>
+      <Link href={query ? `/admin/orgs?${query}` : '/admin/orgs'} title={current === sort ? COPY.sortReset : COPY.sortBy(label)} className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap underline-offset-4 hover:underline">
+        {label}{current === sort ? ' ↓' : ''}
+      </Link>
+    </TableHead>
+  )
+}
+
+function PromoPoolCell({ org, now }: { org: OrgListItem; now: Date }) {
+  const state = promoPoolState(org, now)
+  return (
+    <TableCell className="text-right">
+      <span className="font-mono tabular-nums">{num(org.promoPoolCredits)}</span>
+      {state.kind === 'live' ? <span className="block text-xs whitespace-nowrap text-muted-foreground">{COPY.promoUntil(formatBeijing(state.expiresAt) ?? '')}</span> : null}
+      {state.kind === 'overdue' ? <span className="block text-xs whitespace-nowrap text-muted-foreground">{COPY.promoOverdue}</span> : null}
+    </TableCell>
+  )
+}
+
+type TableProps = { orgs: OrgListItem[]; searching?: boolean; sort?: OrgSort; q?: string; now?: Date }
+
+export function OrgTable({ orgs, searching = false, sort = 'created', q = '', now = new Date() }: TableProps) {
   if (orgs.length === 0 && searching) return <p className="text-sm text-muted-foreground">{COPY.searchNone}</p>
   if (orgs.length === 0) {
     return (
@@ -53,7 +83,8 @@ export function OrgTable({ orgs, searching = false }: { orgs: OrgListItem[]; sea
             <TableHead>{COPY.colNumber}</TableHead>
             <TableHead>{COPY.colOwner}</TableHead>
             <TableHead>{COPY.colStatus}</TableHead>
-            <TableHead className="text-right">{COPY.colPool}</TableHead>
+            <SortHead label={COPY.colPaidPool} sort="paid" current={sort} q={q} />
+            <SortHead label={COPY.colPromoPool} sort="promo" current={sort} q={q} />
             <TableHead className="text-right">{COPY.colMembers}</TableHead>
             <TableHead>{COPY.colCreated}</TableHead>
           </TableRow>
@@ -68,6 +99,7 @@ export function OrgTable({ orgs, searching = false }: { orgs: OrgListItem[]; sea
               <TableCell className="[overflow-wrap:anywhere]">{org.ownerAccount ?? '—'}</TableCell>
               <TableCell><OrgStatusBadge status={org.status} /></TableCell>
               <TableCell className="text-right font-mono tabular-nums">{num(org.poolCredits)}</TableCell>
+              <PromoPoolCell org={org} now={now} />
               <TableCell className="text-right font-mono tabular-nums">{org.memberCount}</TableCell>
               <TableCell className="whitespace-nowrap">{formatBeijing(org.createdAt)}</TableCell>
             </TableRow>
@@ -131,6 +163,7 @@ export function MemberTable({ orgId, rows, total }: { orgId: string; rows: Membe
               <TableHead>{COPY.colRole}</TableHead>
               <TableHead className="text-right">{COPY.colAllowance}</TableHead>
               <TableHead className="text-right">{COPY.colHeld}</TableHead>
+              <TableHead className="text-right">{COPY.colHeldPromo}</TableHead>
               <TableHead>{COPY.colJoined}</TableHead>
               <TableHead><span className="sr-only">{ORG_WORKS_COPY.memberWorksHint}</span></TableHead>
             </TableRow>
@@ -147,6 +180,7 @@ export function MemberTable({ orgId, rows, total }: { orgId: string; rows: Membe
                 </TableCell>
                 <TableCell className="text-right font-mono tabular-nums">{num(row.monthlyAllowance)}</TableCell>
                 <TableCell className="text-right font-mono tabular-nums">{num(row.heldCredits)}</TableCell>
+                <TableCell className="text-right font-mono tabular-nums">{num(row.heldPromoCredits)}</TableCell>
                 <TableCell className="whitespace-nowrap">{formatBeijing(row.joinedAt)}</TableCell>
                 <TableCell>
                   <Link className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" href={orgWorksHref(orgId, { member: row.userId })} title={ORG_WORKS_COPY.memberWorksHint}>
