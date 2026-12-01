@@ -9024,6 +9024,41 @@ end $_$;
 ALTER FUNCTION "public"."admin_commit_template_copy"("p_actor" "uuid", "p_source" "text", "p_request" "uuid", "p_target" "text", "p_token" "text", "p_assets" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_compensate_job"("p_actor" "uuid", "p_job_id" "uuid") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_job public.generation_jobs;
+  v_key text := 'comp:' || p_job_id::text;
+  v_done public.job_compensations;
+  v_change public.credit_change;
+  v_ledger public.credit_ledger;
+begin
+  perform admin.require_admin(p_actor);
+  select * into v_job from public.generation_jobs where id = p_job_id for update;
+  if not found then raise exception 'JOB_NOT_FOUND'; end if;
+  select * into v_done from public.job_compensations where job_id = p_job_id;
+  if found then
+    return jsonb_build_object('applied', false, 'credits', v_done.credits, 'pool', v_done.pool);
+  end if;
+  if v_job.status <> 'succeeded' then raise exception 'JOB_NOT_SUCCEEDED'; end if;
+  if v_job.org_id is not null then raise exception 'JOB_ORG_PAID'; end if;
+  v_change := public._apply_credit_change(
+    v_job.user_id, v_job.credit_pool, 'admin_adjust', v_job.credits_cost,
+    '补偿 job ' || p_job_id::text, v_key, p_job_id
+  );
+  select * into v_ledger from public.credit_ledger where idempotency_key = v_key;
+  insert into public.job_compensations (job_id, user_id, credits, pool, ledger_id, admin_id, created_at)
+  values (p_job_id, v_job.user_id, v_ledger.delta, v_ledger.pool, v_ledger.id,
+          case when v_change.applied then p_actor end, v_ledger.created_at);
+  return jsonb_build_object('applied', v_change.applied, 'credits', v_ledger.delta, 'pool', v_ledger.pool);
+end $$;
+
+
+ALTER FUNCTION "public"."admin_compensate_job"("p_actor" "uuid", "p_job_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."admin_daily_costs"("p_days" integer) RETURNS "jsonb"
     LANGUAGE "plpgsql" STABLE
     SET "search_path" TO ''
@@ -24019,6 +24054,26 @@ ALTER TABLE "public"."identity_refusals" ALTER COLUMN "id" ADD GENERATED ALWAYS 
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."job_compensations" (
+    "job_id" "uuid" NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "credits" integer NOT NULL,
+    "pool" "text" NOT NULL,
+    "ledger_id" bigint NOT NULL,
+    "admin_id" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "job_compensations_credits_check" CHECK (("credits" > 0)),
+    CONSTRAINT "job_compensations_pool_check" CHECK (("pool" = ANY (ARRAY['free'::"text", 'paid'::"text"])))
+);
+
+
+ALTER TABLE "public"."job_compensations" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."job_compensations" IS 'One row per job an admin compensated (补偿这一单). Written only by admin_compensate_job; private.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."org_attribution_errors" (
     "redemption_id" "uuid" NOT NULL,
     "error" "text" NOT NULL,
@@ -25646,6 +25701,11 @@ ALTER TABLE ONLY "public"."identity_judge_calls"
 
 ALTER TABLE ONLY "public"."identity_refusals"
     ADD CONSTRAINT "identity_refusals_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."job_compensations"
+    ADD CONSTRAINT "job_compensations_pkey" PRIMARY KEY ("job_id");
 
 
 
@@ -27900,6 +27960,21 @@ ALTER TABLE ONLY "public"."identity_refusals"
 
 
 
+ALTER TABLE ONLY "public"."job_compensations"
+    ADD CONSTRAINT "job_compensations_admin_id_fkey" FOREIGN KEY ("admin_id") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."job_compensations"
+    ADD CONSTRAINT "job_compensations_job_id_fkey" FOREIGN KEY ("job_id") REFERENCES "public"."generation_jobs"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."job_compensations"
+    ADD CONSTRAINT "job_compensations_ledger_id_fkey" FOREIGN KEY ("ledger_id") REFERENCES "public"."credit_ledger"("id");
+
+
+
 ALTER TABLE ONLY "public"."org_attribution_errors"
     ADD CONSTRAINT "org_attribution_errors_redemption_id_fkey" FOREIGN KEY ("redemption_id") REFERENCES "public"."code_redemptions"("id") ON DELETE CASCADE;
 
@@ -28772,6 +28847,9 @@ ALTER TABLE "public"."identity_judge_calls" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."identity_refusals" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."job_compensations" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."org_attribution_errors" ENABLE ROW LEVEL SECURITY;
@@ -30526,6 +30604,11 @@ GRANT ALL ON FUNCTION "public"."admin_code_redemptions"("p_actor" "uuid", "p_cod
 
 REVOKE ALL ON FUNCTION "public"."admin_commit_template_copy"("p_actor" "uuid", "p_source" "text", "p_request" "uuid", "p_target" "text", "p_token" "text", "p_assets" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_commit_template_copy"("p_actor" "uuid", "p_source" "text", "p_request" "uuid", "p_target" "text", "p_token" "text", "p_assets" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_compensate_job"("p_actor" "uuid", "p_job_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_compensate_job"("p_actor" "uuid", "p_job_id" "uuid") TO "service_role";
 
 
 
@@ -32748,6 +32831,10 @@ GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public
 GRANT UPDATE ON SEQUENCE "public"."identity_refusals_id_seq" TO "anon";
 GRANT UPDATE ON SEQUENCE "public"."identity_refusals_id_seq" TO "authenticated";
 GRANT UPDATE ON SEQUENCE "public"."identity_refusals_id_seq" TO "service_role";
+
+
+
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."job_compensations" TO "service_role";
 
 
 
