@@ -36,8 +36,9 @@ export type Page<T> = { items: T[]; nextCursor: string | null }
 export function toPage<T extends { created_at: string; id: string | number }, U>(
   rows: readonly T[],
   map: (row: T) => U,
+  size = PAGE_SIZE,
 ): Page<U> {
-  const items = rows.slice(0, PAGE_SIZE)
+  const items = rows.slice(0, size)
   const last = items.at(-1)
-  return { items: items.map(map), nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last) : null }
+  return { items: items.map(map), nextCursor: rows.length > size && last ? encodeCursor(last) : null }
 }
