@@ -136,7 +136,7 @@ const onlyFree = (state: CtaState) => state.kind === 'generate' && state.count =
 
 function Notice({ state, resolution, limit, privateOnly, orgOnly }: { state: CtaState; resolution: Resolution; limit: number; privateOnly: boolean; orgOnly: boolean }) {
   const t = useTranslations('app')
-  if (state.kind === 'generate' && state.count > 1) return <BatchNotice state={state} limit={limit} privacy={freePrivacy(privateOnly, orgOnly)} />
+  if (state.kind === 'generate' && state.count > 1) return <BatchNotice state={state} limit={limit} />
   if (onlyFree(state)) {
     return <ActionNotice>{t.rich(FREE_NOTICE.single[freePrivacy(privateOnly, orgOnly)], rich)}</ActionNotice>
   }
@@ -155,13 +155,11 @@ type FreePrivacy = 'public' | 'private' | 'promo'
 const freePrivacy = (privateOnly: boolean, orgOnly: boolean): FreePrivacy => (orgOnly ? 'promo' : privateOnly ? 'private' : 'public')
 const FREE_NOTICE = {
   single: { public: 'workspace.freeNotice', private: 'workspace.freeNoticePrivate', promo: 'workspace.freeNoticePromo' },
-  batch: { public: 'workspace.batchFreeNotice', private: 'workspace.batchFreeNoticePrivate', promo: 'workspace.batchPromoNotice' },
 } as const
 
-// A batch paid from free credits only says so; otherwise its own line (count, cost, limit).
-function BatchNotice({ state, limit, privacy }: { state: Extract<CtaState, { kind: 'generate' }>; limit: number; privacy: FreePrivacy }) {
+// A batch's own line (count, cost, limit); it is always paid credits (2051).
+function BatchNotice({ state, limit }: { state: Extract<CtaState, { kind: 'generate' }>; limit: number }) {
   const t = useTranslations('app')
-  if (state.pools.join() === 'free') return <ActionNotice>{t.rich(FREE_NOTICE.batch[privacy], rich)}</ActionNotice>
   return <ActionNotice>{t.rich('workspace.batch.notice', { ...rich, count: state.count, each: state.cost / state.count, limit })}</ActionNotice>
 }
 

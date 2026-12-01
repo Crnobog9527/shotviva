@@ -36,7 +36,7 @@ export function ReviewRowView({ row, by, actions }: { row: ReviewRow; by: GroupB
         {sub ? <span className="block truncate text-caption text-muted-foreground">{sub}</span> : null}
       </div>
       <div className="md:self-start">
-        <TierChip cell={cell} promo={actions.promo} onOpen={() => actions.openTier(cell.key)} />
+        <TierChip cell={cell} onOpen={() => actions.openTier(cell.key)} />
       </div>
       <div className="col-span-3 col-start-2 md:col-span-2 md:col-start-3">
         {cell.removed ? <p className="py-0.5 text-caption text-muted-foreground">{t('skippedLine')}</p> : <RowNote cell={cell} actions={actions} />}

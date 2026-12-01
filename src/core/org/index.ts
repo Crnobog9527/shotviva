@@ -41,6 +41,5 @@ export {
   type PoolMonth,
   type PromoMove,
 } from './promo-actions'
-export { readBatchPromoAllowed } from './batch-promo'
 export { idleSeatBalance, readPoolChoiceOffer, spendableBalance } from './pool-choice'
 export { bulkGrantOrgCredits, bulkSetOrgAllowance, setOrgDefaultAllowances } from './bulk-actions'

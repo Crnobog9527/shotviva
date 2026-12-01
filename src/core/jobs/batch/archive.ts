@@ -32,7 +32,7 @@ export function archiveFilename(photo: string, template: string, position: numbe
 
 // 白底 (the default) puts each cut-out in as its flattened white JPEG, staged next to the single
 // download's (job-file.ts); 透明底 keeps the PNG originals. Works that are not cut-outs are always
-// their original. A free cell (batches may use free credits since 2042) goes in as its protected
+// their original. A free cell (made while batches took free credits, 2036 and 2042 until 2051) goes in as its protected
 // copy, never its original and never left out (ARCHITECTURE §8「批量打包」): the same files its
 // single download gives. `staged` lists the copies the caller makes before packing.
 export async function batchArchive(db: SupabaseClient, userId: string, batchId: string, background: DownloadBackground = 'white') {

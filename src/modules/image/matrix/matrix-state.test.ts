@@ -32,8 +32,8 @@ describe('the multi-template grid', () => {
       ['poster|p1', 5, false], ['poster|p2', 5, false], ['white|p1', 4, false], ['white|p2', 4, true],
     ])
     expect(matrixTotal(cells)).toBe(14)
-    // A plain batch offers no 1K (1996): a 1K whole-batch total lands on each template's 2K.
-    expect(totalsByResolution(cells)).toEqual({ '1k': 14, '2k': 14, '4k': 22 })
+    // Every batch offers 1K now, paid credits (2051): the 1K total is each template's own 1K price.
+    expect(totalsByResolution(cells)).toEqual({ '1k': 8, '2k': 14, '4k': 22 })
   })
 
   it('shares a template\'s text across its photos and lets one photo override it', () => {
@@ -59,11 +59,10 @@ describe('the multi-template grid', () => {
   })
 
   // One size for the batch; tiers are per result, so the batch offers every tier any template
-  // sells it. 1K is free credits only (1996): only an affiliate org member's batch offers it (2034).
-  it('keeps one size the templates share and every tier any of them offers, 1K only with promotion credits', () => {
+  // sells it, 1K included: every tier is paid credits (Owner 2026-12-01, 2051).
+  it('keeps one size the templates share and every tier any of them offers, 1K included', () => {
     const narrow = template('narrow', { imageOptions: { resolutions: ['1k', '2k'], aspectRatios: ['1:1', '9:16'], originalRatio: false } })
-    expect(sharedOptions([poster, narrow])).toEqual({ resolutions: ['2k', '4k'], aspectRatios: ['1:1'], originalRatio: false })
-    expect(sharedOptions([poster, narrow], true).resolutions).toEqual(['1k', '2k', '4k'])
+    expect(sharedOptions([poster, narrow])).toEqual({ resolutions: ['1k', '2k', '4k'], aspectRatios: ['1:1'], originalRatio: false })
     expect(EMPTY_MATRIX.resolution).toBe('2k')
   })
 
@@ -90,19 +89,22 @@ describe('per-result tiers (Owner 2026-11-28)', () => {
     const v = values({ templateIds: ['poster', 'seedream'], resolution: '4k', tiers: { [cellKey('poster', 'p2')]: '2k' } })
     const cells = matrixCells([poster, seedream], photos.map(({ photo }) => photo), v)
     // Seedream sells no 4K: the 4K default lands on its 2K; poster's own pick for p2 holds.
-    expect(cells.map((cell) => [cell.key, cell.tier, cell.credits, cell.pool])).toEqual([
-      ['poster|p1', '4k', 8, 'paid'], ['poster|p2', '2k', 5, 'paid'], ['seedream|p1', '2k', 9, 'paid'], ['seedream|p2', '2k', 9, 'paid'],
+    expect(cells.map((cell) => [cell.key, cell.tier, cell.credits])).toEqual([
+      ['poster|p1', '4k', 8], ['poster|p2', '2k', 5], ['seedream|p1', '2k', 9], ['seedream|p2', '2k', 9],
     ])
-    expect(cells[2]?.tiers).toEqual(['2k'])
-    const promo = matrixCells([seedream], photos.map(({ photo }) => photo), values({ templateIds: ['seedream'], resolution: '1k' }), true)
-    expect(promo.map((cell) => [cell.tier, cell.pool])).toEqual([['1k', 'free'], ['1k', 'free']])
+    expect(cells[2]?.tiers).toEqual(['1k', '2k'])
+    // A 1K pick is offered and priced like any other tier, for everyone (2051).
+    const oneK = matrixCells([seedream], photos.map(({ photo }) => photo), values({ templateIds: ['seedream'], resolution: '1k' }))
+    expect(oneK.map((cell) => [cell.tier, cell.credits])).toEqual([['1k', 9], ['1k', 9]])
   })
 
-  it('blocks a result whose template offers a batch no tier', () => {
-    const freeOnly = template('free', { imageOptions: { resolutions: ['1k'], aspectRatios: ['1:1'], originalRatio: true } })
-    const cells = matrixCells([freeOnly], photos.map(({ photo }) => photo), values({ templateIds: ['free'] }))
+  it('offers a template that sells only 1K, and blocks one that offers a batch no tier', () => {
+    const oneKOnly = template('one', { imageOptions: { resolutions: ['1k'], aspectRatios: ['1:1'], originalRatio: true } })
+    expect(matrixCells([oneKOnly], photos.map(({ photo }) => photo), values({ templateIds: ['one'] }))[0]?.tier).toBe('1k')
+    const none = template('none', { imageOptions: { resolutions: [], aspectRatios: ['1:1'], originalRatio: true } })
+    const cells = matrixCells([none], photos.map(({ photo }) => photo), values({ templateIds: ['none'] }))
     expect(cells[0]?.tier).toBeNull()
-    expect(matrixBlock(cells, 1, { picked: 2, uploading: false }, sharedOptions([freeOnly]), MATRIX_MAX_CELLS)).toBe('options')
+    expect(matrixBlock(cells, 1, { picked: 2, uploading: false }, sharedOptions([none]), MATRIX_MAX_CELLS)).toBe('options')
   })
 })
 
@@ -114,6 +116,8 @@ describe('the multi-template request', () => {
     expect(start?.inputs.map((input) => [input.templateId, input.inputKey, input.credits, input.aspect])).toEqual([
       ['poster', 'in/p1', 5, 'original'], ['poster', 'in/p2', 5, 'original'], ['white', 'in/p1', 4, 'original'],
     ])
+    // Every cell says it is paid credits (2051).
+    expect(start?.inputs.every((input) => (input.body as { pool_choice?: string }).pool_choice === 'paid')).toBe(true)
     expect(start?.inputs[0]?.body).toMatchObject({ template_id: 'poster', expected_credits: 5, inputs: { copy: { headline: 'Sale' }, resolution: '2k', aspect_ratio: 'original', toggles: { plate: true } } })
     expect(start?.inputs[2]?.body).not.toHaveProperty('inputs.toggles')
     expect(start?.inputs[0]?.body).not.toHaveProperty('inputs.note')
@@ -143,15 +147,12 @@ describe('the multi-template request', () => {
 
 describe('the batch primary', () => {
   const balance = { paid: 10, free: 50 }
-  const paid = (credits: number) => ({ credits, pool: 'paid' as const, removed: false })
-  const free = (credits: number) => ({ credits, pool: 'free' as const, removed: false })
-  it('asks for credits as soon as the paid cells are over the paid pool, free credits never count', () => {
+  const paid = (credits: number) => ({ credits, removed: false })
+  it('asks for credits as soon as the cells are over the paid pool, free credits never count', () => {
     expect(matrixCta('uploading', [paid(6), paid(6)], 2, balance, false)).toEqual({ kind: 'get-credits', total: 12, needed: 2, count: 2 })
     expect(matrixCta(null, [paid(6), paid(4), { ...paid(9), removed: true }], 2, balance, false)).toEqual({ kind: 'generate', total: 10, count: 2 })
-  })
-  it('checks 1K cells against the promotion share, and never sends that shortfall to the paywall', () => {
-    expect(matrixCta(null, [paid(10), free(40)], 2, balance, false)).toEqual({ kind: 'generate', total: 50, count: 2 })
-    expect(matrixCta(null, [paid(10), free(40), free(20)], 3, balance, false)).toEqual({ kind: 'promo-short', needed: 10 })
+    // 50 free credits would cover it; a batch is paid credits only (2051), so the paywall opens.
+    expect(matrixCta(null, [paid(10), paid(5)], 2, balance, false)).toEqual({ kind: 'get-credits', total: 15, needed: 5, count: 2 })
   })
   it('says what is missing first, and holds while the preflight checks', () => {
     expect(matrixCta('templates', [], 0, balance, false)).toEqual({ kind: 'blocked', block: 'templates' })

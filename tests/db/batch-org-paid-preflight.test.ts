@@ -17,9 +17,10 @@ vi.mock('@/core/env', async importOriginal => {
   return { ...actual, serverEnv: () => ({ ...actual.serverEnv(), SUPABASE_SERVICE_ROLE_KEY: 'local-batch-test' }) }
 })
 
-// An affiliate org member's 1K batch (Owner 2026-11-28, migration 2036) end to end: the preflight
-// reads the same rule as reserve_batch_cell (readBatchPromoAllowed) and checks the 1K cells
-// against the org's promotion share; a 1K cell that fails gives its credits back to that share.
+// An affiliate org member's 1K batch end to end, now paid credits only (Owner 2026-12-01
+// 「批量创作只能使用付费积分。」, 2051; replaces 2036's promotion-share 1K): the preflight checks the
+// 1K cells against the org's paid share, the promotion share never stands in for it, and a 1K cell
+// that fails gives its credits back to the paid share.
 let sql: Client
 let template: string
 const PRICE_1K = 10
@@ -51,24 +52,29 @@ async function member(paid: number, promo: number) {
 const seat = (orgId: string, userId: string) => row(sql, 'select held_credits, held_promo_credits from org_members where org_id=$1 and user_id=$2', [orgId, userId])
 
 describe('an affiliate member\'s 1K batch', () => {
-  it('passes the preflight on the promotion share, and is refused once that share is short', async () => {
-    const enough = await member(0, 20)
+  it('passes the preflight on the org\'s paid share, and is refused once that share is short', async () => {
+    const enough = await member(20, 0)
     const quote = await preflightBatch(enough.db, enough.userId, enough.cells, fakeProvider().provider)
     expect(quote).toMatchObject({ total_credits: 2 * PRICE_1K, batch_size: 2 })
-    // Only promotion credits are short (19 of 20); 100 paid credits never stand in for them.
-    const short = await member(100, 19)
+    // Only paid credits are short (19 of 20); 100 promotion credits never stand in for them.
+    const short = await member(19, 100)
     await expect(preflightBatch(short.db, short.userId, short.cells, fakeProvider().provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
+    const promo = enough.cells.map((cell) => ({ ...cell, pool_choice: 'promo' as const }))
+    await expect(preflightBatch(enough.db, enough.userId, promo, fakeProvider().provider)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
-  it('gives a failed 1K cell\'s credits back to the org\'s promotion share', async () => {
-    const { orgId, userId, cells, r2, db } = await member(0, 30)
+  it('pays a 1K cell from the org\'s paid share and gives a failed one back to it', async () => {
+    const { orgId, userId, cells, r2, db } = await member(30, 30)
     const quote = await preflightBatch(db, userId, cells, fakeProvider().provider)
+    const ok = await runGeneration({ db, store: r2.store, provider: fakeProvider().provider, track: vi.fn() },
+      toGenerationRequest(userId, { ...cells[1]!, ...quote, ...quote.cells[1]! }))
+    expect(ok).toMatchObject({ status: 'succeeded', credit_pool: 'paid' })
+    expect(await seat(orgId, userId)).toMatchObject({ held_credits: 30 - PRICE_1K, held_promo_credits: 30 })
     const request = toGenerationRequest(userId, { ...cells[0]!, ...quote, ...quote.cells[0]! })
     const deps = { db, store: r2.store, provider: fakeProvider('fail').provider, track: vi.fn() }
     await expect(runGeneration(deps, request)).rejects.toThrow()
-    const job = await row(sql, 'select status, credit_pool, credits_cost from generation_jobs where user_id=$1', [userId])
-    expect(job).toMatchObject({ status: 'failed', credit_pool: 'free', credits_cost: PRICE_1K })
-    expect(await seat(orgId, userId)).toMatchObject({ held_credits: 0, held_promo_credits: 30 })
-    expect(await row(sql, 'select free_credits from profiles where id=$1', [userId])).toMatchObject({ free_credits: 30 })
+    const failed = await row(sql, "select status, credit_pool, credits_cost from generation_jobs where user_id=$1 and status='failed'", [userId])
+    expect(failed).toMatchObject({ status: 'failed', credit_pool: 'paid', credits_cost: PRICE_1K })
+    expect(await seat(orgId, userId)).toMatchObject({ held_credits: 30 - PRICE_1K, held_promo_credits: 30 })
   })
 })

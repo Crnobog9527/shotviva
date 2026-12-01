@@ -1,4 +1,3 @@
-import { tierPool, type CreditPool } from '@/core/billing/pools'
 import { limitsFor } from '@/core/billing/tier-limits'
 import { MAX_BATCH_TEMPLATES } from '@/core/jobs/batch/limits'
 import type { ImageOptions } from '@/core/templates/image-options'
@@ -44,15 +43,15 @@ export type MatrixPhoto = { id: string; originalRatio?: number }
 // pick, null when the template offers none.
 export type MatrixCell = {
   key: CellKey; template: CatalogueTemplate; photo: MatrixPhoto; credits: number; removed: boolean; copy: Record<string, string>
-  tier: Resolution | null; tiers: Resolution[]; pool: CreditPool; note: string
+  tier: Resolution | null; tiers: Resolution[]; note: string
 }
 
 // What the chosen templates can make together: the sizes they share (a batch is one size; the
 // preflight refuses a mixed one), and every tier any of them offers a batch (each result picks
-// its own among its template's). `promo`: an affiliate org member, who may use 1K (2034).
-export function sharedOptions(templates: readonly CatalogueTemplate[], promo = false): ImageOptions {
+// its own among its template's).
+export function sharedOptions(templates: readonly CatalogueTemplate[]): ImageOptions {
   const all = templates.map((template) => template.imageOptions).filter((options): options is ImageOptions => options !== undefined)
-  const tiers = new Set(templates.flatMap((template) => batchTiers(template, promo)))
+  const tiers = new Set(templates.flatMap((template) => batchTiers(template)))
   const resolutions = RESOLUTIONS.filter((tier) => tiers.has(tier))
   if (all.length === 0) return { resolutions, aspectRatios: [], originalRatio: true }
   return {
@@ -70,16 +69,16 @@ export function cellCopy(values: MatrixValues, key: CellKey, templateId: string)
 
 // Template-major: each template's photos in pick order. This is also the batch order (cell
 // position), so the ZIP lists a template's photos together.
-export function matrixCells(templates: readonly CatalogueTemplate[], photos: readonly MatrixPhoto[], values: MatrixValues, promo = false): MatrixCell[] {
+export function matrixCells(templates: readonly CatalogueTemplate[], photos: readonly MatrixPhoto[], values: MatrixValues): MatrixCell[] {
   const removed = new Set(values.removed)
   return templates.flatMap((template) => {
-    const tiers = batchTiers(template, promo)
+    const tiers = batchTiers(template)
     return photos.map((photo) => {
       const key = cellKey(template.id, photo.id)
       const tier = cellTier(values.tiers[key] ?? values.resolution, tiers)
       const priced = tier ?? values.resolution
       return {
-        key, template, photo, tier, tiers, pool: tierPool(priced), note: values.notes[key] ?? '',
+        key, template, photo, tier, tiers, note: values.notes[key] ?? '',
         credits: template.creditsCost[priced], removed: removed.has(key), copy: cellCopy(values, key, template.id),
       }
     })

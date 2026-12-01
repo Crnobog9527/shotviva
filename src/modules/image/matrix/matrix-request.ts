@@ -12,7 +12,8 @@ export type MatrixStart = { inputs: StartInput[]; names: string[] }
 // when the templates cannot follow each photo's own shape, the first photo's nearest shared size
 // is used for all. Each cell sends its own tier and its own note (Owner 2026-11-28); the server
 // appends the note to the template's prompt and prices the cell by its template alone. Text is
-// the template's shared text with the photo's override on top; toggles are the template's.
+// the template's shared text with the photo's override on top; toggles are the template's. Every
+// cell is paid credits (Owner 2026-12-01, 2051), and says so with pool_choice 'paid'.
 export function matrixStartInputs(cells: readonly MatrixCell[], values: MatrixValues, ready: readonly ReadyPhoto[]): MatrixStart | null {
   const kept = keptCells(cells)
   const byId = new Map(ready.map((entry, index) => [entry.photo.id, { entry, index }]))
@@ -35,7 +36,7 @@ export function matrixStartInputs(cells: readonly MatrixCell[], values: MatrixVa
       credits: cell.credits,
       inputKey: entry.inputKey,
       previewUrl: entry.photo.url,
-      body: { expected_credits: cell.credits, template_id: template.id, input_key: entry.inputKey, inputs: { copy: cell.copy, resolution, aspect_ratio: aspect, ...(note ? { note } : {}), ...toggles } },
+      body: { expected_credits: cell.credits, pool_choice: 'paid', template_id: template.id, input_key: entry.inputKey, inputs: { copy: cell.copy, resolution, aspect_ratio: aspect, ...(note ? { note } : {}), ...toggles } },
     }
   })
   const names = kept.map((cell) => {

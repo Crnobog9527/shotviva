@@ -3,7 +3,6 @@
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
-import { tierPool } from '@/core/billing/pools'
 import type { Resolution } from '@/core/templates/output-options'
 import { cn } from '@/core/ui/cn'
 import { ResponsiveSheet } from '@/core/ui/responsive-sheet'
@@ -19,7 +18,6 @@ type Props = {
   description: string
   choices: readonly TierChoice[]
   current: Resolution | null
-  promo: boolean
   // A single result: "the other N of this template too", and skip / bring back.
   others?: number
   removed?: boolean
@@ -27,10 +25,10 @@ type Props = {
   onSkip?(skip: boolean): void
 }
 
-// Picking a result's tier, or the whole batch's (Owner 2026-11-28). Each tier says which credits
-// pay it (the tier decides the pool, 1996) and what it makes; only tiers the template's model
-// makes and the admin sells are listed, and 1K only for an affiliate org member (2034).
-export function TierSheet({ open, onOpenChange, title, description, choices, current, promo, others = 0, removed = false, onPick, onSkip }: Props) {
+// Picking a result's tier, or the whole batch's (Owner 2026-11-28). Every tier is paid from paid
+// credits (a batch is paid credits only, Owner 2026-12-01, 2051); only tiers the template's model
+// makes and the admin sells are listed, 1K included.
+export function TierSheet({ open, onOpenChange, title, description, choices, current, others = 0, removed = false, onPick, onSkip }: Props) {
   const t = useTranslations('app.matrix.review')
   const [also, setAlso] = useState(false)
   return (
@@ -42,7 +40,7 @@ export function TierSheet({ open, onOpenChange, title, description, choices, cur
         </button>
       ) : null}
       <div className="mt-3 grid gap-2">
-        {choices.map((choice) => <TierOption key={choice.tier} choice={choice} chosen={!removed && current === choice.tier} promo={promo} onPick={() => onPick(choice.tier, also)} />)}
+        {choices.map((choice) => <TierOption key={choice.tier} choice={choice} chosen={!removed && current === choice.tier} onPick={() => onPick(choice.tier, also)} />)}
       </div>
       {onSkip ? (
         <div className="mt-3 flex items-center justify-between gap-3">
@@ -56,9 +54,8 @@ export function TierSheet({ open, onOpenChange, title, description, choices, cur
   )
 }
 
-function TierOption({ choice, chosen, promo, onPick }: { choice: TierChoice; chosen: boolean; promo: boolean; onPick(): void }) {
+function TierOption({ choice, chosen, onPick }: { choice: TierChoice; chosen: boolean; onPick(): void }) {
   const t = useTranslations('app.matrix.review')
-  const free = tierPool(choice.tier) === 'free'
   return (
     <button
       type="button"
@@ -68,8 +65,8 @@ function TierOption({ choice, chosen, promo, onPick }: { choice: TierChoice; cho
     >
       <span className="text-[20px] leading-none font-semibold tracking-[-0.01em]">{choice.tier.toUpperCase()}</span>
       <span className="min-w-0">
-        <b className="block text-label font-semibold">{t(free ? 'usePromo' : promo ? 'useOrgPaid' : 'usePaid')}</b>
-        <span className="block text-caption text-muted-foreground">{t(free ? 'promoUse' : 'paidUse')}</span>
+        <b className="block text-label font-semibold">{t('usePaid')}</b>
+        <span className="block text-caption text-muted-foreground">{t('paidUse')}</span>
       </span>
       <span className="text-right">
         <span className="block font-mono text-label">{choice.credits}</span>

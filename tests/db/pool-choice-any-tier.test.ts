@@ -128,61 +128,42 @@ it('with the workspace off, pays a paid choice from the member’s own credits w
   expect(await balances(staff)).toMatchObject({ credits: 25 })
 })
 
-// 批量也放开 (Owner 2026-11-29): a batch cell takes the batch's choice at any tier, one pool per batch.
-async function batchCell(user: string, tier: Tier, choice: string, batch: string, position: number) {
-  const inputs = { resolution: tier, attempt_id: randomUUID(), batch_id: batch, batch_position: position, batch_size: 3, batch_templates: 1, pool_choice: choice }
+// Batch cells are paid credits only (Owner 2026-12-01, 2051, replacing 2042's 「批量也放开」): a
+// paid choice is paid at any tier, a free / promo choice is refused before anything is charged.
+async function batchCell(user: string, tier: Tier, choice: string | null, batch: string, position: number) {
+  const inputs = { resolution: tier, attempt_id: randomUUID(), batch_id: batch, batch_position: position, batch_size: 3, batch_templates: 1, ...(choice ? { pool_choice: choice } : {}) }
   return row(db, "select credit_pool, org_id from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)", [randomUUID(), user, template, PRICE[tier], inputs])
 }
 
-it('pays a plain account’s batch from its free credits at 2K / 4K when the batch chose free', async () => {
+it('refuses a plain account’s batch cell that chose free, at any tier, charging nothing', async () => {
   const user = await createUser(db, { credits: 500, freeCredits: 50 })
-  const batch = randomUUID()
-  expect(await batchCell(user, '2k', 'free', batch, 1)).toEqual({ credit_pool: 'free', org_id: null })
-  expect(await batchCell(user, '4k', 'free', batch, 2)).toEqual({ credit_pool: 'free', org_id: null })
-  // Free credits now short: the cell is refused, never charged to the paid credits.
-  await refused(db, () => batchCell(user, '2k', 'free', batch, 3), 'CREDITS_INSUFFICIENT')
-  expect(await balances(user)).toMatchObject({ credits: 500, free_credits: 0 })
+  for (const tier of ['1k', '2k', '4k'] as const) await refused(db, () => batchCell(user, tier, 'free', randomUUID(), 1), 'INVALID_INPUT')
+  expect(await balances(user)).toMatchObject({ credits: 500, free_credits: 50 })
 })
 
-it('pays a 1K batch from paid credits when the batch chose paid', async () => {
+it('pays a 1K batch from paid credits, with or without a paid choice', async () => {
   const user = await createUser(db, { credits: 50, freeCredits: 50 })
   const batch = randomUUID()
   expect(await batchCell(user, '1k', 'paid', batch, 1)).toMatchObject({ credit_pool: 'paid' })
-  expect(await balances(user)).toMatchObject({ credits: 40, free_credits: 50 })
+  expect(await batchCell(user, '1k', null, batch, 2)).toMatchObject({ credit_pool: 'paid' })
+  expect(await balances(user)).toMatchObject({ credits: 30, free_credits: 50 })
 })
 
-it('refuses a cell from the other pool than the batch’s live cells, charging nothing', async () => {
-  const user = await createUser(db, { credits: 500, freeCredits: 500 })
-  const batch = randomUUID()
-  expect(await batchCell(user, '2k', 'paid', batch, 1)).toMatchObject({ credit_pool: 'paid' })
-  await refused(db, () => batchCell(user, '2k', 'free', batch, 2), 'INVALID_INPUT')
-  expect(await balances(user)).toMatchObject({ credits: 480, free_credits: 500 })
-  expect(await batchCell(user, '4k', 'paid', batch, 2)).toMatchObject({ credit_pool: 'paid' })
-})
-
-// Review on #1016: batch pages in production send no choice; an affiliate seat's batch there mixes
-// a 1K promotion cell with a 2K paid one (2036), which must keep working.
-it('lets a batch without a choice mix pools by tier, as before', async () => {
+// Batch pages in production before 2051 send no choice: an affiliate seat's 1K cell there drew the
+// promotion share (2036); now it is paid from the org's paid share like its 2K cells.
+it('pays a seat’s batch without a choice from the org’s paid share at every tier', async () => {
   const { orgId, staff } = await member(100, 100)
   await db.query('update orgs set affiliate_enabled = true where id=$1', [orgId])
   const batch = randomUUID()
-  const cell = (tier: Tier, position: number) => row(db, "select credit_pool from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)",
-    [randomUUID(), staff, template, PRICE[tier], { resolution: tier, attempt_id: randomUUID(), batch_id: batch, batch_position: position, batch_size: 2, batch_templates: 1 }])
-  expect(await cell('1k', 1)).toEqual({ credit_pool: 'free' })
-  expect(await cell('2k', 2)).toEqual({ credit_pool: 'paid' })
-  expect(await shares(orgId, staff)).toEqual({ held_credits: 80, held_promo_credits: 90 })
+  expect(await batchCell(staff, '1k', null, batch, 1)).toEqual({ credit_pool: 'paid', org_id: orgId })
+  expect(await batchCell(staff, '2k', null, batch, 2)).toEqual({ credit_pool: 'paid', org_id: orgId })
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 70, held_promo_credits: 100 })
 })
 
-it('pays a seat’s batch from the org’s promotion share at any tier, as org works', async () => {
+it('refuses a seat’s batch cell that chose the promotion share, charging nothing', async () => {
   const { orgId, staff } = await member(100, 100)
-  const batch = randomUUID()
-  expect(await batchCell(staff, '4k', 'free', batch, 1)).toEqual({ credit_pool: 'free', org_id: orgId })
-  expect(await batchCell(staff, '2k', 'free', batch, 2)).toEqual({ credit_pool: 'free', org_id: orgId })
-  expect(await shares(orgId, staff)).toEqual({ held_credits: 100, held_promo_credits: 50 })
-  expect(await batchCell(staff, '4k', 'free', batch, 3)).toEqual({ credit_pool: 'free', org_id: orgId })
-  // 20 promotion credits left: another 4K is refused, never the 100 paid ones.
-  await refused(db, () => batchCell(staff, '4k', 'free', randomUUID(), 1), 'ORG_CREDITS_INSUFFICIENT')
-  expect(await shares(orgId, staff)).toEqual({ held_credits: 100, held_promo_credits: 20 })
+  for (const choice of ['free', 'promo']) await refused(db, () => batchCell(staff, '4k', choice, randomUUID(), 1), 'INVALID_INPUT')
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 100, held_promo_credits: 100 })
 })
 
 it('keeps partner calls on the 1897 rule: paid first, then free', async () => {

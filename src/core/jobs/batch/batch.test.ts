@@ -6,7 +6,8 @@ import { BATCH_SIZE_CEILING, limitsFor } from '../../billing/tier-limits'
 import type { GenerationRequest } from '../generation-request'
 import { archiveFilename } from './archive'
 import { assertBatchAllowed } from './limits'
-import { preflightSchema } from './preflight'
+import { assertCovered, checkGrid, preflightSchema } from './preflight'
+import { newInputKey } from '../../storage'
 import { signCell, assertBatchProof } from './proof'
 
 vi.mock('../../env', () => ({ serverEnv: () => ({ SUPABASE_SERVICE_ROLE_KEY: 'unit-test' }) }))
@@ -55,5 +56,30 @@ describe('batch admission', () => {
   })
   it('keeps names in a single ZIP entry and preserves readable Unicode', () => {
     expect(archiveFilename('../../菜品.JPEG', '样板/一', 2)).toBe('_菜品_样板_一_2.png')
+  })
+})
+
+// Batch create is paid credits only, at every tier (Owner 2026-12-01, migration 2051).
+describe('the batch preflight takes paid credits only', () => {
+  const user = '00000000-0000-4000-8000-000000000001'
+  const cells = (pool_choice?: 'paid' | 'free' | 'promo', resolution: '1k' | '2k' = '1k') => [0, 1].map(i => ({
+    template_id: 't', input_key: newInputKey(user, 'image/jpeg'), photo_name: `p${i}.jpg`,
+    inputs: { resolution, aspect_ratio: '1:1' as const }, ...(pool_choice ? { pool_choice } : {}),
+  }))
+  it('takes a paid choice, and no choice (an older page), at 1K as at 2K', () => {
+    expect(() => checkGrid(user, cells('paid'))).not.toThrow()
+    expect(() => checkGrid(user, cells(undefined, '1k'))).not.toThrow()
+    expect(() => checkGrid(user, cells(undefined, '2k'))).not.toThrow()
+  })
+  it.each(['free', 'promo'] as const)('refuses a %s choice', choice => {
+    expect(() => checkGrid(user, cells(choice))).toThrow(expect.objectContaining({ code: 'INVALID_INPUT' }))
+  })
+  it('counts every cell against paid credits, never free or promotion credits', () => {
+    const quotes = [{ price: { expected_credits: 10 } }, { price: { expected_credits: 10 } }]
+    expect(() => assertCovered(quotes, { paid: 20, free: 0 }, null)).not.toThrow()
+    expect(() => assertCovered(quotes, { paid: 19, free: 500 }, null)).toThrow(expect.objectContaining({ code: 'CREDITS_INSUFFICIENT' }))
+    // An org member spends the org's paid share: its promotion share never stands in for it.
+    const offer = { paid: 19, promo: 500, last: 'paid' as const }
+    expect(() => assertCovered(quotes, { paid: 500, free: 0 }, offer)).toThrow(expect.objectContaining({ code: 'CREDITS_INSUFFICIENT' }))
   })
 })
