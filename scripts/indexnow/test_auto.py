@@ -71,6 +71,45 @@ class AutoIndexNowTests(unittest.TestCase):
                 auto.main()
             self.assertEqual(json.loads(state.read_text())[page], auto.page_hash(b'<p>new</p>'))
 
+    def test_recent_lastmod_window(self):
+        today = auto.date(2026, 12, 1)
+        self.assertTrue(auto.recently_modified('2026-12-01', today))
+        self.assertTrue(auto.recently_modified('2026-11-29', today))
+        self.assertFalse(auto.recently_modified('2026-11-28', today))
+        self.assertFalse(auto.recently_modified('', today))
+        self.assertFalse(auto.recently_modified('not a date', today))
+
+    def test_missing_snapshot_sends_only_recently_modified_pages(self):
+        fresh, stale = 'https://shotviva.com/', 'https://shotviva.com/terms'
+        today = auto.datetime.now(auto.timezone.utc).date()
+        lastmods = {fresh: today.isoformat(), stale: (today - auto.timedelta(days=30)).isoformat()}
+        key = auto.KEY_PATH.read_text().strip()
+        sent = []
+
+        def request(url, data=None):
+            if url.endswith('/indexnow-key.txt'):
+                return 200, key.encode()
+            if url == 'https://api.indexnow.org/indexnow':
+                sent.append(json.loads(data)['urlList'])
+                return 202, b''
+            return 200, b'<p>page</p>'
+
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory) / 'missing' / 'state.json'
+            with patch.object(auto, 'STATE_PATH', state), patch.object(auto, 'sitemap_urls', return_value=lastmods), patch.object(auto, 'read_url', side_effect=request):
+                auto.main()
+                self.assertEqual(sent, [[fresh]])
+                self.assertEqual(set(json.loads(state.read_text())), {fresh, stale})
+                auto.main()
+            self.assertEqual(sent, [[fresh]])
+
+            lastmods = {stale: lastmods[stale]}
+            other = Path(directory) / 'other.json'
+            with patch.object(auto, 'STATE_PATH', other), patch.object(auto, 'sitemap_urls', return_value=lastmods), patch.object(auto, 'read_url', side_effect=request):
+                auto.main()
+            self.assertEqual(sent, [[fresh]])
+            self.assertTrue(other.exists())
+
 
 if __name__ == '__main__':
     unittest.main()
