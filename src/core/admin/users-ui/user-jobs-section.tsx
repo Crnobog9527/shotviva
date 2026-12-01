@@ -34,7 +34,7 @@ export function UserJobsSection({ userId, initial, load, actions, highlight }: P
   )
   const { filters, page } = jobs
   return (
-    <section className="grid min-w-0 gap-3">
+    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold">{COPY.detail.jobs}</h3>
         <Link href={filtersHref({ ...filters, cursor: undefined, user: userId }, null)} className="text-sm text-primary hover:underline">
