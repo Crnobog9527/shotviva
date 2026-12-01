@@ -2477,31 +2477,28 @@ CREATE OR REPLACE FUNCTION "admin"."sale_floor_hidden"() RETURNS "jsonb"
     AS $$
 declare
   m record; t public.templates; sale public.template_sale_approvals; p public.ai_providers;
-  route text; reason text; floor jsonb; result jsonb:='[]'::jsonb;
+  route text; tier text; reason text; floor jsonb; result jsonb:='[]'::jsonb;
 begin
   for m in select pm.id from admin.published_web_members pm order by pm.id loop
     if admin.web_standard_sale_allowed(m.id) then continue; end if;
     select * into t from public.templates where id=m.id;
     select * into sale from public.template_sale_approvals where template_id=m.id;
-    route:=null; floor:=null; p:=null;
-    select a.id::text||'/'||a.model into route from public.ai_providers a where a.module='image' and
-      a.id=coalesce((select tp.provider_id from public.template_prompts tp where tp.template_id=t.id and t.id<>'edit'),
-                    (select b.id from public.ai_providers b where b.module='image' and b.is_active));
+    p := admin.web_sale_provider(t);
+    route := case when p.id is not null then p.id::text||'/'||p.model end;
+    tier := admin.web_standard_tier(t, p);
+    floor := null;
     if not coalesce(sale.enabled,false) then reason:='sale_closed';
-    elsif '1k'=any(sale.unpriced_resolutions) then reason:='unpriced';
     elsif route is null then reason:='no_route';
-    else
-      select * into p from public.ai_providers a where a.module='image' and a.id::text||'/'||a.model=route;
-      if not ('1k'=any(admin.sale_route_resolutions(p))) then reason:='route_unsupported';
-      else reason:='below_floor'; floor:=admin.alternate_route_floor(route,'1k',t.quality);
-        -- A slot template's floor (slot_floor_credits); report the floor its price is held to.
-        if admin.slot_floor_factor(t)>1 then
-          floor:=floor||jsonb_build_object('slots',admin.slot_floor_factor(t),'credits',admin.slot_floor_credits(t,route,'1k',(floor->>'credits')::int));
-        end if;
+    elsif tier is null and admin.web_standard_tier(t, null) is not null then reason:='route_unsupported';
+    elsif tier is null then reason:='unpriced';
+    else reason:='below_floor'; floor:=admin.alternate_route_floor(route,tier,t.quality);
+      -- A slot template's floor (slot_floor_credits); report the floor its price is held to.
+      if admin.slot_floor_factor(t)>1 then
+        floor:=floor||jsonb_build_object('slots',admin.slot_floor_factor(t),'credits',admin.slot_floor_credits(t,route,tier,(floor->>'credits')::int));
       end if;
     end if;
     result:=result||jsonb_build_array(jsonb_build_object('template_id',t.id,'quality',t.quality,
-      'price',(t.credits_cost->>'1k')::int,'route',route,'reason',reason,'floor',floor));
+      'price',(t.credits_cost->>coalesce(tier,'1k'))::int,'tier',tier,'route',route,'reason',reason,'floor',floor));
   end loop;
   return result;
 end $$;
@@ -3237,32 +3234,65 @@ $$;
 ALTER FUNCTION "admin"."wallet_digest_v2"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "admin"."web_sale_provider"("t" "public"."templates") RETURNS "public"."ai_providers"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select p from public.ai_providers p where p.module = 'image' and
+    p.id = coalesce((select tp.provider_id from public.template_prompts tp where tp.template_id = t.id and t.id <> 'edit'),
+                    (select a.id from public.ai_providers a where a.module = 'image' and a.is_active))
+$$;
+
+
+ALTER FUNCTION "admin"."web_sale_provider"("t" "public"."templates") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "admin"."web_standard_sale_allowed"("template_id" "text") RETURNS boolean
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
-declare t public.templates; route text; price integer;
+declare t public.templates; p public.ai_providers; route text; tier text; price integer;
 begin
   select * into t from public.templates where id=template_id and is_active and 'web'=any(visible_in);
   if not found then return false; end if;
-  price:=(t.credits_cost->>'1k')::int;
-  select p.id::text||'/'||p.model into route from public.ai_providers p where p.module='image' and
-    p.id=coalesce((select tp.provider_id from public.template_prompts tp where tp.template_id=t.id and t.id<>'edit'),
-                  (select a.id from public.ai_providers a where a.module='image' and a.is_active));
-  if route is not null then return admin.template_route_allowed(t,route,'1k',price,false); end if;
-  if not admin.template_route_allowed(t,'env/unknown','1k',price,false) then return false; end if;
+  p := admin.web_sale_provider(t);
+  tier := admin.web_standard_tier(t, p);
+  if tier is null then return false; end if;
+  price := (t.credits_cost->>tier)::int;
+  if p.id is not null then route := p.id::text||'/'||p.model; end if;
+  if route is not null then return admin.template_route_allowed(t,route,tier,price,false); end if;
+  if not admin.template_route_allowed(t,'env/unknown',tier,price,false) then return false; end if;
   if not admin.is_template_catalog_v2() then return true; end if;
   return not exists (
     select j.provider from public.generation_jobs j where j.provider like 'env/_%'
       and j.status='succeeded' and j.cost_usd is not null and j.created_at>=now()-interval '30 days'
-      and j.inputs->>'resolution'='1k' and j.inputs->>'quality'=t.quality and not (j.inputs ? 'input_slots')
+      and public.canonical_resolution(coalesce(j.inputs->>'resolution','1k'))=tier
+      and j.inputs->>'quality'=t.quality and not (j.inputs ? 'input_slots')
       group by j.provider
-    having count(*)>=10 and not admin.template_route_allowed(t,j.provider,'1k',price,false)
+    having count(*)>=10 and not admin.template_route_allowed(t,j.provider,tier,price,false)
   );
 end $$;
 
 
 ALTER FUNCTION "admin"."web_standard_sale_allowed"("template_id" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "admin"."web_standard_tier"("t" "public"."templates", "p" "public"."ai_providers") RETURNS "text"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select r.tier
+  from unnest(array['1k','2k','4k']) with ordinality r(tier, ord)
+  left join public.template_sale_approvals s on s.template_id = t.id
+  where t.credits_cost ? r.tier
+    and not (r.tier = any(coalesce(s.unpriced_resolutions, '{}')))
+    and (p.id is null or r.tier = any(admin.sale_route_resolutions(p)))
+  order by (t.credits_cost->>r.tier)::int, r.ord
+  limit 1
+$$;
+
+
+ALTER FUNCTION "admin"."web_standard_tier"("t" "public"."templates", "p" "public"."ai_providers") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "admin"."write_synced_profile"("v_id" "text", "v_active_profile" "text", "v_entry" "jsonb") RETURNS "void"
@@ -29811,10 +29841,20 @@ REVOKE ALL ON FUNCTION "admin"."wallet_digest_v2"() FROM PUBLIC;
 
 
 
+REVOKE ALL ON FUNCTION "admin"."web_sale_provider"("t" "public"."templates") FROM PUBLIC;
+GRANT ALL ON FUNCTION "admin"."web_sale_provider"("t" "public"."templates") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "admin"."web_standard_sale_allowed"("template_id" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "admin"."web_standard_sale_allowed"("template_id" "text") TO "anon";
 GRANT ALL ON FUNCTION "admin"."web_standard_sale_allowed"("template_id" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "admin"."web_standard_sale_allowed"("template_id" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "admin"."web_standard_tier"("t" "public"."templates", "p" "public"."ai_providers") FROM PUBLIC;
+GRANT ALL ON FUNCTION "admin"."web_standard_tier"("t" "public"."templates", "p" "public"."ai_providers") TO "service_role";
 
 
 

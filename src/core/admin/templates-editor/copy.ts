@@ -81,6 +81,7 @@ export const bulkCopy = {
   selectAll: '全选当前列表',
   selectRow: (name: string) => `选择 ${name}`,
   selected: (count: number) => `已选 ${count} 个`,
+  tooMany: (max: number) => `一次最多处理 ${max} 个模板，请减少勾选后分批操作（可先用分类或模型筛选）。`,
   publish: '上架所选',
   unpublish: '下架所选',
   clear: '取消选择',

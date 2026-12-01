@@ -9,6 +9,7 @@ import { TEMPLATE_SURFACES } from '@/core/templates/schema'
 
 import { planBlocked, planFeaturedChange, type FeaturedPlan } from './bulk-featured-rules'
 import * as repo from './repository'
+import { BULK_MAX } from './bulk-limit'
 
 // Batch 首页精选 (2026-11-12): the ticked templates in or out of the home featured list. Planned
 // here against the live rows, written by the same admin_set_featured_templates call the single
@@ -18,7 +19,7 @@ import * as repo from './repository'
 const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(64)
 const unique = (ids: string[]) => new Set(ids).size === ids.length
 const inputSchema = z.object({
-  ids: z.array(id).min(1).max(200).refine(unique, 'ids must be unique'),
+  ids: z.array(id).min(1).max(BULK_MAX).refine(unique, 'ids must be unique'),
   featured: z.boolean(),
   // The featured list as the page showed it. A different list on the server means it was changed
   // elsewhere since; the batch is refused instead of being built on top of what the admin never saw.
