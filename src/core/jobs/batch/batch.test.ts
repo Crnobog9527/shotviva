@@ -59,27 +59,35 @@ describe('batch admission', () => {
   })
 })
 
-// Batch create is paid credits only, at every tier (Owner 2026-12-01, migration 2051).
-describe('the batch preflight takes paid credits only', () => {
+// A batch never takes personal free credits (Owner 2026-12-01, migration 2051): paid credits at
+// every tier, or, for an active org member, the org's promotion share; one pool per batch.
+describe('the batch preflight\'s pools', () => {
   const user = '00000000-0000-4000-8000-000000000001'
   const cells = (pool_choice?: 'paid' | 'free' | 'promo', resolution: '1k' | '2k' = '1k') => [0, 1].map(i => ({
     template_id: 't', input_key: newInputKey(user, 'image/jpeg'), photo_name: `p${i}.jpg`,
     inputs: { resolution, aspect_ratio: '1:1' as const }, ...(pool_choice ? { pool_choice } : {}),
   }))
-  it('takes a paid choice, and no choice (an older page), at 1K as at 2K', () => {
-    expect(() => checkGrid(user, cells('paid'))).not.toThrow()
-    expect(() => checkGrid(user, cells(undefined, '1k'))).not.toThrow()
-    expect(() => checkGrid(user, cells(undefined, '2k'))).not.toThrow()
+  it('reads a paid choice, and no choice (an older page), as the paid pool at 1K as at 2K', () => {
+    expect(checkGrid(user, cells('paid'))).toBe('paid')
+    expect(checkGrid(user, cells(undefined, '1k'))).toBe('paid')
+    expect(checkGrid(user, cells(undefined, '2k'))).toBe('paid')
+    expect(checkGrid(user, cells('promo'))).toBe('free')
+    expect(checkGrid(user, cells('free'))).toBe('free')
   })
-  it.each(['free', 'promo'] as const)('refuses a %s choice', choice => {
-    expect(() => checkGrid(user, cells(choice))).toThrow(expect.objectContaining({ code: 'INVALID_INPUT' }))
+  it('refuses a batch that mixes pools', () => {
+    const [a, b] = [cells('paid')[0]!, cells('promo')[1]!]
+    expect(() => checkGrid(user, [a, b])).toThrow(expect.objectContaining({ code: 'INVALID_INPUT' }))
   })
-  it('counts every cell against paid credits, never free or promotion credits', () => {
-    const quotes = [{ price: { expected_credits: 10 } }, { price: { expected_credits: 10 } }]
-    expect(() => assertCovered(quotes, { paid: 20, free: 0 }, null)).not.toThrow()
-    expect(() => assertCovered(quotes, { paid: 19, free: 500 }, null)).toThrow(expect.objectContaining({ code: 'CREDITS_INSUFFICIENT' }))
-    // An org member spends the org's paid share: its promotion share never stands in for it.
-    const offer = { paid: 19, promo: 500, last: 'paid' as const }
-    expect(() => assertCovered(quotes, { paid: 500, free: 0 }, offer)).toThrow(expect.objectContaining({ code: 'CREDITS_INSUFFICIENT' }))
+  const quotes = [{ price: { expected_credits: 10 } }, { price: { expected_credits: 10 } }]
+  it('counts a personal batch against paid credits, and refuses its free pool', () => {
+    const personal = { balance: { paid: 20, free: 0 }, member: false }
+    expect(() => assertCovered(quotes, personal, 'paid')).not.toThrow()
+    expect(() => assertCovered(quotes, { ...personal, balance: { paid: 19, free: 500 } }, 'paid')).toThrow(expect.objectContaining({ code: 'CREDITS_INSUFFICIENT' }))
+    expect(() => assertCovered(quotes, { ...personal, balance: { paid: 0, free: 500 } }, 'free')).toThrow(expect.objectContaining({ code: 'INVALID_INPUT' }))
+  })
+  it('counts a member\'s batch against the chosen org share only', () => {
+    const member = { balance: { paid: 19, free: 20 }, member: true }
+    expect(() => assertCovered(quotes, member, 'free')).not.toThrow()
+    expect(() => assertCovered(quotes, member, 'paid')).toThrow(expect.objectContaining({ code: 'CREDITS_INSUFFICIENT' }))
   })
 })

@@ -48,7 +48,7 @@ function BatchForm({ templates, browse, initial, balance, tier, limit, caps }: M
       <div ref={reveal} className="min-w-0 px-(--gutter) lg:px-0">
         <MatrixHead caps={caps} />
         <MatrixForm draft={draft} templates={templates} browse={browse} tier={tier} page />
-        <MatrixAction cta={draft.cta} max={caps.cells} error={refusal.message(draft.error)} onGenerate={session.generate} />
+        <MatrixAction cta={draft.cta} balance={draft.balance} max={caps.cells} error={refusal.message(draft.error)} onGenerate={session.generate} />
       </div>
       <MatrixStage draft={draft} />
     </div>

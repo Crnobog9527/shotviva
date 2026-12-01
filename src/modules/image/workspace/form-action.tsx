@@ -157,9 +157,11 @@ const FREE_NOTICE = {
   single: { public: 'workspace.freeNotice', private: 'workspace.freeNoticePrivate', promo: 'workspace.freeNoticePromo' },
 } as const
 
-// A batch's own line (count, cost, limit); it is always paid credits (2051).
+// A batch paid from the free pool says so: that is an org's promotion share, the only free credits
+// a batch takes (2051). Otherwise its own line (count, cost, limit).
 function BatchNotice({ state, limit }: { state: Extract<CtaState, { kind: 'generate' }>; limit: number }) {
   const t = useTranslations('app')
+  if (state.pools.join() === 'free') return <ActionNotice>{t.rich('workspace.batchPromoNotice', rich)}</ActionNotice>
   return <ActionNotice>{t.rich('workspace.batch.notice', { ...rich, count: state.count, each: state.cost / state.count, limit })}</ActionNotice>
 }
 

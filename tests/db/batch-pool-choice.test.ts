@@ -16,7 +16,7 @@ vi.mock('@/core/env', async importOriginal => {
   return { ...actual, serverEnv: () => ({ ...actual.serverEnv(), SUPABASE_SERVICE_ROLE_KEY: 'local-batch-test' }) }
 })
 
-// Batch create is paid credits only (Owner 2026-12-01 「批量创作只能使用付费积分。」, 2051) end to
+// A personal account's batch is paid credits only (Owner 2026-12-01 「批量创作只能使用付费积分。」, 2051) end to
 // end: the preflight and the cells take paid credits at every tier, 1K included, with a paid
 // choice or none (older pages); a free or promo choice is refused before anything is charged.
 let sql: Client

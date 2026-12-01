@@ -73,7 +73,7 @@ function BatchDialogBody({ open, onClose, requested, templates, browse, balance,
   return (
     <BatchFrame
       {...frame}
-      bar={<MatrixAction inline cta={draft.cta} max={caps.cells} error={refusal.message(draft.error)} onGenerate={session.generate} />}
+      bar={<MatrixAction inline cta={draft.cta} balance={draft.balance} max={caps.cells} error={refusal.message(draft.error)} onGenerate={session.generate} />}
       stage={<MatrixStage draft={draft} className="block" />}
     >
       <MatrixForm draft={draft} templates={templates} browse={browse} tier={tier} />

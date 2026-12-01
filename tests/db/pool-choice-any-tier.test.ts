@@ -128,8 +128,9 @@ it('with the workspace off, pays a paid choice from the member’s own credits w
   expect(await balances(staff)).toMatchObject({ credits: 25 })
 })
 
-// Batch cells are paid credits only (Owner 2026-12-01, 2051, replacing 2042's 「批量也放开」): a
-// paid choice is paid at any tier, a free / promo choice is refused before anything is charged.
+// Batch cells never take personal free credits (Owner 2026-12-01, 2051, replacing 2042's 「批量也
+// 放开」): a personal account's paid choice (or none) is paid at any tier, its free / promo choice is
+// refused before anything is charged; an org member may use either org share.
 async function batchCell(user: string, tier: Tier, choice: string | null, batch: string, position: number) {
   const inputs = { resolution: tier, attempt_id: randomUUID(), batch_id: batch, batch_position: position, batch_size: 3, batch_templates: 1, ...(choice ? { pool_choice: choice } : {}) }
   return row(db, "select credit_pool, org_id from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)", [randomUUID(), user, template, PRICE[tier], inputs])
@@ -160,10 +161,20 @@ it('pays a seat’s batch without a choice from the org’s paid share at every 
   expect(await shares(orgId, staff)).toEqual({ held_credits: 70, held_promo_credits: 100 })
 })
 
-it('refuses a seat’s batch cell that chose the promotion share, charging nothing', async () => {
+// An org member's batch may use the promotion share at any tier (Owner 2026-12-01 「企业用户支持使用
+// 推广积分或者他们的付费积分来使用批量创作功能。」), one pool per batch.
+it('pays a seat’s batch from the org’s promotion share at any tier, as org works, one pool per batch', async () => {
   const { orgId, staff } = await member(100, 100)
-  for (const choice of ['free', 'promo']) await refused(db, () => batchCell(staff, '4k', choice, randomUUID(), 1), 'INVALID_INPUT')
-  expect(await shares(orgId, staff)).toEqual({ held_credits: 100, held_promo_credits: 100 })
+  const batch = randomUUID()
+  expect(await batchCell(staff, '4k', 'promo', batch, 1)).toEqual({ credit_pool: 'free', org_id: orgId })
+  expect(await batchCell(staff, '1k', 'free', batch, 2)).toEqual({ credit_pool: 'free', org_id: orgId })
+  await refused(db, () => batchCell(staff, '2k', 'paid', batch, 3), 'INVALID_INPUT')
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 100, held_promo_credits: 60 })
+  // 60 promotion credits left: two more 4K cells are refused on the third, never the 100 paid ones.
+  expect(await batchCell(staff, '4k', 'promo', batch, 3)).toMatchObject({ credit_pool: 'free' })
+  expect(await batchCell(staff, '4k', 'promo', randomUUID(), 1)).toMatchObject({ credit_pool: 'free' })
+  await refused(db, () => batchCell(staff, '4k', 'promo', randomUUID(), 1), 'ORG_CREDITS_INSUFFICIENT')
+  expect(await shares(orgId, staff)).toEqual({ held_credits: 100, held_promo_credits: 0 })
 })
 
 it('keeps partner calls on the 1897 rule: paid first, then free', async () => {

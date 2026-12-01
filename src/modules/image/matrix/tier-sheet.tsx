@@ -25,9 +25,9 @@ type Props = {
   onSkip?(skip: boolean): void
 }
 
-// Picking a result's tier, or the whole batch's (Owner 2026-11-28). Every tier is paid from paid
-// credits (a batch is paid credits only, Owner 2026-12-01, 2051); only tiers the template's model
-// makes and the admin sells are listed, 1K included.
+// Picking a result's tier, or the whole batch's (Owner 2026-11-28). Each tier says what it is for;
+// the batch's one pool pays any of them (2051). Only tiers the template's model makes and the admin
+// sells are listed, 1K included.
 export function TierSheet({ open, onOpenChange, title, description, choices, current, others = 0, removed = false, onPick, onSkip }: Props) {
   const t = useTranslations('app.matrix.review')
   const [also, setAlso] = useState(false)
@@ -56,6 +56,7 @@ export function TierSheet({ open, onOpenChange, title, description, choices, cur
 
 function TierOption({ choice, chosen, onPick }: { choice: TierChoice; chosen: boolean; onPick(): void }) {
   const t = useTranslations('app.matrix.review')
+  const tiers = useTranslations('app.tiers')
   return (
     <button
       type="button"
@@ -65,8 +66,8 @@ function TierOption({ choice, chosen, onPick }: { choice: TierChoice; chosen: bo
     >
       <span className="text-[20px] leading-none font-semibold tracking-[-0.01em]">{choice.tier.toUpperCase()}</span>
       <span className="min-w-0">
-        <b className="block text-label font-semibold">{t('usePaid')}</b>
-        <span className="block text-caption text-muted-foreground">{t('paidUse')}</span>
+        <b className="block text-label font-semibold">{tiers(`${choice.tier}.use`)}</b>
+        <span className="block text-caption text-muted-foreground">{tiers(`${choice.tier}.plain`)}</span>
       </span>
       <span className="text-right">
         <span className="block font-mono text-label">{choice.credits}</span>

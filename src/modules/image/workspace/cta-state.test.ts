@@ -37,14 +37,11 @@ describe('ctaState', () => {
 })
 
 describe('ctaState: batch balance pre-check (T28)', () => {
-  // Several photos are a batch: paid credits only, at every tier (Owner 2026-12-01, 2051).
-  it('lets only paid credits pay a batch, whatever free credits there are', () => {
+  it('lets either pool pay a whole batch, never a mix', () => {
     expect(ctaState({ ...base, balance: { paid: 20, free: 0 }, count: 10 })).toEqual({ kind: 'generate', cost: 20, pools: ['paid'], count: 10 })
-    expect(ctaState({ ...base, balance: { paid: 20, free: 500 }, count: 10 })).toEqual({ kind: 'generate', cost: 20, pools: ['paid'], count: 10 })
-    expect(ctaState({ ...base, tier: '2k', balance: { paid: 0, free: 30 }, count: 10 })).toEqual({ kind: 'get-credits', cost: 20, needed: 20, count: 10 })
+    expect(ctaState({ ...base, tier: '2k', balance: { paid: 0, free: 30 }, count: 10 })).toEqual({ kind: 'generate', cost: 20, pools: ['free'], count: 10 })
+    // 12 paid + 12 free would cover 20 together, but a batch is one pool.
     expect(ctaState({ ...base, balance: { paid: 12, free: 12 }, count: 10 })).toEqual({ kind: 'get-credits', cost: 20, needed: 8, count: 10 })
-    // One photo still lets the user pick either pool.
-    expect(ctaState({ ...base, balance: { paid: 20, free: 20 }, count: 1 })).toMatchObject({ kind: 'generate', pools: ['paid', 'free'] })
   })
 
   it('shows the shortfall while the photos are still uploading', () => {

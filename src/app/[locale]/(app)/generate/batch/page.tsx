@@ -1,4 +1,4 @@
-import { spendableBalance } from '@/core/org'
+import { readBatchBalance, spendableBalance } from '@/core/org'
 import type { Metadata } from 'next'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
@@ -29,11 +29,15 @@ async function Matrix({ searchParams }: { searchParams: Promise<Record<string, s
   const supabase = await createServerSupabase()
   const admin = createAdminSupabase()
   const query = await searchParams
-  const [{ templates, initial, browse }, balance, limits] = await Promise.all([
+  const [{ templates, initial, browse }, { balance, batchBalance }, limits] = await Promise.all([
     // Series members included: a series dialog's link arrives with a member's id (?t=).
     loadBatchCatalogue(await currentLocale(), query.t),
-    // An org member's batch is paid from the org's paid share only (§6.5).
-    readBalance(supabase, user.id).then((own) => spendableBalance(admin, user.id, own)),
+    // The chip shows what the account can spend; the batch never takes personal free credits, and
+    // an org member's batch uses the org's shares (§6.5, 2051).
+    readBalance(supabase, user.id).then(async (own) => {
+      const [shown, batch] = await Promise.all([spendableBalance(admin, user.id, own), readBatchBalance(admin, user.id, own)])
+      return { balance: shown, batchBalance: batch.balance }
+    }),
     // effective_limits() (tier, an unbanned admin as Max, plus the org lift) is service-role only; the user's own id comes from the session.
     effectiveLimits(admin, user.id),
   ])
@@ -48,7 +52,7 @@ async function Matrix({ searchParams }: { searchParams: Promise<Record<string, s
           </>
         }
       />
-      <MatrixWorkspace templates={templates} browse={browse} initial={initial} balance={balance} tier={tier} batch={batchLimitsOf(limits)} limit={limits.concurrency} />
+      <MatrixWorkspace templates={templates} browse={browse} initial={initial} balance={batchBalance} tier={tier} batch={batchLimitsOf(limits)} limit={limits.concurrency} />
     </>
   )
 }

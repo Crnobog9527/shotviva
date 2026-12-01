@@ -41,6 +41,9 @@ export type DraftInput = {
   single?: boolean
   // 在职成员只用企业积分 (§6.5): an active org member's org shares; null/absent: not a member.
   poolChoice?: PoolChoiceOffer | null
+  // What a batch (two or more photos) can spend (readBatchBalance, 2051): never personal free
+  // credits; an org member's org shares. Absent: the paid credits below, nothing free.
+  batchBalance?: Balance
   // Signed out on the public template panel: picked photos stay in this browser (no upload, no
   // job; its primary is the sign-up button).
   local?: boolean
@@ -57,10 +60,10 @@ const DEFAULTS: FormValues = { aspect: 'original', resolution: '1k', note: '', c
 // dialog Create opens and the workspace page. Photos upload as they are picked; start() queues
 // one job per ready photo in the generation store and makes them this template's workspace
 // jobs, so the workspace page shows them developing (and after a refresh).
-export function useWorkspaceDraft({ template, balance, tier, batch, concurrency, again = null, single = false, poolChoice, local, initialFile }: DraftInput) {
+export function useWorkspaceDraft({ template, balance, tier, batch, concurrency, again = null, single = false, poolChoice, batchBalance, local, initialFile }: DraftInput) {
   const { photos, slots, slotted } = useDraftPhotos(template, batchMaxFor(tier, batch), single, again, local === true)
   useInitialFile(initialFile, photos)
-  const choice = orgSpend(poolChoice, balance)
+  const choice = runSpend(orgSpend(poolChoice, balance), batchBalance, !isSlotTemplate(template) && photos.summary.planned > 1)
   const { options, values, change } = useOutputValues(template, again, choice.balance)
   useAgainOpensForm(template.id, again?.jobId)
   const running = useRunningCount(concurrency.runningIds)
@@ -113,6 +116,11 @@ function formHold(checking: boolean, hasOptions: boolean, needsRatio: boolean): 
 // and this month's promotion share stand for the two pools. `balance` is what the action bar checks.
 function orgSpend(offer: PoolChoiceOffer | null | undefined, balance: Balance) {
   return offer ? { balance: orgBalance(offer), orgOnly: true } : { balance, orgOnly: false }
+}
+
+// Two or more photos are a batch (2051): it spends the batch balance, never personal free credits.
+function runSpend(single: ReturnType<typeof orgSpend>, batch: Balance | undefined, many: boolean) {
+  return many ? { ...single, balance: batch ?? { paid: single.balance.paid, free: 0 } } : single
 }
 
 // Generate: one photo is queued at once, as it always was. Two or more go through the batch

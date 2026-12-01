@@ -116,11 +116,19 @@ describe('the multi-template request', () => {
     expect(start?.inputs.map((input) => [input.templateId, input.inputKey, input.credits, input.aspect])).toEqual([
       ['poster', 'in/p1', 5, 'original'], ['poster', 'in/p2', 5, 'original'], ['white', 'in/p1', 4, 'original'],
     ])
-    // Every cell says it is paid credits (2051).
-    expect(start?.inputs.every((input) => (input.body as { pool_choice?: string }).pool_choice === 'paid')).toBe(true)
     expect(start?.inputs[0]?.body).toMatchObject({ template_id: 'poster', expected_credits: 5, inputs: { copy: { headline: 'Sale' }, resolution: '2k', aspect_ratio: 'original', toggles: { plate: true } } })
     expect(start?.inputs[2]?.body).not.toHaveProperty('inputs.toggles')
     expect(start?.inputs[0]?.body).not.toHaveProperty('inputs.note')
+  })
+
+  // Every cell sends the batch's one pool (2042, 2051): paid by default, 'promo' for an org
+  // member's promotion batch.
+  it('sends the batch\'s one pool with every cell', () => {
+    const v = values({ copy: { poster: { headline: 'Sale' } } })
+    const cells = matrixCells([poster, white], photos.map(({ photo }) => photo), v)
+    const pools = (pool?: 'paid' | 'free') => matrixStartInputs(cells, v, photos, pool)?.inputs.map((input) => (input.body as { pool_choice?: string }).pool_choice)
+    expect(pools()).toEqual(['paid', 'paid', 'paid', 'paid'])
+    expect(pools('free')).toEqual(['promo', 'promo', 'promo', 'promo'])
   })
 
   it('sends each result\'s own tier and trimmed note, and no note when it is blank', () => {
@@ -148,11 +156,16 @@ describe('the multi-template request', () => {
 describe('the batch primary', () => {
   const balance = { paid: 10, free: 50 }
   const paid = (credits: number) => ({ credits, removed: false })
-  it('asks for credits as soon as the cells are over the paid pool, free credits never count', () => {
-    expect(matrixCta('uploading', [paid(6), paid(6)], 2, balance, false)).toEqual({ kind: 'get-credits', total: 12, needed: 2, count: 2 })
-    expect(matrixCta(null, [paid(6), paid(4), { ...paid(9), removed: true }], 2, balance, false)).toEqual({ kind: 'generate', total: 10, count: 2 })
-    // 50 free credits would cover it; a batch is paid credits only (2051), so the paywall opens.
-    expect(matrixCta(null, [paid(10), paid(5)], 2, balance, false)).toEqual({ kind: 'get-credits', total: 15, needed: 5, count: 2 })
+  // `balance` is the batch balance: personal accounts have no free pool in it (2051).
+  it('asks for credits as soon as no pool covers the batch', () => {
+    const personal = { paid: 10, free: 0 }
+    expect(matrixCta('uploading', [paid(6), paid(6)], 2, personal, false)).toEqual({ kind: 'get-credits', total: 12, needed: 2, count: 2 })
+    expect(matrixCta(null, [paid(6), paid(4), { ...paid(9), removed: true }], 2, personal, false)).toEqual({ kind: 'generate', total: 10, count: 2, pools: ['paid'] })
+  })
+  it('offers an org member every share that covers the whole batch, never a mix', () => {
+    expect(matrixCta(null, [paid(10), paid(5)], 2, balance, false)).toEqual({ kind: 'generate', total: 15, count: 2, pools: ['free'] })
+    expect(matrixCta(null, [paid(5), paid(5)], 2, balance, false)).toEqual({ kind: 'generate', total: 10, count: 2, pools: ['paid', 'free'] })
+    expect(matrixCta(null, [paid(40), paid(40)], 2, balance, false)).toEqual({ kind: 'get-credits', total: 80, needed: 70, count: 2 })
   })
   it('says what is missing first, and holds while the preflight checks', () => {
     expect(matrixCta('templates', [], 0, balance, false)).toEqual({ kind: 'blocked', block: 'templates' })

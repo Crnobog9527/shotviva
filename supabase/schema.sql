@@ -20555,20 +20555,31 @@ declare
   job public.generation_jobs;
   batch uuid := (p_inputs->>'batch_id')::uuid;
   position_in_batch integer := (p_inputs->>'batch_position')::integer;
+  choice text := coalesce(p_inputs->>'pool_choice', 'paid');
   replay boolean;
 begin
-  if p_inputs ? 'pool_choice' and p_inputs->>'pool_choice' is distinct from 'paid' then
-    raise exception 'INVALID_INPUT' using detail = 'a batch is paid credits only';
-  end if;
+  if choice in ('free', 'promo') and not exists (
+    select 1 from public.org_members m where m.user_id = p_user_id and m.status = 'active'
+  ) then raise exception 'INVALID_INPUT' using detail = 'a batch is paid credits only'; end if;
   replay := exists (select 1 from public.generation_jobs j where j.id = p_job_id);
   job := public.reserve_credits(p_job_id,p_user_id,p_module,p_template_id,p_credits_cost,'web',
-    p_inputs || jsonb_build_object('pool_choice', 'paid'),p_provider,null,p_visibility,null);
+    p_inputs || jsonb_build_object('pool_choice', choice),p_provider,null,p_visibility,null);
   if job.inputs->>'attempt_id' is distinct from p_inputs->>'attempt_id' then return job; end if;
-  -- Never reached while _reserve_pool_for_tier honours the choice; kept so a later change there
-  -- cannot let a free pool pay a new batch cell. The raise rolls back the reservation above.
-  if not replay and job.credit_pool <> 'paid' then raise exception 'CREDITS_INSUFFICIENT'; end if;
+  -- A new free-pool cell must have come wholly from the org's promotion share: never from a
+  -- member's own free credits (workspace off), never from a personal account. The raise rolls back
+  -- the reservation above, so a refused cell charges nothing.
+  if not replay and job.credit_pool <> 'paid' and not exists (
+    select 1 from public.org_promo_draws d
+     where d.debit_key = 'job:' || p_job_id::text || ':reserve' and d.drawn >= job.credits_cost
+  ) then raise exception 'CREDITS_INSUFFICIENT'; end if;
   -- Legacy single-template batch clients do not have a preflight ID.
   if batch is null then return job; end if;
+  -- One pool per batch (2042): a cell paid from another pool than the batch's live cells is
+  -- refused; the raise rolls back the reservation above.
+  if exists (
+    select 1 from public.generation_jobs j where j.user_id=p_user_id and j.batch_id=batch
+      and j.status<>'failed' and j.id<>p_job_id and j.credit_pool<>job.credit_pool
+  ) then raise exception 'INVALID_INPUT' using detail = 'one pool per batch'; end if;
   if position_in_batch is null then raise exception 'INVALID_INPUT'; end if;
   if job.credits_cost is distinct from p_credits_cost then raise exception 'TEMPLATE_QUOTE_CHANGED'; end if;
   if (p_inputs->>'batch_templates')::integer > 1

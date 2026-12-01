@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import type { Balance } from '@/core/billing/pools'
+import type { Balance, CreditPool } from '@/core/billing/pools'
 
 import { preflightBatch, preflightCells, withPreflight, type PreflightError } from '../batch/preflight'
 import type { CatalogueTemplate } from '../catalogue/catalogue-template'
@@ -20,7 +20,8 @@ import { EMPTY_MATRIX, matrixBlock, matrixCells, matrixTotal, sharedOptions, typ
 export const MATRIX_VIEW = 'matrix'
 
 // `caps` is what one batch may hold on this plan (Pro 1 template × 10, Max 5 templates, 30 in all).
-// A batch is paid credits only, at every tier (Owner 2026-12-01, 2051): `balance.paid` pays it.
+// `balance`: the batch balance (readBatchBalance, 2051): paid credits, and an org member's
+// promotion share as the free pool; never personal free credits.
 type Input = { templates: readonly CatalogueTemplate[]; initial: string[]; balance: Balance; limit: number; caps: BatchCaps }
 
 export function useMatrixDraft({ templates, initial, balance, limit, caps }: Input) {
@@ -51,8 +52,9 @@ export function useMatrixDraft({ templates, initial, balance, limit, caps }: Inp
   }
 
   // The preflight's refusal, or whether the batch was queued (false: nothing ready to send).
-  const start = async (): Promise<{ error: PreflightError } | { started: boolean }> => {
-    const request = cta.kind === 'generate' ? matrixStartInputs(cells, values, photos.summary.ready) : null
+  // pool: the one the user picked (or the only one that covers the batch), sent with every cell.
+  const start = async (pool: CreditPool): Promise<{ error: PreflightError } | { started: boolean }> => {
+    const request = cta.kind === 'generate' && cta.pools.includes(pool) ? matrixStartInputs(cells, values, photos.summary.ready, pool) : null
     const sent = request ? preflightCells(request.inputs, request.names) : null
     if (!request || !sent) return { started: false }
     setChecking(true)

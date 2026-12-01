@@ -2,9 +2,9 @@ import { NOTE_MAX_LENGTH, RESOLUTIONS, type Resolution } from '@/core/templates/
 
 import type { CatalogueTemplate } from '../catalogue/catalogue-template'
 
-// Each result of Batch create picks its own tier and its own note (Owner 2026-11-28). A batch is
-// paid credits only, at every tier (Owner 2026-12-01, 2051), so every tier the template offers is
-// offered: the tiers its model makes and the admin sells (template_image_options), never more.
+// Each result of Batch create picks its own tier and its own note (Owner 2026-11-28). The batch's
+// one pool pays any tier (Owner 2026-12-01, 2051), so every tier the template offers is offered,
+// 1K included: the tiers its model makes and the admin sells (template_image_options), never more.
 export function batchTiers(template: Pick<CatalogueTemplate, 'imageOptions'>): Resolution[] {
   const sold = template.imageOptions?.resolutions ?? RESOLUTIONS
   return RESOLUTIONS.filter((tier) => sold.includes(tier))
@@ -21,7 +21,7 @@ export function cellTier(wanted: Resolution, offered: readonly Resolution[]): Re
 
 export type PaidCell = { credits: number; removed: boolean }
 
-// What the kept cells cost: all of it from paid credits (a batch is paid credits only, 2051).
+// What the kept cells cost, all from the batch's one pool (2042).
 export const paidTotal = (cells: readonly PaidCell[]) => cells.reduce((sum, cell) => sum + (cell.removed ? 0 : cell.credits), 0)
 
 // A note as the server will take it: trimmed, capped (ARCHITECTURE §4 inputs.note), blank = none.

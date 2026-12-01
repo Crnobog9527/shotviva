@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import type { Balance } from '@/core/billing/pools'
+import type { Balance, CreditPool } from '@/core/billing/pools'
 
 import { useBatchRefusal } from '../batch/use-batch-refusal'
 import type { CatalogueTemplate } from '../catalogue/catalogue-template'
@@ -32,7 +32,7 @@ export function useBatchSession({ templates, initial, balance, limit, caps, onSt
     draft,
     ids,
     refusal,
-    generate: () => void submitBatch(latch, draft.start, { refused: refusal.handle, started: onStarted }),
+    generate: (pool: CreditPool) => void submitBatch(latch, () => draft.start(pool), { refused: refusal.handle, started: onStarted }),
     retry: (id: string) => void retryJob(id, limit),
     newBatch: () => {
       draft.photos.clear()

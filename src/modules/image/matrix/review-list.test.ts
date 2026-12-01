@@ -20,11 +20,11 @@ const template = (id: string, resolutions: ('1k' | '2k' | '4k')[]): CatalogueTem
 })
 const photo = (id: string): BatchPhoto => ({ id, url: `blob:${id}`, bytes: 1, ratio: null, upload: { phase: 'done', inputKey: `in/${id}` }, name: `${id}.jpg` })
 
-function render(values: MatrixValues) {
+function render(values: MatrixValues, balance = { paid: 2400, free: 0 }) {
   const templates = [template('a', ['1k', '2k', '4k']), template('b', ['1k', '2k'])]
   const photos = ['p1', 'p2'].map(photo)
   const draft = {
-    balance: { paid: 2400, free: 120 }, values, change: () => {}, caps: { templates: 5, cells: 30 }, chosen: templates,
+    balance, values, change: () => {}, caps: { templates: 5, cells: 30 }, chosen: templates,
     photos: { photos }, options: sharedOptions(templates), cells: matrixCells(templates, photos, values),
   } as unknown as MatrixDraft
   return renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: 'zh', messages } as Parameters<typeof NextIntlClientProvider>[0], createElement(ReviewListView, { draft })))
@@ -41,9 +41,16 @@ describe('the review list (Owner 2026-11-28)', () => {
     expect(html).not.toContain('推广积分')
   })
 
-  it('shows a 1K result as paid credits, like every other tier (2051)', () => {
+  it('shows a 1K result like every other tier (2051)', () => {
     const html = render({ ...values, tiers: { [cellKey('b', 'p1')]: '1k' } })
-    for (const text of ['>1K<', '>付费<', '>45<']) expect(html).toContain(text)
+    for (const text of ['>1K<', '>45<', '批量只用付费积分']) expect(html).toContain(text)
     for (const text of ['推广', '免费积分']) expect(html).not.toContain(text)
+  })
+
+  // An org member's batch balance has the promotion share as its free pool (readBatchBalance).
+  it('shows an org member both org shares, one kind per batch', () => {
+    const html = render(values, { paid: 2400, free: 120 })
+    for (const text of ['需要 <b', '企业付费积分余', '推广积分余', '整批用一种']) expect(html).toContain(text)
+    expect(html).not.toContain('批量只用付费积分')
   })
 })
