@@ -53,13 +53,14 @@ const seat = (orgId: string, userId: string) => row(sql, 'select held_credits, h
 
 describe('an org member\'s 1K batch', () => {
   const promo = <T extends object>(cells: T[]) => cells.map((cell) => ({ ...cell, pool_choice: 'promo' as const }))
+  const paid = <T extends object>(cells: T[]) => cells.map((cell) => ({ ...cell, pool_choice: 'paid' as const }))
   it('passes the preflight on the share it chose, and is refused once that share is short', async () => {
     const enough = await member(20, 20)
-    expect(await preflightBatch(enough.db, enough.userId, enough.cells, fakeProvider().provider)).toMatchObject({ total_credits: 2 * PRICE_1K, batch_size: 2 })
+    expect(await preflightBatch(enough.db, enough.userId, paid(enough.cells), fakeProvider().provider)).toMatchObject({ total_credits: 2 * PRICE_1K, batch_size: 2 })
     expect(await preflightBatch(enough.db, enough.userId, promo(enough.cells), fakeProvider().provider)).toMatchObject({ total_credits: 2 * PRICE_1K })
     // Paid short (19 of 20): 100 promotion credits never stand in for it, and the other way round.
     const paidShort = await member(19, 100)
-    await expect(preflightBatch(paidShort.db, paidShort.userId, paidShort.cells, fakeProvider().provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
+    await expect(preflightBatch(paidShort.db, paidShort.userId, paid(paidShort.cells), fakeProvider().provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
     const promoShort = await member(100, 19)
     await expect(preflightBatch(promoShort.db, promoShort.userId, promo(promoShort.cells), fakeProvider().provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
   })
@@ -92,5 +93,23 @@ describe('an org member\'s 1K batch', () => {
     const deps = { db, store: r2.store, provider: fakeProvider().provider, track: vi.fn() }
     await expect(runGeneration(deps, toGenerationRequest(userId, { ...chosen[0]!, ...quote, ...quote.cells[0]! }))).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
     expect(await row(sql, 'select count(*)::int n from generation_jobs where user_id=$1', [userId])).toEqual({ n: 0 })
+  })
+
+  // A batch page from before 2051 sends no choice and showed an affiliate member's 1K cells as
+  // promotion credits, 2K as paid (1996 / 2036): each cell is checked and charged from that pool,
+  // never the one the user did not see (control window review on #1046).
+  it('charges an old page\'s cells without a choice to the pool that page showed', async () => {
+    const { orgId, userId, cells, r2, db } = await member(30, 30)
+    const old = [cells[0]!, { ...cells[1]!, inputs: { ...cells[1]!.inputs, resolution: '2k' as const } }]
+    const quote = await preflightBatch(db, userId, old, fakeProvider().provider)
+    expect(quote).toMatchObject({ total_credits: PRICE_1K + 20 })
+    const deps = { db, store: r2.store, provider: fakeProvider().provider, track: vi.fn() }
+    const jobs = await Promise.all(old.map((cell, i) => runGeneration(deps, toGenerationRequest(userId, { ...cell, ...quote, ...quote.cells[i]! }))))
+    expect(jobs.map((job) => job.credit_pool)).toEqual(['free', 'paid'])
+    expect(await seat(orgId, userId)).toMatchObject({ held_credits: 30 - 20, held_promo_credits: 30 - PRICE_1K })
+    // The paid share alone could not have paid the 1K cell too: an old page's 1K is checked against the promotion share.
+    const short = await member(20, 0)
+    const shortOld = [short.cells[0]!, { ...short.cells[1]!, inputs: { ...short.cells[1]!.inputs, resolution: '2k' as const } }]
+    await expect(preflightBatch(short.db, short.userId, shortOld, fakeProvider().provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
   })
 })

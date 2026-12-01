@@ -96,6 +96,9 @@ export type GenerationRequest = {
   againOf?: string
   // Which pool pays this job (web only; see pool_choice above).
   poolChoice?: 'paid' | 'free' | 'promo'
+  // Set by batch/cell-pool.ts when a batch cell from a page before 2051 sent no choice and its pool
+  // was taken from what that page showed (such a batch may mix pools, 2036).
+  poolFromOldPage?: boolean
 }
 
 export function toGenerationRequest(userId: string, body: z.infer<typeof generateBodySchema>): GenerationRequest {

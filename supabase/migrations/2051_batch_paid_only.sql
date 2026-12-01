@@ -20,6 +20,9 @@
 -- Cells without the marker keep 2042 exactly, plus one change: a personal account's cell without a
 -- choice is paid ('paid' is written into its inputs) instead of 1996's 1K-free rule; a member's
 -- keeps 1996 (only pages from before this send none; the new rule allows either org share).
+-- runGeneration gives a cell from an old page (no choice) the pool that page showed (a personal
+-- account: paid; an org member: 1K promotion, 2K / 4K paid) and marks it '2051-old': the same rule,
+-- without the one-pool check, since 2036's pages mixed a member's 1K promotion and 2K paid cells.
 -- A later [contract] migration, once this has shipped and old pages have expired, applies the
 -- marked rule to every cell.
 --
@@ -37,7 +40,9 @@ declare
   batch uuid := (p_inputs->>'batch_id')::uuid;
   position_in_batch integer := (p_inputs->>'batch_position')::integer;
   inputs jsonb := p_inputs;
-  marked boolean := p_inputs->>'pool_rule' = '2051';
+  -- '2051-old': a cell from a page before 2051 whose pool runGeneration took from what that page
+  -- showed (1996 / 2036); same rule, but such a batch may mix pools as 2036 did.
+  marked boolean := p_inputs->>'pool_rule' in ('2051', '2051-old');
   is_member boolean := exists (select 1 from public.org_members m where m.user_id = p_user_id and m.status = 'active');
   replay boolean := exists (select 1 from public.generation_jobs j where j.id = p_job_id);
 begin
@@ -57,7 +62,7 @@ begin
   if batch is null then return job; end if;
   -- One pool per batch (2042), for cells that carry a choice: a cell paid from another pool than
   -- the batch's live cells is refused; the raise rolls back the reservation above.
-  if inputs ? 'pool_choice' and exists (
+  if inputs ? 'pool_choice' and p_inputs->>'pool_rule' is distinct from '2051-old' and exists (
     select 1 from public.generation_jobs j where j.user_id=p_user_id and j.batch_id=batch
       and j.status<>'failed' and j.id<>p_job_id and j.credit_pool<>job.credit_pool
   ) then raise exception 'INVALID_INPUT' using detail = 'one pool per batch'; end if;
