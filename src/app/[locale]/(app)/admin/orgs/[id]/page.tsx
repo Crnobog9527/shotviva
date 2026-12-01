@@ -27,7 +27,9 @@ async function Overview({ db, detail }: { db: SupabaseClient; detail: OrgDetail 
   const now = new Date()
   const [counts, promoMonth, held] = await Promise.all([loadOrgCustomerCounts(db, org.id), loadOrgPromoMonth(db, org.id, now), loadOrgHeld(db, org.id)])
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    // grid-cols-1 (minmax(0, 1fr)) and breakable text: a long owner email in the big mono value
+    // must wrap inside its card, not widen the column past a 375 px screen.
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 [&_p]:[overflow-wrap:anywhere]">
       <StatCard title={COPY.refCode} value={org.refCode} />
       <StatCard title={COPY.owner} value={detail.ownerAccount ?? '—'} />
       <PoolCards detail={detail} held={held} promoMonth={promoMonth} now={now} />
