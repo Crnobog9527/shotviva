@@ -1,25 +1,24 @@
-import type { Balance } from '@/core/billing/pools'
+import { coveringPools, type Balance, type CreditPool } from '@/core/billing/pools'
 
-import { poolTotals, type PoolCell } from './cell-choices'
+import { paidTotal, type PaidCell } from './cell-choices'
 import type { MatrixBlock } from './matrix-state'
 
 export type MatrixCta =
   | { kind: 'blocked'; block: MatrixBlock }
   | { kind: 'checking' }
   | { kind: 'get-credits'; total: number; needed: number; count: number }
-  | { kind: 'generate'; total: number; count: number }
-  | { kind: 'promo-short'; needed: number }
+  | { kind: 'generate'; total: number; count: number; pools: CreditPool[] }
 
-// Each pool must cover its own cells (1996): 2K / 4K from the paid pool, 1K (an affiliate org
-// member only, 2034) from the promotion share. Buying fills only the paid pool, so a promotion
-// shortfall says so instead of opening the paywall.
-export function matrixCta(block: MatrixBlock | null, cells: readonly PoolCell[], count: number, balance: Balance, checking: boolean): MatrixCta {
+// One pool pays the whole batch (2042), at every tier (Owner 2026-12-01, 2051). `balance` is the
+// batch balance (readBatchBalance): paid credits, and for an org member the org's promotion share
+// as the free pool; personal free credits are never in it. `pools`: every pool that covers the
+// kept cells, paid first (two: Generate asks once). None: Get credits for the paid shortfall.
+export function matrixCta(block: MatrixBlock | null, cells: readonly PaidCell[], count: number, balance: Balance, checking: boolean): MatrixCta {
   if (checking) return { kind: 'checking' }
   if (block && block !== 'uploading' && block !== 'copy') return { kind: 'blocked', block }
-  const need = poolTotals(cells)
-  const total = need.paid + need.free
-  if (count > 0 && need.paid > balance.paid) return { kind: 'get-credits', total, needed: need.paid - balance.paid, count }
-  if (count > 0 && need.free > balance.free) return { kind: 'promo-short', needed: need.free - balance.free }
+  const total = paidTotal(cells)
+  const pools = coveringPools(balance, total)
+  if (count > 0 && pools.length === 0) return { kind: 'get-credits', total, needed: total - balance.paid, count }
   if (block) return { kind: 'blocked', block }
-  return { kind: 'generate', total, count }
+  return { kind: 'generate', total, count, pools }
 }

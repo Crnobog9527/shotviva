@@ -16,9 +16,9 @@ vi.mock('@/core/env', async importOriginal => {
   return { ...actual, serverEnv: () => ({ ...actual.serverEnv(), SUPABASE_SERVICE_ROLE_KEY: 'local-batch-test' }) }
 })
 
-// 批量也放开 (Owner 2026-11-29, ARCHITECTURE §6.1, 2042) end to end: a batch sends one
-// pool_choice with every cell; the preflight prices each cell from it, any tier, and refuses a
-// batch that mixes pools; the cells are then paid from that pool.
+// A personal account's batch is paid credits only (Owner 2026-12-01 「批量创作只能使用付费积分。」, 2051) end to
+// end: the preflight and the cells take paid credits at every tier, 1K included, with a paid
+// choice or none (older pages); a free or promo choice is refused before anything is charged.
 let sql: Client
 let template: string
 beforeAll(async () => {
@@ -41,39 +41,66 @@ async function setup(paid: number, free: number) {
   return { userId, cells, deps }
 }
 
-describe('a batch paid from the pool it chose', () => {
-  it('runs a 2K batch from free credits, never touching paid ones', async () => {
-    const { userId, cells, deps } = await setup(500, 40)
-    const chosen = cells('free')
+describe('a batch is paid credits only', () => {
+  it('refuses a batch that chose free credits, at any tier, charging nothing', async () => {
+    const { userId, cells, deps } = await setup(500, 500)
+    for (const tier of ['1k', '2k'] as const) {
+      await expect(preflightBatch(deps.db, userId, cells('free', tier), deps.provider)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    }
+    const [first, second] = [cells('paid')[0]!, cells('free')[1]!]
+    await expect(preflightBatch(deps.db, userId, [first, second], deps.provider)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    expect(await profileOf(sql, userId)).toMatchObject({ credits: 500, free_credits: 500 })
+  })
+
+  it('runs a 1K batch from paid credits, never touching free ones', async () => {
+    const { userId, cells, deps } = await setup(20, 500)
+    const chosen = cells('paid', '1k')
     const quote = await preflightBatch(deps.db, userId, chosen, deps.provider)
-    expect(quote).toMatchObject({ total_credits: 40, batch_size: 2 })
+    expect(quote).toMatchObject({ total_credits: 20, batch_size: 2 })
     const jobs = await Promise.all(chosen.map((cell, index) => runGeneration(deps, toGenerationRequest(userId, { ...cell, ...quote, ...quote.cells[index] }))))
-    expect(jobs.map((job) => [job.status, job.credit_pool])).toEqual([['succeeded', 'free'], ['succeeded', 'free']])
-    expect(await profileOf(sql, userId)).toMatchObject({ credits: 500, free_credits: 0 })
-    // The batch ZIP packs both free cells as their corner-marked copies, never the originals.
+    expect(jobs.map((job) => [job.status, job.credit_pool])).toEqual([['succeeded', 'paid'], ['succeeded', 'paid']])
+    expect(await profileOf(sql, userId)).toMatchObject({ credits: 0, free_credits: 500 })
+  })
+
+  // Phase one of 2051: reserve_batch_cell still takes a personal explicit free choice (2042), and
+  // the proof does not sign the pool, so a cell preflighted as paid and then sent with 'free' /
+  // 'promo' reaches runGeneration. It refuses the cell before anything is reserved.
+  it.each(['free', 'promo'] as const)('refuses a personal %s batch cell in runGeneration, though SQL would take it', async (choice) => {
+    const { userId, cells, deps } = await setup(500, 500)
+    const chosen = cells('paid')
+    const quote = await preflightBatch(deps.db, userId, chosen, deps.provider)
+    const sent = toGenerationRequest(userId, { ...chosen[0]!, pool_choice: choice, ...quote, ...quote.cells[0] })
+    await expect(runGeneration(deps, sent)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    expect(await sql.query('select count(*)::int n from public.generation_jobs where user_id=$1', [userId])).toMatchObject({ rows: [{ n: 0 }] })
+    expect(await profileOf(sql, userId)).toMatchObject({ credits: 500, free_credits: 500 })
+  })
+
+  // An older page sends no choice: its 1K cells are paid now (the 2036 promotion path is gone).
+  it('prices an older page\'s 1K batch against paid credits alone', async () => {
+    const { userId, cells, deps } = await setup(19, 500)
+    const old = cells('paid', '1k').map((cell) => ({ template_id: cell.template_id, input_key: cell.input_key, photo_name: cell.photo_name, inputs: cell.inputs }))
+    await expect(preflightBatch(deps.db, userId, old, deps.provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
+    await sql.query('update public.profiles set credits=20 where id=$1', [userId])
+    const quote = await preflightBatch(deps.db, userId, old, deps.provider)
+    const jobs = await Promise.all(old.map((cell, index) => runGeneration(deps, toGenerationRequest(userId, { ...cell, ...quote, ...quote.cells[index] }))))
+    expect(jobs.map((job) => job.credit_pool)).toEqual(['paid', 'paid'])
+    expect(await profileOf(sql, userId)).toMatchObject({ credits: 0, free_credits: 500 })
+  })
+
+  // Free cells made while batches took free credits (2036, 2042) are still packed as their marked
+  // copies, never the originals, until unlocked (2044).
+  it('packs a batch\'s older free cells as their marked copies', async () => {
+    const { userId, cells, deps } = await setup(500, 0)
+    const chosen = cells('paid')
+    const quote = await preflightBatch(deps.db, userId, chosen, deps.provider)
+    const jobs = await Promise.all(chosen.map((cell, index) => runGeneration(deps, toGenerationRequest(userId, { ...cell, ...quote, ...quote.cells[index] }))))
+    await sql.query("update public.generation_jobs set credit_pool='free', visibility='public' where batch_id=$1", [quote.batch_id])
     const archive = await batchArchive(deps.db, userId, quote.batch_id)
     expect(archive.files.map((file) => file.key).sort()).toEqual(jobs.map((job) => `inputs/${userId}/downloads/${job.id}-marked-p2c-white.jpg`).sort())
-    // Unlocking one cell (2044) puts its clean original in the ZIP instead; the other stays marked.
     await sql.query('select unlock_work($1, $2)', [userId, jobs[0]!.id])
     const after = await batchArchive(deps.db, userId, quote.batch_id)
     expect(after.files.map((file) => file.key).sort()).toEqual([
       `outputs/${userId}/${jobs[0]!.id}.png`, `inputs/${userId}/downloads/${jobs[1]!.id}-marked-p2c-white.jpg`,
     ].sort())
-  })
-
-  it('runs a 1K batch from paid credits when it chose paid', async () => {
-    const { userId, cells, deps } = await setup(20, 500)
-    const chosen = cells('paid', '1k')
-    const quote = await preflightBatch(deps.db, userId, chosen, deps.provider)
-    const jobs = await Promise.all(chosen.map((cell, index) => runGeneration(deps, toGenerationRequest(userId, { ...cell, ...quote, ...quote.cells[index] }))))
-    expect(jobs.map((job) => job.credit_pool)).toEqual(['paid', 'paid'])
-    expect(await profileOf(sql, userId)).toMatchObject({ credits: 0, free_credits: 500 })
-  })
-
-  it('refuses a batch its chosen pool cannot cover, and one that mixes pools', async () => {
-    const { userId, cells, deps } = await setup(500, 39)
-    await expect(preflightBatch(deps.db, userId, cells('free'), deps.provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
-    const [first, second] = [cells('paid')[0]!, cells('free')[1]!]
-    await expect(preflightBatch(deps.db, userId, [first, second], deps.provider)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 })

@@ -1,6 +1,6 @@
 import { orgBalance } from '@/core/billing/pools'
 import { notFound, redirect } from 'next/navigation'
-import { idleSeatBalance, readPoolChoiceOffer } from '@/core/org'
+import { idleSeatBalance, readBatchBalance, readPoolChoiceOffer } from '@/core/org'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import { Suspense, type ReactNode } from 'react'
@@ -57,9 +57,13 @@ async function Workspace({ params, searchParams }: RouteProps) {
   const againId = typeof query.again === 'string' ? query.again : undefined
   const reuseId = !againId && typeof query.reuse === 'string' ? query.reuse : undefined
   const admin = createAdminSupabase()
-  const [balance, limits, runningIds, again, reuse, editOffer, poolChoice] = await Promise.all([
+  const [{ balance, batchBalance }, limits, runningIds, again, reuse, editOffer, poolChoice] = await Promise.all([
     // A seat of an org whose workspace is off: per kind, the org's share or the member's own (2034).
-    readBalance(supabase, user.id).then((own) => idleSeatBalance(admin, user.id, own)),
+    // Several photos are a batch (2051): never personal free credits, an org member's org shares.
+    readBalance(supabase, user.id).then(async (own) => {
+      const [idle, batch] = await Promise.all([idleSeatBalance(admin, user.id, own), readBatchBalance(admin, user.id, own)])
+      return { balance: idle, batchBalance: batch.balance }
+    }),
     // effective_limits() (tier, an unbanned admin as Max, plus the org lift) is service-role only; the user's own id comes from the session.
     effectiveLimits(admin, user.id),
     listRunningJobIds(admin, user.id, new Date()),
@@ -82,6 +86,7 @@ async function Workspace({ params, searchParams }: RouteProps) {
         batch={batchLimitsOf(limits)}
         concurrency={{ limit: limits.concurrency, runningIds }}
         poolChoice={poolChoice}
+        batchBalance={batchBalance}
         again={again && query.clean === '1' ? { ...again, paidOnly: true } : (again ?? reuse)}
         editable={editOffer !== null}
         shareLink={createWorkShareAction}

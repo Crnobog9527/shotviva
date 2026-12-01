@@ -18,10 +18,10 @@ const b = template('b', ['1k', '2k'])
 const photos = ['p1', 'p2', 'p3'].map(photo)
 
 describe('the tiers a result may pick', () => {
-  it('lists the template\'s sold tiers, 1K only with promotion credits', () => {
-    expect(batchTiers(a, false)).toEqual(['2k', '4k'])
-    expect(batchTiers(b, false)).toEqual(['2k'])
-    expect(batchTiers(b, true)).toEqual(['1k', '2k'])
+  it('lists every tier the template sells, 1K included: all paid credits (2051)', () => {
+    expect(batchTiers(a)).toEqual(['1k', '2k', '4k'])
+    expect(batchTiers(b)).toEqual(['1k', '2k'])
+    expect(batchTiers(template('c', ['2k', '4k']))).toEqual(['2k', '4k'])
   })
   it('keeps the wanted tier when offered, else the nearest (higher on a tie), else none', () => {
     expect(cellTier('4k', ['2k', '4k'])).toBe('4k')

@@ -23,8 +23,6 @@ export type MatrixWorkspaceProps = {
   // effective_limits()' batch part from the server (an org can lift past the tier).
   batch?: BatchLimits | null
   limit: number
-  // An active member of an affiliate org: the batch may use 1K from the promotion share (2034).
-  promo?: boolean
 }
 
 // Batch create (Owner 2026-11-12): one form for both ways. One template on many photos is a
@@ -38,8 +36,8 @@ export function MatrixWorkspace(props: MatrixWorkspaceProps) {
   return <BatchForm {...props} caps={caps} />
 }
 
-function BatchForm({ templates, browse, initial, balance, tier, limit, caps, promo }: MatrixWorkspaceProps & { caps: BatchCaps }) {
-  const session = useBatchSession({ templates, initial, balance, limit, caps, promo, onStarted: () => window.scrollTo({ top: 0 }) })
+function BatchForm({ templates, browse, initial, balance, tier, limit, caps }: MatrixWorkspaceProps & { caps: BatchCaps }) {
+  const session = useBatchSession({ templates, initial, balance, limit, caps, onStarted: () => window.scrollTo({ top: 0 }) })
   const { draft, refusal } = session
   const reveal = useReveal<HTMLDivElement>()
   if (session.ids.length > 0) {
@@ -50,7 +48,7 @@ function BatchForm({ templates, browse, initial, balance, tier, limit, caps, pro
       <div ref={reveal} className="min-w-0 px-(--gutter) lg:px-0">
         <MatrixHead caps={caps} />
         <MatrixForm draft={draft} templates={templates} browse={browse} tier={tier} page />
-        <MatrixAction cta={draft.cta} max={caps.cells} error={refusal.message(draft.error)} onGenerate={session.generate} />
+        <MatrixAction cta={draft.cta} balance={draft.balance} max={caps.cells} error={refusal.message(draft.error)} onGenerate={session.generate} />
       </div>
       <MatrixStage draft={draft} />
     </div>

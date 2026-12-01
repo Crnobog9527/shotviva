@@ -112,14 +112,14 @@ it('keeps the 1897 rule for partner calls: paid first, then free', async () => {
   expect(await generate(user, '1k', { source: 'graylum' })).toMatchObject({ credit_pool: 'free' })
 })
 
-// Batch cells without a choice follow the tier too (2042 lets the free pool pay them).
-it('pays batch cells by the tier when they send no choice: 2K paid, 1K free', async () => {
+// Batch cells are paid credits only at every tier (Owner 2026-12-01, 2051), choice or not.
+it('pays batch cells that send no choice from paid credits at 1K as at 2K', async () => {
   const user = await createUser(db, { credits: 100, freeCredits: 100 })
   const cell = (tier: Tier) => row(db, "select credit_pool from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)",
     [randomUUID(), user, template, PRICE[tier], { resolution: tier, attempt_id: randomUUID(), batch_size: 2 }])
   expect(await cell('2k')).toEqual({ credit_pool: 'paid' })
-  expect(await cell('1k')).toEqual({ credit_pool: 'free' })
-  expect(await balances(user)).toMatchObject({ credits: 80, free_credits: 90 })
+  expect(await cell('1k')).toEqual({ credit_pool: 'paid' })
+  expect(await balances(user)).toMatchObject({ credits: 100 - PRICE['2k'] - PRICE['1k'], free_credits: 100 })
 })
 
 // 作品编辑 is exempt (Owner 2026-11-23): paid first, then free, at any tier; a free-pool edit is a free work.

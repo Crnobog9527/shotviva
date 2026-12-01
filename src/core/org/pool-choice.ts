@@ -71,3 +71,35 @@ export async function spendableBalance(admin: SupabaseClient, user: string, own:
   const offer = await readPoolChoiceOffer(admin, user)
   return offer ? orgBalance(offer) : idleSeatBalance(admin, user, own)
 }
+
+// What a batch can spend, per pool (Owner 2026-12-01, migration 2051): a batch never takes personal
+// free credits. Not a member of an org: their paid credits, nothing in the free pool. An active
+// member: the org's paid share and this month's promotion share (workspace on), or with the
+// workspace off (2034) the org's paid share or their own paid credits, whichever is larger, and
+// the promotion share alone (never their own free credits). `member` lets the preflight refuse a
+// promotion batch from anyone else.
+const batchSeat = seat.extend({ orgs: seat.shape.orgs.extend({ status: z.string() }) })
+export type BatchBalance = { balance: Balance; member: boolean }
+
+export function batchBalanceOf(s: z.infer<typeof batchSeat> | null, own: Balance, now: Date): BatchBalance {
+  if (!s) return { balance: { paid: own.paid, free: 0 }, member: false }
+  const expires = s.orgs.promo_expires_at
+  const live = expires !== null && Date.parse(expires) > now.getTime()
+  const orgPaid = Math.min(s.held_credits, own.paid)
+  const free = live ? Math.min(s.held_promo_credits, own.free) : 0
+  const paid = s.orgs.status === 'active' ? orgPaid : Math.max(orgPaid, own.paid - orgPaid)
+  return { balance: { paid, free }, member: true }
+}
+
+// `admin`: the service-role client (org_members has no client grant). A failed read counts as no
+// org: paid credits only (the database checks every cell anyway).
+export async function readBatchBalance(admin: SupabaseClient, user: string, own: Balance, now = new Date()): Promise<BatchBalance> {
+  try {
+    const { data, error } = await admin.from('org_members').select('held_credits,held_promo_credits,orgs!inner(status,promo_expires_at)')
+      .eq('user_id', user).eq('status', 'active').maybeSingle()
+    if (error) logger.warn('batch balance unavailable', { code: error.code })
+    return batchBalanceOf(error || !data ? null : batchSeat.parse(data), own, now)
+  } catch {
+    return batchBalanceOf(null, own, now)
+  }
+}

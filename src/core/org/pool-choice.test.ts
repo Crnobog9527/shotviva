@@ -54,10 +54,13 @@ describe('tier pools', () => {
 
 describe('pool_choice on the request', () => {
   const body = (extra: object) => generateBodySchema.parse({ template_id: 't', ...extra })
-  it('passes a choice for every web job, batch cells included (2042)', () => {
+  // A batch cell also carries the 2051 marker, so reserve_batch_cell applies the batch rule.
+  it('passes a choice for every web job, batch cells included (2042), and marks batch cells (2051)', () => {
     const req = toGenerationRequest('u', body({ pool_choice: 'promo' }))
     expect(choiceInput(req)).toEqual({ pool_choice: 'promo' })
-    expect(choiceInput(toGenerationRequest('u', body({ pool_choice: 'free', batch_size: 3 })))).toEqual({ pool_choice: 'free' })
+    expect(choiceInput(toGenerationRequest('u', body({ pool_choice: 'free', batch_size: 3 })))).toEqual({ pool_choice: 'free', pool_rule: '2051' })
+    // A cell whose pool runGeneration took from an old page (cell-pool.ts) may mix pools, as 2036 did.
+    expect(choiceInput({ ...toGenerationRequest('u', body({ batch_size: 3 })), poolChoice: 'promo', poolFromOldPage: true })).toEqual({ pool_choice: 'promo', pool_rule: '2051-old' })
     expect(choiceInput({ ...req, source: 'graylum' })).toEqual({})
     expect(choiceInput(toGenerationRequest('u', body({})))).toEqual({})
   })

@@ -1,6 +1,6 @@
 import { orgBalance } from '@/core/billing/pools'
 import type { Metadata } from 'next'
-import { idleSeatBalance, readBatchPromoAllowed, readPoolChoiceOffer } from '@/core/org'
+import { idleSeatBalance, readBatchBalance, readPoolChoiceOffer } from '@/core/org'
 import { connection } from 'next/server'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
@@ -63,20 +63,22 @@ async function readPersonal(searchParams: Search) {
     loadAccess: sharedCreateFeatureAccess,
     tierOf: () => limitsPromise.then(featureTierOf),
   }).catch(() => false)
-  const [{ balance, favoriteIds }, limits, runningIds, poolChoice, posters, batchPromo] = await Promise.all([
+  const [{ balance, batchBalance, favoriteIds }, limits, runningIds, poolChoice, posters] = await Promise.all([
     // A seat of an org whose workspace is off: per kind, the org's share or the member's own (2034).
-    createServerSupabase().then((db) => readCreatePersonalData(db, user.id)).then(async (data) => ({ ...data, balance: await idleSeatBalance(admin, user.id, data.balance) })),
+    // A batch never takes personal free credits (2051): its own balance, from the same read.
+    createServerSupabase().then((db) => readCreatePersonalData(db, user.id)).then(async (data) => {
+      const [idle, batch] = await Promise.all([idleSeatBalance(admin, user.id, data.balance), readBatchBalance(admin, user.id, data.balance)])
+      return { ...data, balance: idle, batchBalance: batch.balance }
+    }),
     limitsPromise,
     // RLS hides jobs with private style references. The admin read returns only IDs for this viewer.
     listRunningJobIds(admin, user.id, new Date()),
     // 出图时让员工自选 (§6.5): only for a member holding both kinds of org credits.
     readPoolChoiceOffer(admin, user.id),
     posterAllowed,
-    // An affiliate org member's batch may use 1K from the promotion share (2034).
-    readBatchPromoAllowed(admin, user.id),
   ])
   const batch = batchLimitsOf(limits)
-  const create: CreateContext = { balance, tier: limits.tier, batch, concurrency: { limit: limits.concurrency, runningIds }, poolChoice, batchPromo }
+  const create: CreateContext = { balance, tier: limits.tier, batch, concurrency: { limit: limits.concurrency, runningIds }, poolChoice, batchBalance }
   return { chip: poolChoice ? orgBalance(poolChoice) : balance, favoriteIds, tier: limits.tier, batch, create, posters }
 }
 type Personal = Awaited<ReturnType<typeof readPersonal>>
