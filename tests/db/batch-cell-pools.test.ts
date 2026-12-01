@@ -34,8 +34,8 @@ beforeEach(async () => {
 afterEach(async () => { await db.query('rollback') })
 afterAll(async () => { await db.end() })
 
-function cell(user: string, tier: Tier, choice?: string, batch = { id: randomUUID(), position: 1 }) {
-  const inputs = { resolution: tier, attempt_id: randomUUID(), batch_id: batch.id, batch_position: batch.position, batch_size: 2, batch_templates: 1, ...(choice ? { pool_choice: choice } : {}) }
+function cell(user: string, tier: Tier, choice?: string, batch = { id: randomUUID(), position: 1 }, marked = false) {
+  const inputs = { ...(marked ? { pool_rule: '2051' } : {}), resolution: tier, attempt_id: randomUUID(), batch_id: batch.id, batch_position: batch.position, batch_size: 2, batch_templates: 1, ...(choice ? { pool_choice: choice } : {}) }
   return row(db, "select credit_pool, credits_cost, batch_id, org_id from reserve_batch_cell($1,$2,'image',$3,$4,$5,null,null)",
     [randomUUID(), user, template, PRICE[tier], inputs]) as Promise<{ credit_pool: string; credits_cost: number; batch_id: string; org_id: string | null }>
 }
@@ -133,4 +133,33 @@ it('pays a seat of an org whose workspace is off from paid credits or the promot
   // 5 paid credits left in all: a 1K paid cell is refused, never from free credits.
   await db.query('update profiles set credits=5 where id=$1', [staff])
   await refused(db, () => cell(staff, '1k', 'paid'), 'CREDITS_INSUFFICIENT')
+})
+
+// Cells from the new code carry pool_rule '2051': the rule then holds inside the reservation
+// transaction, whatever happened since runGeneration's own check (Codex review on #1046).
+const marked = (user: string, tier: Tier, choice?: string) => cell(user, tier, choice, { id: randomUUID(), position: 1 }, true)
+
+it('refuses a marked personal free / promo cell before anything is reserved, and pays a marked cell without a choice', async () => {
+  const user = await createUser(db, { credits: 500, freeCredits: 500 })
+  for (const choice of ['free', 'promo']) await refused(db, () => marked(user, '1k', choice), 'INVALID_INPUT')
+  expect(await marked(user, '1k')).toMatchObject({ credit_pool: 'paid' })
+  expect(await profile(user)).toMatchObject({ credits: 490, free_credits: 500 })
+})
+
+it('pays a marked member cell without a choice from the paid share, not by the tier', async () => {
+  const { orgId, staff } = await member()
+  expect(await marked(staff, '1k')).toMatchObject({ credit_pool: 'paid', org_id: orgId })
+  expect(await marked(staff, '1k', 'promo')).toMatchObject({ credit_pool: 'free', org_id: orgId })
+  expect(await seat(orgId, staff)).toMatchObject({ held_credits: 90, held_promo_credits: 90 })
+})
+
+// The race: the promotion share was spent after runGeneration's check. With the workspace off, 2034
+// would take the member's own free credits; the marked cell is refused and nothing is charged.
+it('refuses a marked promo cell the promotion share no longer covers, never the member’s own free credits', async () => {
+  const { orgId, staff } = await member({ credits: 0, freeCredits: 500 })
+  await db.query('update orgs set status=$2 where id=$1', [orgId, 'suspended'])
+  await db.query('update org_members set held_promo_credits=5 where org_id=$1 and user_id=$2', [orgId, staff])
+  await refused(db, () => marked(staff, '1k', 'promo'), 'CREDITS_INSUFFICIENT')
+  expect(await profile(staff)).toMatchObject({ free_credits: 600 })
+  expect(await jobs(staff)).toBe(0)
 })

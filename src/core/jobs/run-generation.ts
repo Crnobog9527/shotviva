@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import type { ServerTrack } from '../analytics'
 import { assertBatchAllowed } from './batch/limits'
 import { assertBatchProof, batchInputs } from './batch/proof'
-import { withBatchCellPool } from './batch/cell-pool'
+import { isBatchCell, POOL_RULE_2051, withBatchCellPool } from './batch/cell-pool'
 import { AppError } from '../errors'
 import { screenIdentityText, type IdentityJudge } from '../identity-guard'
 import { isOwnInputKey, loadInputImage, outputKeyFor, writeInputPreview } from '../storage'
@@ -226,8 +226,10 @@ function jobInputs(req: GenerationRequest, prepared: Prepared, resolution: Resol
 // The pool the user chose (ARCHITECTURE §6.1, 2042): web jobs only, batch cells included (a batch
 // sends one choice for every cell, set to 'paid' when missing, batch/cell-pool.ts; reserve_batch_cell
 // refuses a cell from another pool).
-export function choiceInput(req: Pick<GenerationRequest, 'poolChoice' | 'source'>) {
-  return req.poolChoice && req.source === 'web' ? { pool_choice: req.poolChoice } : {}
+export function choiceInput(req: Pick<GenerationRequest, 'poolChoice' | 'source' | 'batchId' | 'batchSize'>) {
+  const choice = req.poolChoice && req.source === 'web' ? { pool_choice: req.poolChoice } : {}
+  // Opts this batch cell into 2051's rule inside reserve_batch_cell (pages from before it never send it).
+  return isBatchCell(req) ? { ...choice, pool_rule: POOL_RULE_2051 } : choice
 }
 
 // What reserve_credits takes straight from the request.

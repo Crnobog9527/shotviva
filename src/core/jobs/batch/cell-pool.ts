@@ -12,10 +12,14 @@ import type { GenerationRequest } from '../generation-request'
 export const isBatchCell = (req: Pick<GenerationRequest, 'source' | 'batchId' | 'batchSize'>) =>
   req.source === 'web' && (Boolean(req.batchId) || (req.batchSize ?? 1) > 1)
 
+// Every batch cell this code reserves carries inputs.pool_rule = POOL_RULE_2051: reserve_batch_cell
+// then applies 2051's rule inside the reservation transaction (the guard below can be raced by a
+// concurrent cell; the reservation cannot). Cells without it (pages from before 2051) keep 2042.
+export const POOL_RULE_2051 = '2051'
+
 // Batch cells never take personal free credits (Owner 2026-12-01, ARCHITECTURE §6.1 「批量」).
-// Phase one of migration 2051: reserve_batch_cell still accepts a personal account's explicit
-// 'free' choice (2042) so pages deployed before this keep working, so this check is what enforces
-// the rule for every request this code serves. A later [contract] migration moves it into SQL.
+// Checked here first for a clear refusal before any routing or slot, and again atomically in SQL
+// (pool_rule above). A later [contract] migration applies the rule to every cell.
 // - No choice: 'paid', for everyone (the new web always sends one).
 // - 'free' / 'promo': only an active org member, and only when the org's promotion share covers the
 //   cell (with the workspace off, 2034 would otherwise fall back to the member's own free credits).

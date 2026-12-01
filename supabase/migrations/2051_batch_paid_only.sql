@@ -6,16 +6,22 @@
 -- member's own free credits.
 --
 -- Phase one of two (expand-only, Owner's control window 2026-12-01). Pages deployed before this
--- still send pool_choice 'free' for a personal several-photo run, so this function keeps accepting
--- an explicit choice exactly as 2042 does. The rule is enforced in the application for every
--- request the new code serves: the batch preflight (readBatchBalance) and runGeneration
--- (batch/cell-pool.ts) refuse a personal 'free' / 'promo' batch cell, set a missing choice to
--- 'paid', and require a member's promotion cell to be covered by the promotion share. The only
--- change here: a personal account's batch cell without a choice is paid ('paid' is written into
--- its inputs), at every tier, instead of 1996's 1K-free rule. A member's cell without a choice
+-- still send pool_choice 'free' for a personal several-photo run, so the rule applies only to
+-- cells that opt in with inputs.pool_rule = '2051', which every batch cell from the new code
+-- carries (run-generation.ts choiceInput). For those, inside the reservation transaction (under
+-- reserve_credits' profile lock, so a concurrent cell cannot slip past it):
+--   - no choice → 'paid';
+--   - 'free' / 'promo' from an account that is not an active org member → INVALID_INPUT, before
+--     anything is reserved;
+--   - a new free-pool cell must have been drawn wholly from the org's promotion share
+--     (org_promo_draws for this reserve), else CREDITS_INSUFFICIENT and the reservation rolls
+--     back: never a personal account's free credits, never a workspace-off member's own free
+--     credits (2034's fallback), whatever happened between the preflight and this call.
+-- Cells without the marker keep 2042 exactly, plus one change: a personal account's cell without a
+-- choice is paid ('paid' is written into its inputs) instead of 1996's 1K-free rule; a member's
 -- keeps 1996 (only pages from before this send none; the new rule allows either org share).
--- A later [contract] migration, once this has shipped and old pages have expired, refuses a
--- personal 'free' / 'promo' cell here and checks the promotion share draw.
+-- A later [contract] migration, once this has shipped and old pages have expired, applies the
+-- marked rule to every cell.
 --
 -- Re-created from the 2042 body with the same signature, grants and return type; reserve_credits
 -- and _reserve_pool_for_tier are not touched. _batch_promo_allowed (2036) stays, unused. Code in
@@ -31,13 +37,22 @@ declare
   batch uuid := (p_inputs->>'batch_id')::uuid;
   position_in_batch integer := (p_inputs->>'batch_position')::integer;
   inputs jsonb := p_inputs;
+  marked boolean := p_inputs->>'pool_rule' = '2051';
+  is_member boolean := exists (select 1 from public.org_members m where m.user_id = p_user_id and m.status = 'active');
+  replay boolean := exists (select 1 from public.generation_jobs j where j.id = p_job_id);
 begin
-  if not inputs ? 'pool_choice' and not exists (
-    select 1 from public.org_members m where m.user_id = p_user_id and m.status = 'active'
-  ) then inputs := inputs || '{"pool_choice":"paid"}'::jsonb; end if;
+  if not inputs ? 'pool_choice' and (marked or not is_member) then inputs := inputs || '{"pool_choice":"paid"}'::jsonb; end if;
+  if marked and inputs->>'pool_choice' in ('free', 'promo') and not is_member then
+    raise exception 'INVALID_INPUT' using detail = 'a batch takes no personal free credits';
+  end if;
   job := public.reserve_credits(p_job_id,p_user_id,p_module,p_template_id,p_credits_cost,'web',
     inputs,p_provider,null,p_visibility,null);
   if job.inputs->>'attempt_id' is distinct from p_inputs->>'attempt_id' then return job; end if;
+  -- The marked rule's atomic check: a new free-pool cell came wholly from the promotion share.
+  if marked and not replay and job.credit_pool <> 'paid' and not exists (
+    select 1 from public.org_promo_draws d
+     where d.debit_key = 'job:' || p_job_id::text || ':reserve' and d.drawn >= job.credits_cost
+  ) then raise exception 'CREDITS_INSUFFICIENT'; end if;
   -- Legacy single-template batch clients do not have a preflight ID.
   if batch is null then return job; end if;
   -- One pool per batch (2042), for cells that carry a choice: a cell paid from another pool than

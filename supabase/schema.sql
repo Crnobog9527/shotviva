@@ -20556,13 +20556,22 @@ declare
   batch uuid := (p_inputs->>'batch_id')::uuid;
   position_in_batch integer := (p_inputs->>'batch_position')::integer;
   inputs jsonb := p_inputs;
+  marked boolean := p_inputs->>'pool_rule' = '2051';
+  is_member boolean := exists (select 1 from public.org_members m where m.user_id = p_user_id and m.status = 'active');
+  replay boolean := exists (select 1 from public.generation_jobs j where j.id = p_job_id);
 begin
-  if not inputs ? 'pool_choice' and not exists (
-    select 1 from public.org_members m where m.user_id = p_user_id and m.status = 'active'
-  ) then inputs := inputs || '{"pool_choice":"paid"}'::jsonb; end if;
+  if not inputs ? 'pool_choice' and (marked or not is_member) then inputs := inputs || '{"pool_choice":"paid"}'::jsonb; end if;
+  if marked and inputs->>'pool_choice' in ('free', 'promo') and not is_member then
+    raise exception 'INVALID_INPUT' using detail = 'a batch takes no personal free credits';
+  end if;
   job := public.reserve_credits(p_job_id,p_user_id,p_module,p_template_id,p_credits_cost,'web',
     inputs,p_provider,null,p_visibility,null);
   if job.inputs->>'attempt_id' is distinct from p_inputs->>'attempt_id' then return job; end if;
+  -- The marked rule's atomic check: a new free-pool cell came wholly from the promotion share.
+  if marked and not replay and job.credit_pool <> 'paid' and not exists (
+    select 1 from public.org_promo_draws d
+     where d.debit_key = 'job:' || p_job_id::text || ':reserve' and d.drawn >= job.credits_cost
+  ) then raise exception 'CREDITS_INSUFFICIENT'; end if;
   -- Legacy single-template batch clients do not have a preflight ID.
   if batch is null then return job; end if;
   -- One pool per batch (2042), for cells that carry a choice: a cell paid from another pool than
