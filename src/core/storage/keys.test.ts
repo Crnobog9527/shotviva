@@ -57,10 +57,14 @@ describe('store QR keys', () => {
 
 describe('work tile keys', () => {
   it('keeps a free work\'s tile under its own key, and deletes every copy with the work', async () => {
-    const { workTileKeyFor, workThumbKeysFor } = await import('./keys')
+    const { workThumbKeyFor, workTileKeyFor, workThumbKeysFor } = await import('./keys')
     expect(workTileKeyFor('u', 'j', null)).toBe('outputs/u/j-tile.webp')
     expect(workTileKeyFor('u', 'j', 'corner')).toBe('outputs/u/j-tile-p2c.webp')
-    expect(workThumbKeysFor('u', 'j')).toEqual(['outputs/u/j-thumb.webp', 'outputs/u/j-thumb-p2c.webp', 'outputs/u/j-thumb-p2s.webp', 'outputs/u/j-tile.webp', 'outputs/u/j-tile-p2c.webp', 'outputs/u/j-tile-p2s.webp', 'outputs/u/j-thumb-p1.webp', 'outputs/u/j-tile-p1.webp'])
+    // An unlocked work's clean copies have their own tag (u1), never the plain clean keys, which an
+    // old free work's corner-marked copy may still hold.
+    expect(workThumbKeyFor('u', 'j', 'unlocked')).toBe('outputs/u/j-thumb-u1.webp')
+    expect(workTileKeyFor('u', 'j', 'unlocked')).toBe('outputs/u/j-tile-u1.webp')
+    expect(workThumbKeysFor('u', 'j')).toEqual(['outputs/u/j-thumb.webp', 'outputs/u/j-thumb-p2c.webp', 'outputs/u/j-thumb-p2s.webp', 'outputs/u/j-thumb-u1.webp', 'outputs/u/j-tile.webp', 'outputs/u/j-tile-p2c.webp', 'outputs/u/j-tile-p2s.webp', 'outputs/u/j-tile-u1.webp', 'outputs/u/j-thumb-p1.webp', 'outputs/u/j-tile-p1.webp'])
   })
 })
 

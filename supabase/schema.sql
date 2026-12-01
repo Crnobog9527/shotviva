@@ -5386,6 +5386,21 @@ $_$;
 ALTER FUNCTION "public"."_org_staff_code"("p_code" "text", "p_user" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."_org_work_archive_follows_unlock"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  update public.org_work_archive a set unlocked_at = new.unlocked_at
+   where a.job_id = new.id and a.unlocked_at is null;
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."_org_work_archive_follows_unlock"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."_org_work_archive_unlocked"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -27215,6 +27230,10 @@ CREATE OR REPLACE TRIGGER "org_signup_bonus_ref" AFTER UPDATE OF "referred_sourc
 
 
 
+CREATE OR REPLACE TRIGGER "org_work_archive_follows_unlock" AFTER UPDATE OF "unlocked_at" ON "public"."generation_jobs" FOR EACH ROW WHEN ((("old"."unlocked_at" IS NULL) AND ("new"."unlocked_at" IS NOT NULL))) EXECUTE FUNCTION "public"."_org_work_archive_follows_unlock"();
+
+
+
 CREATE OR REPLACE TRIGGER "org_work_archive_unlocked" BEFORE INSERT ON "public"."org_work_archive" FOR EACH ROW EXECUTE FUNCTION "public"."_org_work_archive_unlocked"();
 
 
@@ -30042,6 +30061,10 @@ REVOKE ALL ON FUNCTION "public"."_org_signup_bonus_after_gift"("p_user" "uuid") 
 
 REVOKE ALL ON FUNCTION "public"."_org_staff_code"("p_code" "text", "p_user" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."_org_staff_code"("p_code" "text", "p_user" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."_org_work_archive_follows_unlock"() FROM PUBLIC;
 
 
 

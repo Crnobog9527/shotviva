@@ -22,7 +22,7 @@ describe('galleryWorkView', () => {
   it('labels the public copy the template still asks for and drops the rest (private fields too)', () => {
     expect(galleryWorkView(row, [template])).toEqual({
       id: 'w1', templateId: 'salmon', templateName: 'Grilled dish', category: 'food',
-      copy: [{ label: 'Dish name', value: 'Salmon' }], watermarked: true,
+      copy: [{ label: 'Dish name', value: 'Salmon' }], version: 'p2c',
     })
   })
 
@@ -34,6 +34,8 @@ describe('galleryWorkView', () => {
 
   it('hides a work whose template is no longer on sale, and shows a paid work without the mark', () => {
     expect(galleryWorkView(row, [])).toBeNull()
-    expect(galleryWorkView({ ...row, creditPool: 'paid', unlockedAt: null }, [template])?.watermarked).toBe(false)
+    expect(galleryWorkView({ ...row, creditPool: 'paid', unlockedAt: null }, [template])?.version).toBe('v1')
+    // An unlocked free work (2044) is clean under its own copies, and its URL names them.
+    expect(galleryWorkView({ ...row, unlockedAt: '2026-11-29T00:00:00Z' }, [template])?.version).toBe('u1')
   })
 })

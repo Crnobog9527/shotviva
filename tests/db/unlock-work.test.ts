@@ -198,6 +198,16 @@ it('stops listing and counting an unlocked work as watermarked', async () => {
   expect(counts.rows[0]).toEqual({ works: 2, watermarked: 1 })
 })
 
+// 2045: an account deletion that archived the work and then stopped, and an unlock after it.
+it('copies a later unlock into an archive row that is already there', async () => {
+  const { staff } = await member(100)
+  const work = await freeWork(staff)
+  await db.query('select archive_org_works($1)', [staff])
+  expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: false })
+  await unlock(staff, work)
+  expect(await row(db, 'select unlocked_at is not null unlocked from org_work_archive where job_id=$1', [work])).toEqual({ unlocked: true })
+})
+
 // 私密开关 (Owner 2026-11-29, B + 甲): an unlocked work made private leaves the gallery but stays in
 // the owner's own share links; a free work that is not unlocked is still refused.
 it('keeps a private unlocked work in the owner’s share link, and still refuses a marked one', async () => {

@@ -7,7 +7,7 @@ import type { LegalBlock, LegalLink, LegalPage, LegalSection } from '@/core/cont
 import { NOINDEX, pageMetadata, pageSitemapUrls } from '@/core/seo'
 
 import { site } from '../../site.config'
-import { pageGates } from '../index'
+import { footerLinksIn, pageGates } from '../index'
 import { footerLinks, legalPages, termsPage } from './index'
 
 const PATHS = ['/terms', '/privacy', '/refund-policy', '/acceptable-use']
@@ -26,7 +26,7 @@ function pageLinks(page: LegalPage): LegalLink[] {
 describe('legal pages (T19)', () => {
   it('has the four pages, all linked from the footer, then Contact (T27)', () => {
     expect(legalPages.map((p) => p.path)).toEqual(PATHS)
-    expect(footerLinks.map((l) => l.href)).toEqual([...PATHS, '/account?help=new'])
+    expect(footerLinks.map((l) => l.href)).toEqual([...PATHS, 'mailto:support@shotviva.com'])
     expect(footerLinks.at(-1)?.label).toBe('Contact')
   })
 
@@ -47,10 +47,8 @@ describe('legal pages (T19)', () => {
   })
 
   it('links only to pages that exist, files in public/, our own email or https', () => {
-    // '/account?help=new' is Help & feedback (T27; a dialog on the account page since T68),
-    // where the refund policy sends signed-in users.
     // The MiSans licence ships in public/fonts/misans/ (Third-party notices on the Terms page).
-    const known = new Set([...PATHS, '/pricing', '/account?help=new', '/fonts/misans/LICENSE.pdf'])
+    const known = new Set([...PATHS, '/pricing', '/fonts/misans/LICENSE.pdf'])
     for (const link of legalPages.flatMap(pageLinks)) {
       if (link.href.startsWith('/')) expect(known).toContain(link.href)
       else if (link.href.startsWith('mailto:')) expect(link.href).toBe(`mailto:${site.brand.contactEmail}`)
@@ -109,5 +107,22 @@ describe('MiSans attribution (ARCHITECTURE §17, DESIGN §6.9)', () => {
     expect(text).toContain('Copyright 2024 The Geist Project Authors')
     expect(text).toContain('Copyright 2022 The Instrument Serif Project Authors')
     expect(text).toContain('SIL Open Font License, Version 1.1')
+  })
+})
+
+describe('footer links', () => {
+  // 建站规格 R8: no crawlable link from an indexable page to a sign-in page. Contact used to be
+  // /account?help=new, which needs sign-in and is blocked by robots.
+  it.each(['en', 'zh'] as const)('the %s footer never links to a sign-in route', (locale) => {
+    const links = footerLinksIn(locale)
+    for (const { href } of links) expect(href).not.toMatch(/^\/(account|login|signup|app)(\/|\?|$)/)
+    const contact = links.at(-1)
+    expect(contact?.href).toBe('mailto:support@shotviva.com')
+    expect(contact?.label).toBe(locale === 'zh' ? '联系我们' : 'Contact')
+  })
+
+  // 建站规格 R8 again, for the page bodies: the refund page names Help & feedback as plain text.
+  it('no legal page body links to a sign-in route', () => {
+    for (const link of legalPages.flatMap(pageLinks)) expect(link.href).not.toMatch(/^\/(account|login|signup|app)(\/|\?|$)/)
   })
 })

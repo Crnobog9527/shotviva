@@ -208,6 +208,12 @@
   .mk-spair .mk-sb { filter: saturate(.85); }
   .mk-spair .mk-hl { z-index: 3; }
   .mk-spair .mk-tag { z-index: 4; }
+  /* Phones (Owner 2026-11-29): the covers are small and the Phone / AI tags cover the picture, so a series card shows none below md. */
+  .mk-spair .mk-tag { display: none; }
+  @media (min-width: 768px) { .mk-spair .mk-tag { display: inline-flex; } }
+  /* Same for a single-template card in a template rail (.mk-tpl wraps every one: grid, try-templates, solo row). */
+  .mk-tpl .mk-pair .mk-tag { display: none; }
+  @media (min-width: 768px) { .mk-tpl .mk-pair .mk-tag { display: inline-flex; } }
   /* Opaque margins on each member keep the previous pair from showing through after the fade. */
   .mk-sl { position: absolute; inset: 0; z-index: 1; display: none; grid-template-columns: 1fr 1fr; background: var(--muted); opacity: 0; transition: opacity .7s var(--ease); }
   /* only the layer whose turn is next (series-motion.ts LOADING_CLASS), so its lazy images load just in time */

@@ -101,6 +101,8 @@ export type PageBasics = {
 // demo is optional; `factsNote` says where the fact numbers come from (G4: verifiable).
 // `templates.defaultId`: the template the generator opens on when it is live, instead of the first
 // featured one (e.g. /transparent-background opens on the cut-out template). `compare`: an
+// `templates.source: 'category'`: list the page's categories' live templates, featured first, instead
+// of only the featured ones (the home page's flag). `compare`: an
 // optional H2 with one comparison table, right before the FAQ (SEO launch handbook 04-P1 H2-5).
 // A hero pair read live from a published template's covers (Owner 2026-11-25): the template's
 // current phone photo and result, so a cover changed in admin shows on the page once the
@@ -112,7 +114,7 @@ export type LandingParts = {
   // fallback for when that template is not live.
   liveHero?: LiveHeroPair
   factsNote: string
-  templates?: { heading: string; intro: string; categoryKeys: readonly [string, ...string[]]; defaultId?: string }
+  templates?: { heading: string; intro: string; categoryKeys: readonly [string, ...string[]]; defaultId?: string; source?: 'featured' | 'category' }
   compare?: { heading: string; intro: string; table: FaqTable }
   shoot?: ShootDemo
   edits?: EditCases
@@ -210,13 +212,20 @@ export type EditCases = {
 // with both covers, the case shows them (cover_before_url / cover_after_url, home-spaces-live.ts)
 // and the pictures here are only the fallback.
 export type SpaceCase = EditCase & { template?: string }
-export type SpaceCases = Omit<EditCases, 'items'> & { items: readonly [SpaceCase, SpaceCase, ...SpaceCase[]]; more: string }
+export type SpaceCases = Omit<EditCases, 'items'> & {
+  items: readonly [SpaceCase, SpaceCase, ...SpaceCase[]]
+  more: string
+  // A plain in-body link to the page that goes deeper (/hospitality-photography, English only).
+  link?: { href: `/${string}`; anchor: string }
+}
 
 // Home block ③: what three product photos cost, as two bills (DESIGN §6.9 item 6, Owner
 // 2026-11-06 replaced the table). Every number is read from site.config.
 export type BillTotal = { prefix?: string; amount: string; suffix?: string; when: string }
 export type BillLine = { label: string; value: string }
-export type Bill = { title: string; total: BillTotal; lines: readonly [BillLine, BillLine, ...BillLine[]]; fine: string }
+// `sources`: where a figure on the bill is published, shown as links under the fine print.
+export type BillSource = { label: string; href: `https://${string}` }
+export type Bill = { title: string; total: BillTotal; lines: readonly [BillLine, BillLine, ...BillLine[]]; fine: string; sources?: readonly BillSource[] }
 export type CostBills = { heading: string; intro: string; photographer: Bill; site: Bill }
 
 // Home: the three monthly plans as one quiet strip under the two bills (SEO launch handbook

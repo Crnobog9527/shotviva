@@ -24,6 +24,7 @@ describe('gallery variants', () => {
       ...galleryVariantKeysFor(work('paid')),
       OUTPUT.replace('.png', '-gallery-p1-480.webp'), OUTPUT.replace('.png', '-gallery-p1-960.webp'),
       ...galleryVariantKeysFor(work('free')),
+      OUTPUT.replace('.png', '-gallery-u1-480.webp'), OUTPUT.replace('.png', '-gallery-u1-960.webp'),
     ])
     for (const key of galleryVariantKeys(OUTPUT)) expect(key.startsWith('outputs/11111111-1111-4111-8111-111111111111/')).toBe(true)
   })
@@ -69,6 +70,22 @@ describe('gallery variants', () => {
     expect(galleryVariantKeys(OUTPUT).some((key) => r2.objects.has(key))).toBe(false)
     const failing = { delete: vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(undefined) }
     expect(await deleteGalleryVariants(failing, work())).toBe(1)
-    expect(failing.delete).toHaveBeenCalledTimes(6)
+    expect(failing.delete).toHaveBeenCalledTimes(8)
+  })
+})
+
+describe('gallery variants of an unlocked work (2044)', () => {
+  // An old free work's v1 copies may be its corner-marked ones of the time: an unlocked work (2044)
+  // is drawn clean under its own version u1, so those are never served as its clean copy.
+  it('keep an unlocked work’s clean copies under their own version', async () => {
+    const unlocked = { ...work('free'), unlockedAt: '2026-11-29T00:00:00Z' }
+    expect(galleryVariantKeysFor(unlocked)).toEqual([OUTPUT.replace('.png', '-gallery-u1-480.webp'), OUTPUT.replace('.png', '-gallery-u1-960.webp')])
+    const r2 = createMemoryStore()
+    const original = await png(1536, 1152)
+    r2.upload(OUTPUT, original, 'image/png')
+    r2.upload(keyOf(480, 'paid'), new Uint8Array([7]), 'image/webp')
+    r2.upload(keyOf(960, 'paid'), new Uint8Array([7]), 'image/webp')
+    expect(await writeGalleryVariants(r2.store, unlocked)).toBe(true)
+    expect(r2.objects.get(OUTPUT.replace('.png', '-gallery-u1-480.webp'))!.body).toEqual(await galleryImage(original, 480, null))
   })
 })

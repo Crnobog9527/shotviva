@@ -79,17 +79,16 @@ function Chevron({ delta }: { delta: -1 | 1 }) {
   )
 }
 
-// Where the work sits in its batch (T107), with the batch's ZIP when it has paid photos: the
-// grid's batch band, carried into the viewer.
+// Where the work sits in its batch (T107), with the batch's ZIP: the grid's batch band, carried
+// into the viewer. Every finished cell goes in, free ones as their protected copies (§8.3「批量打包」).
 export function BatchLine({ item, items }: { item: PhotoItem; items: readonly PhotoItem[] }) {
   const t = useTranslations('app.photos.viewer')
   const members = item.batchId ? items.filter((other) => other.batchId === item.batchId) : []
   if (members.length < 2 || !item.batchId) return null
-  const paid = members.filter((member) => member.creditPool === 'paid').length
   return (
     <div className="hairline mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-panel bg-card px-3 py-2.5">
       <p className="text-caption leading-[1.4] text-muted-foreground">{t('batch', { index: members.findIndex((member) => member.id === item.id) + 1, count: members.length })}</p>
-      {paid > 0 ? <ZipButton batchId={item.batchId} count={paid} className="max-w-full" /> : null}
+      <ZipButton batchId={item.batchId} count={members.length} className="max-w-full" />
     </div>
   )
 }

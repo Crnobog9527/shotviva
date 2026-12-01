@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: PageProps<'/[locale]/g/[jobId
     { path: `/g/${work.id}`, title: t('metaTitle', { template: work.templateName }), description: t('metaDescription', { template: work.templateName }) },
     locale,
   )
-  const image = { url: absoluteUrl(site, galleryImagePath(work.id, 960, work.watermarked)), alt: t('alt', { template: work.templateName }) }
+  const image = { url: absoluteUrl(site, galleryImagePath(work.id, 960, work.version)), alt: t('alt', { template: work.templateName }) }
   return { ...base, robots: notIndexedRobots(), openGraph: { ...base.openGraph, images: [image] }, twitter: { ...base.twitter, images: [image] } }
 }
 

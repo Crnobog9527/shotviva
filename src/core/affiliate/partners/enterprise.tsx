@@ -10,7 +10,8 @@ import { cn } from '@/core/ui/cn'
 import { isAffiliateEnabled } from '../feature'
 import { dashboardViews, searchSchema, type Account, type SearchParams, type View } from './models'
 import { viewHref } from './format'
-import { isOrgMember, readAccount, readOrgName } from './repository'
+import { readPromoMonth } from './promo-month'
+import { isOrgMember, readAccount, readFees, readOrgName, readSettings, readSummary } from './repository'
 import { Dashboard } from './screen'
 
 // The enterprise affiliate dashboard (ARCHITECTURE §6.5, card E4): the org owner's partner
@@ -22,6 +23,9 @@ import { Dashboard } from './screen'
 export async function EnterpriseScreen({ search }: { search: Promise<SearchParams> }) {
   const [{ user, account, orgId }, raw] = await Promise.all([orgAccount(), search])
   const query = { ...searchSchema.parse(raw), base: '/partners/enterprise' as const }
+  // The overview's own reads start now, beside the org name, instead of one after another once the
+  // frame and the terms check have rendered: from sfo1 each read is a round trip to the database.
+  if (query.view === 'overview') prefetch(readSummary(user.id), readFees(user.id), readPromoMonth(orgId))
   const [t, orgName] = await Promise.all([getTranslations('app.org.area'), readOrgName(orgId)])
   return (
     <EnterpriseFrame
@@ -40,12 +44,31 @@ export async function EnterpriseScreen({ search }: { search: Promise<SearchParam
 
 // The signed-in org account, or the way out for everyone else (404 while the program is off).
 async function orgAccount() {
-  await connection()
-  if (!(await isAffiliateEnabled())) notFound()
-  const user = await getSessionUser()
+  const user = await openProgramSession()
   const account = user?.verified ? await readAccount(user.id) : null
   if (!user?.verified || !account?.org_id) redirect(await localized(await elsewhere(user?.verified ? user.id : null)))
   return { user, account, orgId: account.org_id }
+}
+
+// The switch, the session and the program settings (every view's terms check) at once. A closed
+// program still answers 404 before anything else, even when the session check failed.
+async function openProgramSession() {
+  await connection()
+  prefetch(readSettings())
+  const [enabled, session] = await Promise.all([isAffiliateEnabled(), settle(getSessionUser())])
+  if (!enabled) notFound()
+  if ('error' in session) throw session.error
+  return session.value
+}
+
+// Started reads the render awaits later (React cache keeps the promise). A read nobody ends up
+// awaiting, because the visitor is sent elsewhere, must not surface as an unhandled rejection.
+function prefetch(...reads: Promise<unknown>[]) {
+  for (const read of reads) read.catch(() => undefined)
+}
+
+async function settle<T>(promise: Promise<T>): Promise<{ value: T } | { error: unknown }> {
+  return promise.then((value) => ({ value }), (error: unknown) => ({ error }))
 }
 
 // Where someone who is not an org account belongs: their card on /account for an org member, the program page for anyone else.

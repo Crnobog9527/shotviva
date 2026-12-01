@@ -3,6 +3,7 @@ import 'server-only'
 import { logger } from '../logger'
 import { galleryImage, type ObjectStore } from '../storage'
 import { workMarkFor } from '../storage/rules'
+import { ALL_COPY_VERSIONS, galleryCopyVersion } from './copy-version'
 
 // The gallery's ready-made copies of a work (ARCHITECTURE §9 第 9 条): one WebP per size the
 // gallery asks for, made once when the work is approved, so the image route only reads a small
@@ -14,16 +15,8 @@ export type GalleryWidth = (typeof GALLERY_WIDTHS)[number]
 
 export type VariantSource = { id: string; outputKey: string; creditPool: 'free' | 'paid'; unlockedAt: string | null }
 
-// The version of what galleryImage draws (size rule, protection, WebP quality), per pool. Bump it
-// whenever that changes: copies made before then are simply not found, so each work is rendered
-// once more with the new settings and stored under the new key, instead of serving stale bytes.
-// Free works moved to the protected copy (storage/protect) on 2026-11-22: 'p1'; to the corner mark
-// at full size on 2026-11-29: 'p2c' (a public work is never an org work, so never a sample). Older
-// copies are never read again, only deleted with the work.
-const VERSION = { paid: 'v1', free: 'p2c' } as const
-const ALL_VERSIONS = ['v1', 'p1', 'p2c'] as const
-// A free work unlocked with paid credits (2044) is clean: its copies are a paid work's.
-export const galleryVariantVersion = (work: Pick<VariantSource, 'creditPool' | 'unlockedAt'>): string => VERSION[workMarkFor(work) ? 'free' : 'paid']
+// The copy versions live in copy-version.ts (client-safe: the pages put them in the image URL).
+export const galleryVariantVersion = (work: Pick<VariantSource, 'creditPool' | 'unlockedAt'>): string => galleryCopyVersion(work)
 
 // Next to the work's own output in the PRIVATE bucket (§8.3: user works never go in the public
 // bucket): outputs/{user_id}/{job_id}.png → outputs/{user_id}/{job_id}-gallery-v1-960.webp. Under
@@ -41,7 +34,7 @@ export function galleryVariantKeysFor(work: Pick<VariantSource, 'outputKey' | 'c
 
 // Every copy a work may have, current or retired, for deleting it.
 export function galleryVariantKeys(outputKey: string): string[] {
-  return ALL_VERSIONS.flatMap((version) => GALLERY_WIDTHS.map((width) => galleryVariantKey(outputKey, width, version)))
+  return ALL_COPY_VERSIONS.flatMap((version) => GALLERY_WIDTHS.map((width) => galleryVariantKey(outputKey, width, version)))
 }
 
 // Both sizes from the original, protected when the work was made with free credits (the same

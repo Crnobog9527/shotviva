@@ -175,6 +175,11 @@ const copy = {
       note: 'For sellers who need a product cut out on a transparent or pure white background.',
     },
     {
+      href: '/hospitality-photography',
+      anchor: 'Hospitality photography',
+      note: 'For hotels, B&Bs and rentals that need room, lobby and pool photos from a phone shot.',
+    },
+    {
       href: '/pricing',
       anchor: 'Pricing',
       note: 'Monthly plans, yearly plans and one-time credit packs, side by side.',

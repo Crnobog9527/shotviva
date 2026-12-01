@@ -1,6 +1,6 @@
 import { defineLegalPage } from '@/core/content'
 
-import { LAST_UPDATED, contactSection, emailLink, entity, helpLink, legalLinks, operatorSentence } from './shared'
+import { LAST_UPDATED, contactSection, emailLink, entity, legalLinks, operatorSentence } from './shared'
 
 // Same rules as Graylum's refund policy (Owner 2026-11-05), rewritten for Shotviva's
 // products: no founder plans or upgrades, yearly credits issued at once, requests through Help &
@@ -57,9 +57,7 @@ export const refundPolicyPage = defineLegalPage({
       heading: 'How to request a refund',
       blocks: [
         [
-          'Sign in and open ',
-          helpLink,
-          ' on your account page, choose "Refund request" and pick the payment it is about. You can also email ',
+          'Sign in, open Help & feedback on your account page, choose "Refund request" and pick the payment it is about. You can also email ',
           emailLink,
           ' from the email address on your account; include the date of the payment and what you bought (for example "Pro monthly" or "credit pack").',
         ],

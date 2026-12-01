@@ -1,6 +1,6 @@
 import { storedPublicKeys } from '../templates/copy-fields'
-import { workMarkFor } from '../storage/rules'
 import type { LocalizedTemplate } from '../templates/localize'
+import { galleryCopyVersion, type GalleryCopyVersion } from './copy-version'
 import { publicCopy } from './public-copy'
 import type { GalleryRow } from './reads'
 
@@ -14,7 +14,8 @@ export type GalleryWorkView = {
   templateName: string
   category: string
   copy: { label: string; value: string }[]
-  watermarked: boolean
+  // The copy its image URL names (copy-version.ts).
+  version: GalleryCopyVersion
 }
 
 export function galleryWorkView(row: GalleryRow, catalogue: readonly LocalizedTemplate[]): GalleryWorkView | null {
@@ -33,6 +34,6 @@ export function galleryWorkView(row: GalleryRow, catalogue: readonly LocalizedTe
       const label = labels.get(field.key)
       return label ? [{ label, value: field.value }] : []
     }),
-    watermarked: workMarkFor(row) !== null,
+    version: galleryCopyVersion(row),
   }
 }

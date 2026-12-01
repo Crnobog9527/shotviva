@@ -50,6 +50,11 @@ export function SpacesSection({ spaces }: { spaces: SpaceCases }) {
       <button type="button" className="hc-more" {...{ [HOTEL_OPEN_ATTR]: 0 }}>
         {spaces.more}
       </button>
+      {spaces.link ? (
+        <p className="mk-intro">
+          <a href={spaces.link.href}>{spaces.link.anchor}</a>
+        </p>
+      ) : null}
       <HotelCasesMount />
     </section>
   )
