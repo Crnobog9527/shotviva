@@ -116,7 +116,7 @@ export function GenerateFooter({ state, chosen, orgOnly, onConfirm, onClose }: F
   return wrap(
     <>
       {chosen ? null : <p className="mb-2 text-center text-caption text-muted-foreground">{t('generateDialog.pickPool')}</p>}
-      <button type="button" disabled={!chosen} onClick={() => chosen && onConfirm(chosen)} className={buttonVariants({ variant: 'cta', size: 'cta', className: 'w-full' })}>
+      <button type="button" disabled={chosen === null} onClick={() => chosen && onConfirm(chosen)} className={buttonVariants({ variant: 'cta', size: 'cta', className: 'w-full' })}>
         <span>{t.rich('generateDialog.confirm', { cost: monoCost, count: state.cost })}</span>
       </button>
     </>,
