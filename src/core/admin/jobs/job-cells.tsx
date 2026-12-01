@@ -33,9 +33,9 @@ const statusVariant = { running: 'secondary', succeeded: 'default', failed: 'des
 // The status, with why it failed and whether the user deleted the work, under it.
 export function StatusBlock({ job }: { job: AdminJob }) {
   return (
-    <div className="grid justify-items-start gap-1">
+    <div className="grid min-w-0 justify-items-start gap-1">
       <Badge variant={statusVariant[job.status]}>{COPY.status[job.status]}</Badge>
-      {job.errorCode ? <span className="max-w-40 truncate font-mono text-xs text-destructive" title={job.errorCode}>{job.errorCode}</span> : null}
+      {job.errorCode ? <span className="block max-w-28 truncate font-mono text-xs text-destructive" title={job.errorCode}>{job.errorCode}</span> : null}
       {job.deletedByUser ? <span className="text-xs text-muted-foreground">{COPY.deletedByUser}</span> : null}
     </div>
   )
