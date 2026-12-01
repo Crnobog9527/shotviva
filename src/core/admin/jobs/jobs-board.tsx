@@ -26,9 +26,9 @@ type Props = { jobs: AdminJob[]; unitCost: UnitCost; actions: JobSupportActions 
 export function JobsBoard({ jobs, unitCost, actions }: Props) {
   const selection = useSelection(jobs.map((job) => job.id))
   const [openId, setOpenId] = useState<string | null>(null)
-  const [batch, setBatch] = useState(false)
+  // The ticked jobs as they were when the batch dialog opened: the list may refresh under it.
+  const [batch, setBatch] = useState<AdminJob[] | null>(null)
   const open = openId ? jobs.find((job) => job.id === openId) : undefined
-  if (jobs.length === 0) return <EmptyState title={JOBS_COPY.empty} />
   const picked = jobs.filter((job) => selection.has(job.id))
   return (
     <div className="grid gap-3">
@@ -40,7 +40,7 @@ export function JobsBoard({ jobs, unitCost, actions }: Props) {
         >
           <span className="text-sm font-medium tabular-nums">{COPY.selected(picked.length)}</span>
           <div className="ml-auto flex gap-2">
-            <Button size="sm" onClick={() => setBatch(true)}>
+            <Button size="sm" onClick={() => setBatch(picked)}>
               {COPY.compensate}
             </Button>
             <Button size="sm" variant="ghost" onClick={selection.clear}>
@@ -49,19 +49,27 @@ export function JobsBoard({ jobs, unitCost, actions }: Props) {
           </div>
         </div>
       ) : null}
-      <div className="hidden md:block">
-        <JobsTable jobs={jobs} actions={actions} unitCost={unitCost} selection={selection} onOpen={(job) => setOpenId(job.id)} />
-      </div>
-      <div className="md:hidden">
-        <JobCards jobs={jobs} selection={selection} onOpen={(job) => setOpenId(job.id)} />
-      </div>
+      {/* An empty list never unmounts the dialogs below: a batch that compensates the last jobs
+          of a 成功未补偿 view refreshes the list to nothing while its results are still showing. */}
+      {jobs.length === 0 ? (
+        <EmptyState title={JOBS_COPY.empty} />
+      ) : (
+        <>
+          <div className="hidden md:block">
+            <JobsTable jobs={jobs} actions={actions} unitCost={unitCost} selection={selection} onOpen={(job) => setOpenId(job.id)} />
+          </div>
+          <div className="md:hidden">
+            <JobCards jobs={jobs} selection={selection} onOpen={(job) => setOpenId(job.id)} />
+          </div>
+        </>
+      )}
       {open ? <JobDrawer job={open} actions={actions} unitCost={unitCost} onClose={() => setOpenId(null)} /> : null}
       {batch ? (
         <BatchCompensateDialog
-          jobs={picked}
+          jobs={batch}
           run={actions.compensateMany}
           onClose={(changed) => {
-            setBatch(false)
+            setBatch(null)
             if (changed) selection.clear()
           }}
         />
