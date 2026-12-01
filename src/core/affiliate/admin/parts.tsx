@@ -51,7 +51,7 @@ export function Hidden({ name, value }: { name: string; value: string }) {
 }
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-3">
+    <section className="grid min-w-0 gap-3">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>

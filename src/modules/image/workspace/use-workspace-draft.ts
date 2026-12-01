@@ -11,7 +11,7 @@ import { allowsNoPhoto, isSlotTemplate, slotsOfTemplate, type CatalogueTemplate 
 import { photoNameFor, preflightBatch, preflightCells, withPreflight, type PreflightError } from '../batch/preflight'
 import { enqueueJobs, setWorkspaceJobs, type StartInput } from '../generation/job-store'
 import { useJobs } from '../generation/use-jobs'
-import { slotStartInput, startInputs } from './batch-request'
+import { slotStartInput, startInputs, withPool } from './batch-request'
 import { rememberTemplate } from './pending-template'
 import { chosenAspect, closestResolution, hasOutputOptions, selectedAspect, templateOptions } from './output-choice'
 import { ctaState, type CtaState } from './cta-state'
@@ -225,11 +225,6 @@ function photoCta(template: CatalogueTemplate, photos: PhotoBatch, slots: SlotPh
 const slotInputs = (template: CatalogueTemplate, values: FormValues, slots: SlotPhotos): StartInput[] => {
   const input = slotStartInput(template, values, slots.uploads)
   return input ? [input] : []
-}
-
-// Every job of a run carries the one pool the user chose (one pool per batch, 2042).
-export function withPool(inputs: StartInput[], pool: CreditPool): StartInput[] {
-  return inputs.map((input) => ('template_id' in input.body ? { ...input, body: { ...input.body, pool_choice: pool } } : input))
 }
 
 // Make again from the user's own work records where it came from (ARCHITECTURE §16.2c); 一键复用

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canAfford, canAffordAtTier, ctaState, type CtaInput } from './cta-state'
+import { canAfford, ctaState, type CtaInput } from './cta-state'
 
 // Either pool pays any tier, batches too (Owner 2026-11-29, ARCHITECTURE §6.1, 2042): `pools`
 // lists every pool that covers the whole run, paid first; the generate dialog asks when there are two.
@@ -29,12 +29,10 @@ describe('ctaState', () => {
     expect(ctaState({ ...base, copyMissing: true }).kind).toBe('need-copy')
   })
 
-  it('greys a tier no pool covers; the tier rule stays for the pages that send no choice', () => {
+  it('greys a tier no pool covers', () => {
     expect(canAfford({ paid: 3, free: 3 }, 4)).toBe(false)
     expect(canAfford({ paid: 0, free: 6 }, 6)).toBe(true)
     expect(canAfford({ paid: 6, free: 0 }, 6)).toBe(true)
-    expect(canAffordAtTier({ paid: 0, free: 60 }, 6, '2k')).toBe(false)
-    expect(canAffordAtTier({ paid: 60, free: 0 }, 6, '1k')).toBe(false)
   })
 })
 

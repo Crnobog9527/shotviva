@@ -7,7 +7,7 @@ import { AppError } from '@/core/errors'
 import { logger } from '@/core/logger'
 import {
   COPY, FEE_COPY, START_COPY, isFeeAnswer, enrollAffiliate, enrollmentLabel, execute, requireAffiliateAdmin, startPaymentFees,
-  decidePromo, runPromoNow, setPromoPartner, topupPromo, voidPromo,
+  batchPromo, decidePromo, runPromoNow, setPromoPartner, topupPromo, voidPromo, type BatchInput, type BatchResult,
 } from '@/core/affiliate/admin'
 import { latestAffiliateTermsVersion } from '@/site/content/affiliate-terms'
 
@@ -69,6 +69,20 @@ export async function saveAffiliate(_state: string, form: FormData) {
   }
   refresh()
   return COPY.saved
+}
+
+// Batch confirm / reject / void of promotion grant sheets (ARCHITECTURE §6.5). The admin check here
+// and again in every RPC; each sheet goes through the single-sheet command (core/affiliate/admin/promo-batch).
+export async function batchPromoAction(input: BatchInput): Promise<BatchResult> {
+  const admin = await requireAffiliateAdmin()
+  try {
+    return await batchPromo(createAdminSupabase(), admin.id, input)
+  } catch (error) {
+    logger.warn('affiliate_admin.promo_batch_failed', { reason: error instanceof Error ? error.message : 'unknown' })
+    return { ok: false, message: COPY.failed }
+  } finally {
+    refresh()
+  }
 }
 
 // The program's master switch (moved here from 功能开关, Owner 2026-11-27). requireAdmin, not

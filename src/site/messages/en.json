@@ -810,13 +810,7 @@
         "plain": "For large prints, display boards and pull-up banners"
       },
       "notEnough": "(not enough credits)",
-      "pool": {
-        "free": "Free credits · watermarked",
-        "paid": "Paid credits · no watermark"
-      },
-      "freeOnly": "1K uses free credits only (promotion credits for company members), and they don’t cover this one. Pick 2K or 4K to use paid credits.",
-      "paidOnly": "Batches and Remove watermark use paid credits only, and 1K uses free credits only. Pick 2K or 4K.",
-      "paidShort": "2K and 4K use paid credits only, and yours don’t cover this set."
+      "setShort": "No single kind of credits covers this set: a set is paid from paid or free credits, not both."
     },
     "poster": {
       "dialogHint": "Paste your event notice, check every line, then make the whole set.",
@@ -1170,8 +1164,7 @@
         "joiner": ", "
       },
       "orgNeedsCredits": "Your company's credits don't cover this one. Ask your admin to allocate more; your own credits can't be used while you're a member.",
-      "orgShortCta": "Not enough company credits",
-      "tierPoolCta": "Pick another resolution"
+      "orgShortCta": "Not enough company credits"
     },
     "errors": {
       "NETWORK": "Couldn't reach Shotviva. Check your connection and try again.",
@@ -1276,6 +1269,7 @@
       "shareText": "Made with {brand} {url}",
       "makeAgain": "Make again",
       "unlock": {"cta": "Unlock the clean original · {count} credits", "note": "The same picture, without the mark, licensed for commercial use. Paid credits only.", "title": "Unlock the clean original", "body": "{count} paid credits, once.", "same": "This unlocks this very picture: nothing is generated again. From then on every copy is the clean, full-size original, and you may use it commercially.", "confirm": "Unlock · {count} credits", "failure": {"org": "Your company’s paid credits don’t cover this. Ask your admin to give you more.", "unavailable": "This photo cannot be unlocked here. A personal photo can’t be unlocked while you are in a company.", "error": "That didn’t work. Please try again."}},
+      "makePrivate": {"open": "Make private", "title": "Make this photo private?", "body": "It leaves the public gallery and only you can see it. Share links you have sent still show it.", "oneWay": "Once private, it can’t be made public again for now.", "confirm": "Make private", "saving": "Saving…", "cancel": "Cancel", "failed": {"free": "A photo made with free credits can’t be private unless you unlock it.", "error": "That didn’t work. Please try again later."}},
       "removeWatermark": "Remove watermark: regenerate with paid credits",
       "removeWatermarkNote": "Free photos are for demo only and not licensed for commercial use.",
       "tierPx": "{tier}{px, plural, =0 {} other { · {px, number, ::group-off}}}",

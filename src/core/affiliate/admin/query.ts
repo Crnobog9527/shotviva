@@ -22,6 +22,10 @@ const filter = z
     commission: optional(z.string().regex(/^[1-9]\d{0,18}$/).refine((s) => s.length < 19 || s <= '9223372036854775807')),
     historyCursor: optional(z.string().min(1).max(400)),
     cursor: optional(z.string().min(1).max(400)),
+    // The promo tab's grant sheets (ARCHITECTURE §6.5): month (default this month), state, page.
+    month: optional(z.union([z.literal('all'), z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/)])),
+    sheet: optional(z.enum(['pending', 'granted', 'rejected', 'lapsed', 'voided'])),
+    page: optional(z.string().regex(/^[1-9][0-9]{0,3}$/)),
   })
   .refine((q) => !q.from || !q.until || q.from <= q.until)
 export const parseFilters = (input: unknown) => filter.safeParse(input)
