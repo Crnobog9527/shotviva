@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { AppError } from '../errors'
 import { logger } from '../logger'
-import type { Resolution } from './output-options'
+import { DEFAULT_RESOLUTION, type Resolution } from './output-options'
 import { assertPricedTier } from './pricing'
 import { EDIT_TEMPLATE_ID } from './edit-params'
 import { templateFieldsSchema, type TemplateSurface } from './schema'
@@ -58,7 +58,9 @@ async function generationRow(client: SupabaseClient, id: string, surface: Templa
   }, extra + (surface === 'partner' ? ', partner_image_aspects' : ''))
 }
 
-async function loadTemplate(client: SupabaseClient, id: string, surface: TemplateSurface | null, drafts = false): Promise<GenerationTemplate> {
+// tier: the tier the job is made at. On the partner surface a tier the template does not sell is
+// refused here, before its (then empty) partner ratios would read as an unsupported model.
+async function loadTemplate(client: SupabaseClient, id: string, surface: TemplateSurface | null, drafts = false, tier: Resolution = DEFAULT_RESOLUTION): Promise<GenerationTemplate> {
   const { data, error } = await generationRow(client, id, surface, drafts)
   if (error) throw new AppError('INTERNAL', `loadGenerationTemplate failed: ${error.message}`)
   if (!data) throw new AppError('NOT_FOUND', 'Template not found')
@@ -70,7 +72,7 @@ async function loadTemplate(client: SupabaseClient, id: string, surface: Templat
   }
   const unpricedResolutions = unpricedTiers(data)
   if (surface === 'partner' && data.partner_image_aspects) {
-    assertPricedTier(unpricedResolutions, '1k')
+    assertPricedTier(unpricedResolutions, tier)
     if (!data.partner_image_aspects.length) throw new AppError('MODEL_INPUT_UNSUPPORTED', 'No supported partner output')
     fields.data.aspectRatios = data.partner_image_aspects
   }
@@ -81,8 +83,8 @@ async function loadTemplate(client: SupabaseClient, id: string, surface: Templat
   }
 }
 
-export function loadGenerationTemplate(client: SupabaseClient, id: string, surface: TemplateSurface): Promise<GenerationTemplate> {
-  return loadTemplate(client, id, surface)
+export function loadGenerationTemplate(client: SupabaseClient, id: string, surface: TemplateSurface, tier: Resolution = DEFAULT_RESOLUTION): Promise<GenerationTemplate> {
+  return loadTemplate(client, id, surface, false, tier)
 }
 
 // The built-in `edit` template, published or NOT_FOUND (editing is off until the Owner turns it on).

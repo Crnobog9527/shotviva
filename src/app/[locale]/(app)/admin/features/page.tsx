@@ -13,11 +13,13 @@ import {
   AppShellCard,
   ServiceWorkerCard,
   listFeatureSettings,
+  loadPartnerTier,
   loadPosterPhotoPrice,
   loadSettingSwitch,
   loadSignupGift,
   loadSignupLimits,
   loadWishlistSwitch,
+  PartnerTierCard,
   PosterPhotoCard,
   SignupGiftCard,
   SignupLimitsCard,
@@ -40,6 +42,7 @@ import {
   setFeatureInviteAction,
   saveGallerySwitchAction,
   saveSignupGiftPausedAction,
+  savePartnerTierAction,
   savePosterPhotoPriceAction,
   saveSignupGiftRulesAction,
   saveSignupLimitsAction,
@@ -72,10 +75,10 @@ const S = FEATURES_COPY.sections
 export default async function AdminFeaturesPage() {
   await requireAdmin()
   const db = createAdminSupabase()
-  const [settings, wishlist, gallery, signupGift, photoPrice, foodPlating, foodTableware, serviceWorker, appShell, affiliate, signupLimits] = await Promise.all([
+  const [settings, wishlist, gallery, signupGift, photoPrice, foodPlating, foodTableware, serviceWorker, appShell, affiliate, signupLimits, partnerTier] = await Promise.all([
     listFeatureSettings(db), wishlistState(db), galleryState(db), loadSignupGift(db), loadPosterPhotoPrice(db),
     loadSettingSwitch(db, 'food_plating_enabled'), loadSettingSwitch(db, 'food_tableware_enabled'), loadSettingSwitch(db, 'service_worker_enabled'), loadSettingSwitch(db, 'service_worker_shell_enabled'),
-    isAffiliateEnabled(), loadSignupLimits(db),
+    isAffiliateEnabled(), loadSignupLimits(db), loadPartnerTier(db),
   ])
   const posterGates = settings.filter((setting) => setting.key === POSTER_FEATURE)
   const otherGates = settings.filter((setting) => setting.key !== POSTER_FEATURE)
@@ -84,7 +87,7 @@ export default async function AdminFeaturesPage() {
     <AdminPage title={FEATURES_COPY.title}>
       <FeaturesOverview
         input={{
-          signupPaused: signupGift.paused, foodTableware, foodPlating, posterGate: posterGates[0] ?? null, photoCredits: photoPrice,
+          signupPaused: signupGift.paused, foodTableware, foodPlating, posterGate: posterGates[0] ?? null, photoCredits: photoPrice, partnerTier: partnerTier.tier,
           wishlist: wishlist?.value ?? null, gallery, serviceWorker, appShell, affiliate, now: new Date().toISOString(),
         }}
       />
@@ -97,6 +100,7 @@ export default async function AdminFeaturesPage() {
         <FoodPlatingCard value={foodPlating} save={saveFoodPlatingAction} />
         <FeatureGates settings={posterGates} {...gateActions} />
         <PosterPhotoCard credits={photoPrice} save={savePosterPhotoPriceAction} />
+        <PartnerTierCard state={partnerTier} save={savePartnerTierAction} />
       </FeatureSection>
       {wishlist || gallery ? (
         <FeatureSection id="site" {...S.site}>

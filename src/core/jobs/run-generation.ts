@@ -132,8 +132,8 @@ async function prepare(deps: GenerationDeps, req: GenerationRequest) {
   const limits = await accountLimits(deps.db, req.userId)
   assertBatchAllowed(limits, req.batchSize, req.batchTemplates)
   assertBatchProof(req)
-  const { template, prompt } = await loadGenerationTemplate(deps.db, req.templateId, SURFACE[req.source])
   const tier = req.resolution ?? DEFAULT_RESOLUTION
+  const { template, prompt } = await loadGenerationTemplate(deps.db, req.templateId, SURFACE[req.source], tier)
   assertPricedTier(template.unpricedResolutions, tier)
   assertTemplateQuote(req.expectedCredits, template.creditsCost[tier])
   assertSingleRun(req, template)

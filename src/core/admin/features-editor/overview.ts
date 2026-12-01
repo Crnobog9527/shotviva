@@ -4,6 +4,7 @@ import { toBeijingLocal } from '../shell/format'
 import { FEATURES_COPY as COPY } from './copy'
 import { AUTO_APPROVE_SWITCH_COPY, GALLERY_SWITCH_COPY } from './gallery-copy'
 import { FOOD_PLATING_SWITCH_COPY, FOOD_TABLEWARE_SWITCH_COPY } from './food-toggles-card'
+import { PARTNER_TIER_COPY } from './partner-tier-card'
 import { POSTER_PHOTO_COPY } from './poster-photo-card'
 import { SIGNUP_GIFT_PAUSE_COPY } from './signup-gift-copy'
 import { APP_SHELL_SWITCH_COPY, SERVICE_WORKER_SWITCH_COPY } from './service-worker-card'
@@ -21,6 +22,8 @@ export type OverviewInput = {
   foodPlating: WishlistSwitch
   posterGate: FeatureSetting | null
   photoCredits: number | null
+  // The Graylum partner tier (2050).
+  partnerTier?: '1k' | '2k' | '4k'
   wishlist: WishlistSwitch | null
   gallery: { enabled: WishlistSwitch; autoApprove: WishlistSwitch } | null
   serviceWorker: WishlistSwitch
@@ -62,6 +65,10 @@ export function overviewRows(input: OverviewInput): OverviewRow[] {
   }
   rows.push({ name: POSTER_PHOTO_COPY.title, href: '#poster_photo_credits', section: S.generation.title,
     state: input.photoCredits === null ? POSTER_PHOTO_COPY.overview.off : POSTER_PHOTO_COPY.overview.on, on: input.photoCredits !== null, emergency: false })
+  if (input.partnerTier) {
+    rows.push({ name: PARTNER_TIER_COPY.title, href: '#partner_resolution', section: S.generation.title,
+      state: PARTNER_TIER_COPY.overview(input.partnerTier), on: true, emergency: false })
+  }
   if (input.wishlist) rows.push(switchRow(WISHLIST_SWITCH_COPY, input.wishlist, S.site.title))
   if (input.gallery) {
     rows.push(switchRow(GALLERY_SWITCH_COPY, input.gallery.enabled, S.site.title))

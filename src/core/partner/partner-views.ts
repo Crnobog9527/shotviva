@@ -7,7 +7,7 @@ import { AppError } from '../errors'
 import type { Job } from '../jobs'
 import { protectedWorkCopy, type ObjectStore } from '../storage'
 import { workMarkFor } from '../storage/rules'
-import type { Template } from '../templates'
+import type { Resolution, Template } from '../templates'
 import type { JobResponse, PartnerTemplate } from './partner-types'
 
 // Partner image URLs are signed for 7 days, R2's presign maximum (ARCHITECTURE §8.3), so a
@@ -44,7 +44,8 @@ export function toJobResponse(job: Job, imageUrl: string | null): JobResponse {
   }
 }
 
-export function toPartnerTemplate(template: Template): PartnerTemplate {
+// tier: the admin's partner tier (2050), the one price the contract shows.
+export function toPartnerTemplate(template: Template, tier: Resolution): PartnerTemplate {
   return {
     id: template.id,
     name: template.name,
@@ -54,8 +55,8 @@ export function toPartnerTemplate(template: Template): PartnerTemplate {
     series: template.series ?? null,
     cover_before_url: template.coverBeforeUrl || null,
     cover_after_url: template.coverAfterUrl || null,
-    // Partner jobs are always Standard ('1k'), so that is the one price the contract shows.
-    credits_cost: template.creditsCost['1k'],
+    // Partner jobs are made at the admin's partner tier, so that is the one price the contract shows.
+    credits_cost: template.creditsCost[tier],
     fields: {
       // min / max only: a slot template is web-only (§5.1e), and the contract has no slots.
       images: { min: template.fields.images.min, max: template.fields.images.max },
