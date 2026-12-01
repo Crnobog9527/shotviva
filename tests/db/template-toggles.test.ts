@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import type { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { listJobs, parseJobFilters, recentJobs } from '@/core/admin'
+import { listJobs, parseJobFilters } from '@/core/admin'
 import { runGeneration, type GenerationRequest } from '@/core/jobs'
 import { handleGenerate } from '@/core/partner'
 import { newInputKey } from '@/core/storage'
@@ -104,7 +104,7 @@ describe('template toggles on the web (T89)', () => {
     const shown = [{ key: 'replate', on: true, confirmedAt: NOW.toISOString() }]
     const page = await listJobs(serviceSupabase(), parseJobFilters({ template: templateId }))
     expect(page.items.find((job) => job.id === view.id)?.toggles).toEqual(shown)
-    expect((await recentJobs(serviceSupabase(), userId)).find((job) => job.id === view.id)?.toggles).toEqual(shown)
+    expect((await listJobs(serviceSupabase(), { user: userId })).items.find((job) => job.id === view.id)?.toggles).toEqual(shown)
   })
 
   it('ignores an off key the template no longer has, and refuses an on one', async () => {

@@ -2,7 +2,9 @@
 
 import { refresh } from 'next/cache'
 
-import { compensateJob, refundStuckJobs, runAdminQuery, viewWork, type ActionValue, type RefundOutcome, type WorkLinks } from '@/core/admin'
+import { z } from 'zod'
+
+import { compensateJob, jobFiltersSchema, listJobs, refundStuckJobs, runAdminQuery, viewWork, type ActionValue, type JobsPage, type RefundOutcome, type WorkLinks } from '@/core/admin'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { refundStalePhotos, type StaleRefund } from '@/core/poster/stale-photos'
 import { r2Store } from '@/core/storage'
@@ -19,9 +21,9 @@ export async function viewWorkAction(input: JobInput): Promise<ActionValue<WorkL
 }
 
 export async function compensateJobAction(input: JobInput): Promise<ActionValue<{ applied: boolean }>> {
-  await requireAdmin()
+  const admin = await requireAdmin()
   return runAdminQuery(async () => {
-    const { applied } = await compensateJob(createAdminSupabase(), input.jobId)
+    const { applied } = await compensateJob(createAdminSupabase(), admin.id, input.jobId)
     refresh()
     return { applied }
   })
@@ -44,5 +46,16 @@ export async function refundStalePhotosAction(): Promise<ActionValue<StaleRefund
     const outcome = await refundStalePhotos(createAdminSupabase())
     refresh()
     return outcome
+  })
+}
+
+// One user's 出图记录 in the user detail dialog: the same read and filters as /admin/jobs, always
+// scoped to that user id (whatever `user` the browser sends is replaced).
+export async function listUserJobsAction(input: { userId?: unknown; filters?: unknown }): Promise<ActionValue<JobsPage>> {
+  await requireAdmin()
+  return runAdminQuery(async () => {
+    const userId = z.uuid().parse(input.userId)
+    const filters = jobFiltersSchema.parse(typeof input.filters === 'object' && input.filters ? input.filters : {})
+    return listJobs(createAdminSupabase(), { ...filters, user: userId, ref: undefined })
   })
 }
