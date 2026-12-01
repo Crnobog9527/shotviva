@@ -1,8 +1,10 @@
-import type { Balance, PoolChoiceOffer } from '@/core/billing/pools'
+import { orgBalance, startTier, type Balance, type PoolChoiceOffer } from '@/core/billing/pools'
 import type { BatchLimits } from '@/core/billing/tier-limits'
 import type { MembershipTier } from '@/core/config'
 
+import type { CatalogueTemplate } from '../catalogue/catalogue-template'
 import { ctaState, type CtaState } from '../workspace/cta-state'
+import { closestResolution, type templateOptions } from '../workspace/output-choice'
 
 // What the home generator knows about the visitor (from the server, ARCHITECTURE §13 item 2).
 // null: signed out.
@@ -32,10 +34,12 @@ export type HomeCta =
   | { kind: 'needs-copy' }
   | CtaState
 
+// What the visitor may spend: an active org member the org's shares only (§6.5), as the workspace.
+export const viewerBalance = (viewer: HomeViewer): Balance => (viewer.poolChoice ? orgBalance(viewer.poolChoice) : viewer.balance)
+
 type Input = {
   viewer: HomeViewer | null
-  // Credits for one photo of the chosen template at `tier` (it decides the pool, 1996); null when
-  // no template is live.
+  // Credits for one photo of the chosen template at `tier`; null when no template is live.
   cost: number | null
   tier: string
   photo: HomePhotoStatus
@@ -50,10 +54,10 @@ export function homeCta({ viewer, cost, tier, photo: status, photoOptional, runn
   if (cost === null) return { kind: 'no-template' }
   if (!viewer) return photo === 'none' || photo === 'error' ? { kind: 'pick-photo', cost } : { kind: 'sign-up', cost }
   if (needsCopy) return { kind: 'needs-copy' }
+  // Either pool pays any tier (2042): `pools` lists the ones that cover the photo, and Generate
+  // sends the one used as the choice, asking first when there are two (use-pool-ask.tsx).
   const state = ctaState({
-    // The home bar sends no choice yet: the server picks by tier (1996).
-    byTier: true,
-    balance: viewer.balance,
+    balance: viewerBalance(viewer),
     cost,
     tier,
     running,
@@ -61,4 +65,22 @@ export function homeCta({ viewer, cost, tier, photo: status, photoOptional, runn
     photo: photo === 'error' ? 'none' : photo,
   })
   return state.kind === 'need-photo' ? { kind: 'pick-photo', cost } : state
+}
+
+// The generate dialog's footer state for what the bar shows: the home bar's own kinds stand for
+// the workspace's holds (a photo still to pick, text the bar has no field for, no template).
+export function sheetState(cta: HomeCta): CtaState {
+  if (cta.kind === 'sign-up' || cta.kind === 'pick-photo') return { kind: 'need-photo' }
+  if (cta.kind === 'needs-copy') return { kind: 'need-copy' }
+  if (cta.kind === 'no-template') return { kind: 'no-options' }
+  return cta
+}
+
+// The tier the home bar makes (it has no picker). Signed in: the workspace's first tier (2K when
+// paid credits cover it, else 1K when free credits do), else the first tier, 2K first, that either
+// pool covers (2042: a new account's free credits pay a template that sells no 1K), else 2K so
+// the shortfall opens the paywall. Signed out: 1K, or the nearest tier the template sells.
+export function homeTier(template: Pick<CatalogueTemplate, 'creditsCost'> | null, options: ReturnType<typeof templateOptions>, balance: Balance | null) {
+  const picked = balance && template ? startTier(balance, template.creditsCost, options.resolutions) : null
+  return closestResolution(picked ?? (balance ? '2k' : '1k'), options)
 }

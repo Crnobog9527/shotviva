@@ -98,6 +98,7 @@ export const HomePanel = forwardRef<HTMLElement, Props>(function HomePanel({ sta
       </div>
       <div className="mk-panel-cta">
         <HomeCtaButton cta={state.cta} templateId={templateId} onPhotoPicked={onPhotoPicked} onSignUp={onSignUp} onGenerate={state.generate} />
+        {state.poolDialog}
         <PanelFormats state={state} />
         <p className="mk-panel-gift">
           <GiftIcon className="mk-gift-i" />

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { defaultTier, type Balance } from '@/core/billing/pools'
+import type { Balance, CreditPool } from '@/core/billing/pools'
 import { useRouter } from '@/core/i18n'
 import type { OutputAspect, Resolution } from '@/core/templates/output-options'
 
@@ -11,10 +11,11 @@ import { enqueueJobs, setWorkspaceJobs } from '../generation/job-store'
 import { useJobs } from '../generation/use-jobs'
 import { rememberTemplate } from '../workspace/pending-template'
 import { useWarmRoute } from '../workspace/use-warm-route'
-import { chosenAspect, closestResolution, hasOutputOptions, selectedAspect, templateOptions } from '../workspace/output-choice'
+import { chosenAspect, hasOutputOptions, selectedAspect, templateOptions } from '../workspace/output-choice'
 import { useOriginalRatio } from '../workspace/use-original-ratio'
-import { startInputs } from '../workspace/batch-request'
-import { homeCta, type HomeCta, type HomeViewer } from './home-cta'
+import { startInputs, withPool } from '../workspace/batch-request'
+import { usePoolAsk } from '../workspace/use-pool-ask'
+import { homeCta, homeTier, sheetState, viewerBalance, type HomeCta, type HomeViewer } from './home-cta'
 import { clearDraft, loadDraft, type HomeDraft } from './home-draft'
 import { useHomePhoto, type HomePhoto } from './use-home-photo'
 
@@ -75,13 +76,15 @@ function useStart(viewer: HomeViewer | null, template: CatalogueTemplate | null,
   // useWarmRoute asks nothing while the tab is in the background.
   useWarmRoute(`/generate/${template?.id ?? ''}`, viewer !== null && template !== null)
   return useCallback(
-    (aspect: OutputAspect | null, resolution: Resolution | null, note: string) => {
+    (aspect: OutputAspect | null, resolution: Resolution | null, note: string, pool: CreditPool) => {
       if (!viewer || !template || !aspect || !resolution) return
       const ready = readyHomePhoto(photo)
       if (!ready.length && !(allowsNoPhoto(template) && photo.status === 'none')) return
       // No template toggles here: they are only offered once the template itself is open (its
       // create page or dialog), so a photo started from the home bar has them all off (Owner 2026-11-12).
-      const ids = enqueueJobs(startInputs(template, { aspect, resolution, note, copy: {}, toggles: {} }, ready), viewer.concurrency.limit)
+      // The pool the user chose, or the only one that covers it (§6.1: every new page sends one).
+      const inputs = withPool(startInputs(template, { aspect, resolution, note, copy: {}, toggles: {} }, ready), pool)
+      const ids = enqueueJobs(inputs, viewer.concurrency.limit)
       setWorkspaceJobs(template.id, ids)
       // The workspace page's pending view draws this template's full head (thumbnail, name,
       // category and use) until the server's page takes over, as after a dialog's Generate.
@@ -136,9 +139,10 @@ export function useHomeGenerator({ templates, defaultId, viewer, find }: Args) {
   )
   useRestoreDraft({ signedIn: viewer !== null, apply, pick: photo.pick })
   const running = useRunning(viewer?.concurrency.runningIds ?? [])
-  const { options, photoRatio, outputAspect, resolution, cost } = useHomeOutput(template, aspect, photo, viewer?.balance ?? null)
+  const { options, photoRatio, outputAspect, resolution, cost } = useHomeOutput(template, aspect, photo, viewer ? viewerBalance(viewer) : null)
   const cta = generatorCta(template, viewer, photo, running, { cost, resolution }, outputAspect)
   const start = useStart(viewer, template, photo)
+  const ask = useHomeAsk(viewer, template, cta, (pool) => start(outputAspect, resolution, note.trim(), pool))
   return {
     template,
     templates,
@@ -154,16 +158,21 @@ export function useHomeGenerator({ templates, defaultId, viewer, find }: Args) {
     setNote,
     photo,
     cta,
-    generate: () => start(outputAspect, resolution, note.trim()),
+    generate: ask.request,
+    // The generate dialog, once Generate has asked which credits (both pools cover the photo).
+    poolDialog: ask.dialog,
   }
 }
 
-// The tier the home bar makes (it has no picker): signed in, 2K when paid credits cover it, else
-// 1K when free credits do (1996), else 2K so a shortfall opens the paywall; signed out, 1K (what
-// the signup gift pays for).
-function homeTier(template: CatalogueTemplate | null, options: ReturnType<typeof templateOptions>, balance: Balance | null) {
-  const picked = balance && template ? defaultTier(balance, template.creditsCost, options.resolutions) : null
-  return closestResolution(picked ?? (balance ? '2k' : '1k'), options)
+// Generate on the home bar (use-pool-ask.tsx): the one pool that covers the photo, or the dialog.
+function useHomeAsk(viewer: HomeViewer | null, template: CatalogueTemplate | null, cta: HomeCta, onStart: (pool: CreditPool) => void) {
+  const credits = {
+    state: sheetState(cta),
+    balance: viewer ? viewerBalance(viewer) : { paid: 0, free: 0 },
+    orgOnly: Boolean(viewer?.poolChoice),
+    privateOnly: template?.privateOnly === true,
+  }
+  return usePoolAsk({ credits, description: template?.name ?? '', onStart })
 }
 
 function useHomeOutput(template: CatalogueTemplate | null, aspect: OutputAspect, photo: HomePhoto, balance: Balance | null) {

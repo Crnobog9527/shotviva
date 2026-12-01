@@ -12,7 +12,7 @@ const zh = messagesOf('zh')
 
 vi.mock('@/core/billing/paywall', () => ({ usePaywall: () => ({ open: vi.fn() }) }))
 
-const { GenerateFooter } = await import('./generate-sheet')
+const { GenerateFooter } = await import('./pool-sheet')
 type State = Parameters<typeof GenerateFooter>[0]['state']
 
 const Intl = NextIntlClientProvider as unknown as FunctionComponent<{ locale: string; messages: object; timeZone: string; onError(): void }>
