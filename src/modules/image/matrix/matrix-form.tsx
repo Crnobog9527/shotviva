@@ -8,6 +8,7 @@ import { offeredToggles, useFoodOffer } from '@/core/templates/offered-toggles'
 import { cn } from '@/core/ui/cn'
 
 import { BatchPhotos } from '../workspace/batch-photos'
+import { BatchDrop } from './batch-drop'
 import { SizePicker } from '../workspace/option-pickers'
 import { PhotoPickers } from '../workspace/photo-pickers'
 import { sizeLabel } from '../workspace/workspace-options'
@@ -43,7 +44,9 @@ export function MatrixForm({ draft, templates, browse, tier, page = false }: Pro
     <>
       <TemplatesBlock draft={draft} templates={templates} browse={browse} tier={tier} />
       <Section id="photo-h" title={t('workspace.yourPhotos')} aside={shown.length ? <Counter count={photos.photos.length} max={caps.cells} /> : null}>
-        {photos.photos.length ? <BatchPhotos photos={photos.photos} max={caps.cells} tier={tier} onAdd={photos.add} onRemove={photos.remove} /> : <PhotoPickers onPick={photos.add} multiple />}
+        <BatchDrop room={caps.cells - photos.photos.length} max={caps.cells} onAdd={photos.add}>
+          {photos.photos.length ? <BatchPhotos photos={photos.photos} max={caps.cells} tier={tier} onAdd={photos.add} onRemove={photos.remove} /> : <PhotoPickers onPick={photos.add} multiple />}
+        </BatchDrop>
         {caps.templates === 1 && photos.photos.length >= caps.cells ? <MoreLocked tier={tier} tab="batch" /> : null}
       </Section>
       {ready ? <Section id="grid-h" title={t('matrix.gridTitle')} aside={<ReviewCount draft={draft} />} className="lg:hidden"><ReviewListView draft={draft} page={page} /></Section> : null}
