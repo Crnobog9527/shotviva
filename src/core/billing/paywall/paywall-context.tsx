@@ -33,7 +33,7 @@ const PaywallContext = createContext<PaywallApi | null>(null)
 // `wechatPay` its STRIPE_WECHAT_PAY (T73).
 // It also holds what the buyer already has (T66, fed by StandingSlot), so a member opens on a
 // plan they can actually buy; the rule that decides it is fetched only for members.
-// `perkFacts`: the wishlist switch and the live Standard prices the plan cards read (perk-facts).
+// `perkFacts`: the wishlist switch the plan cards read (perk-facts).
 type ProviderProps = { products: readonly SiteProduct[]; perkFacts: PerkFacts; channel: PaymentChannel; wechatPay: boolean; children: ReactNode }
 
 export function PaywallProvider({ products, perkFacts, channel, wechatPay, children }: ProviderProps) {
