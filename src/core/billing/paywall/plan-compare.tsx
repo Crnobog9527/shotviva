@@ -7,7 +7,7 @@ import { pricingV2 } from "../../public-env"
 import { offerLabel, productFor, type Period, type TierOffer } from "./offer"
 import { usePerkFacts } from "./perk-facts"
 import { Tick } from "./perk-list"
-import { PhotoEstimateNote, useRangeText } from "./photo-estimate-line"
+import { PhotoEstimateNote } from "./photo-estimate-line"
 import { compareRows, type CompareCell } from "./plan-compare-rows"
 
 // The md breakpoint: from here the table starts open (Owner 2026-11-25).
@@ -88,7 +88,6 @@ export function PlanCompare({ offers, period }: { offers: readonly TierOffer[]; 
 function Cell({ cell }: { cell: CompareCell }) {
   const t = useTranslations("paywall.compare.cells")
   const format = useFormatter()
-  const range = useRangeText()
   if (cell.format === "check") {
     return (
       <span className="inline-flex justify-center">
@@ -97,6 +96,6 @@ function Cell({ cell }: { cell: CompareCell }) {
       </span>
     )
   }
-  const text = cell.format === "range" ? range(cell.range) : cell.format === "count" ? format.number(cell.value) : t(cell.format, { value: cell.value })
+  const text = cell.format === "count" ? format.number(cell.value) : t(cell.format, { value: cell.value })
   return <span className="font-mono">{text}</span>
 }

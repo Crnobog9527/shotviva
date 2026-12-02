@@ -1,17 +1,15 @@
 import 'server-only'
 
 import { createAdminSupabase, createServerSupabase } from '@/core/auth'
-import { batchLimitsOf, effectiveLimits, photoPrices, readBalance } from '@/core/billing'
+import { batchLimitsOf, effectiveLimits, readBalance } from '@/core/billing'
 import { readMemberStanding } from '@/core/billing/standing'
 import type { MemberStanding } from '@/core/billing/subscription/standing'
 import { walletOffersWechat } from '@/core/billing/wallet'
 import { paymentChannel } from '@/core/billing/waffo'
 import { listFavoriteIdsOrEmpty } from '@/core/favorites'
-import type { Locale } from '@/core/i18n'
 import { listRunningJobIds } from '@/core/jobs'
 import { logger } from '@/core/logger'
 import { readPoolChoiceOffer, spendableBalance } from '@/core/org'
-import { cachedWebCatalogue } from '@/core/templates/cached-catalogue'
 import { isWishlistEnabled } from '@/core/wishlist'
 import type { HomeViewer } from '@/modules/image/marketing'
 import { displayProducts } from '@/site/billing/display-products'
@@ -51,7 +49,7 @@ export async function readHomeStanding(userId: string): Promise<MemberStanding |
 
 // "Get credits · N needed" opens the same paywall as the workspace (DESIGN §6.9 item 9): what its
 // provider is told. Cached reads, the same for every visitor in a language.
-export async function readHomePaywall(locale: Locale): Promise<HomePaywall> {
-  const [wishlistLive, live, products] = await Promise.all([isWishlistEnabled(site), cachedWebCatalogue(locale), displayProducts()])
-  return { products, perkFacts: { wishlistLive, photoPrices: photoPrices(live) }, channel: paymentChannel(), wechatPay: walletOffersWechat() }
+export async function readHomePaywall(): Promise<HomePaywall> {
+  const [wishlistLive, products] = await Promise.all([isWishlistEnabled(site), displayProducts()])
+  return { products, perkFacts: { wishlistLive }, channel: paymentChannel(), wechatPay: walletOffersWechat() }
 }

@@ -53,26 +53,26 @@ describe('tier perks (ARCHITECTURE §6.2 会员档位权益, Owner 2026-11-10 or
 })
 
 describe('plan comparison rows', () => {
-  const offers = tierOffers(TEST_PRODUCTS)
-  const prices = { cheapest: 1, common: 2 }
+  // Plans sized like the real catalogue (the test products are far below one image at 90 credits).
+  const offers = tierOffers(TEST_PRODUCTS.map((p) => ({ ...p, credits: p.credits * 40 })))
 
   it('has the cards rows in the same order, one cell per tier', () => {
-    const rows = compareRows(offers, { wishlistLive: true, memberPacks: V2, photoPrices: prices })
+    const rows = compareRows(offers, { wishlistLive: true, memberPacks: V2 })
     expect(rows.map((row) => row.key)).toEqual(['credits', 'photos', 'concurrency', 'batch', 'memberPacks', 'support', 'votes', 'noWatermark', 'private', 'allTemplates'])
     for (const row of rows) expect(row.cells).toHaveLength(offers.length)
     expect(rows.find((row) => row.key === 'votes')?.cells).toEqual([1, 1, 3].map((value) => ({ format: 'weight', value })))
-    expect(rows.find((row) => row.key === 'photos')?.cells[0]).toEqual({ format: 'range', range: { low: Math.floor(offers[0]!.monthly!.credits / 2), high: offers[0]!.monthly!.credits } })
+    expect(rows.find((row) => row.key === 'photos')?.cells[0]).toEqual({ format: 'count', value: Math.floor(offers[0]!.monthly!.credits / 90) })
   })
 
   it('shows a dash for a tier without a pack discount', () => {
-    const row = compareRows(offers, { wishlistLive: false, memberPacks: O2, photoPrices: null }).find(r => r.key === 'memberPacks')
+    const row = compareRows(offers, { wishlistLive: false, memberPacks: O2 }).find(r => r.key === 'memberPacks')
     expect(row?.cells).toEqual([0, 5, 10].map(value => ({ format: 'pct', value })))
   })
 
-  it('drops the vote, pack and estimate rows when they are not live', () => {
-    const rows = compareRows(offers, { wishlistLive: false, memberPacks: null, photoPrices: null }).map((row) => row.key)
+  it('drops the vote and pack rows when they are not live, and keeps the estimate row', () => {
+    const rows = compareRows(offers, { wishlistLive: false, memberPacks: null }).map((row) => row.key)
     expect(rows).not.toContain('votes')
     expect(rows).not.toContain('memberPacks')
-    expect(rows).not.toContain('photos')
+    expect(rows).toContain('photos')
   })
 })

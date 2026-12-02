@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const locale = localeSchema.safeParse(request.nextUrl.searchParams.get('locale'))
     if (!locale.success) throw new AppError('INVALID_INPUT', 'Unknown locale')
     const user = await requireApiUser()
-    const [viewer, standing, paywall] = await Promise.all([readHomeViewer(user.id), readHomeStanding(user.id), readHomePaywall(locale.data)])
+    const [viewer, standing, paywall] = await Promise.all([readHomeViewer(user.id), readHomeStanding(user.id), readHomePaywall()])
     return jsonResponse({ viewer, standing, paywall } satisfies HomeMember)
   } catch (error) {
     return errorResponse(error, 'home-viewer')
