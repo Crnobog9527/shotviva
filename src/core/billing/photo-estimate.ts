@@ -7,7 +7,7 @@ type Resolution = '1k' | '2k' | '4k'
 export type PricedTemplate = { imageOptions?: { resolutions: readonly string[] }; creditsCost: Record<Resolution, number> }
 
 // Credits per image behind every "about N images" figure, in English and Chinese: what one
-// food-template image costs at 1K or 2K. One named setting, so no page quotes its own divisor.
+// food-template image costs. One named setting, so no page quotes its own divisor.
 export const IMAGE_COUNT_BASELINE_CREDITS = 90
 
 // Whole images only (rounded down); null when the credits do not cover one.
