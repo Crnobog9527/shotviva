@@ -164,6 +164,11 @@
     .mk-front .mk-hero { display: flex; flex-direction: column; }
     .mk-front .mk-hero-copy { display: contents; }
     .mk-front .mk-hero > .mk-hero-copy > .mk-answer { order: 1; }
+    /* The answer comes before the generator in the HTML, so while the page is still arriving the
+       browser can paint it under the picture, then push it ~760 px down when the generator is
+       parsed: a layout shift of ~0.1 (CI Lighthouse /zh 0.136, 2026-12-01). It joins the layout
+       only once the hero is complete (the next section has been parsed), below the fold. */
+    .mk-front .mk-hero:not(:has(+ *)) > .mk-hero-copy > .mk-answer { display: none; }
   }
   .mk-hero-tagline { margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--foreground); font-weight: 500; }
   .mk-hero-pair { margin: 20px 0 0; }

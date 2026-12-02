@@ -482,6 +482,11 @@ jobs:
           name: next-build
           path: ${{ runner.temp }}
       - run: tar -xzf "$RUNNER_TEMP/next-build.tar.gz"
+      # The runner image has no CJK font: Chinese body text drew as empty boxes whose width changed
+      # when Geist loaded, and the "MiSans Fallback" face (globals-body.css: local Noto Sans CJK
+      # SC, metric-matched) had nothing to stand on, so /zh showed font-swap shifts no visitor has.
+      - if: contains(matrix.name, 'zh')
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk > /dev/null
       - env:
           URLS: ${{ matrix.urls }}
         run: |
