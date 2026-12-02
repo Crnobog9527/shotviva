@@ -40,7 +40,7 @@ describe('paywall messages (en)', () => {
     expect(t('positioning.max')).toMatch(/e-commerce/)
     expect(t('positioning.max')).toMatch(/white-background and lifestyle shots in batches/)
     expect(t('photoEstimateNote', { credits: 90 })).toBe(
-      'Photo counts assume 90 credits per photo (one food-template photo at 1K or 2K). Actual count varies: credits per photo depend on the model, resolution and template.',
+      'Photo counts assume 90 credits per photo (one food-template photo). Actual count varies: credits per photo depend on the model, resolution and template.',
     )
     expect(t('photoEstimate', { count: 22, n: (c: string) => c })).toBe('About 22 photos a month')
   })

@@ -2384,7 +2384,7 @@
       "max": "For e-commerce sellers, teams and multi-location businesses: many products at once, white-background and lifestyle shots in batches."
     },
     "photoEstimate": "About <n>{count, number}</n> photos a month",
-    "photoEstimateNote": "Photo counts assume {credits, number} credits per photo (one food-template photo at 1K or 2K). Actual count varies: credits per photo depend on the model, resolution and template.",
+    "photoEstimateNote": "Photo counts assume {credits, number} credits per photo (one food-template photo). Actual count varies: credits per photo depend on the model, resolution and template.",
     "perkHeadings": {
       "includes": "Includes"
     },
