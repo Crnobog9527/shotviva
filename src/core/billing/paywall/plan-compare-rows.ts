@@ -1,4 +1,4 @@
-import { photoRange, type PhotoPrices, type PhotoRange } from '../photo-estimate'
+import { imageCount } from '../photo-estimate'
 import { TIER_LIMITS } from '../tier-limits'
 import { monthlyAllowance, type Period, type TierOffer } from './offer'
 import type { PerkOptions } from './perks'
@@ -7,20 +7,19 @@ import type { PerkOptions } from './perks'
 // cards' order, one column per tier. Same sources as the cards, so the two never disagree.
 export type CompareCell =
   | { format: 'count' | 'pct' | 'hours' | 'weight'; value: number }
-  | { format: 'range'; range: PhotoRange }
   | { format: 'check' }
 export type CompareRow = { key: string; cells: CompareCell[] }
 
-type Facts = PerkOptions & { photoPrices: PhotoPrices | null }
+type Facts = PerkOptions
 
 const count = (value: number): CompareCell => ({ format: 'count', value })
 const CHECK: CompareCell = { format: 'check' }
 
-// The estimate row only when every tier has one (a priced template exists).
-function photoRow(offers: readonly TierOffer[], prices: PhotoPrices | null, period?: Period): CompareRow[] {
-  const ranges = offers.map((offer) => photoRange(monthlyAllowance(offer, period), prices))
-  if (ranges.some((range) => range === null)) return []
-  return [{ key: 'photos', cells: ranges.map((range) => ({ format: 'range', range: range as PhotoRange })) }]
+// The estimate row only when every tier covers at least one image at the fixed baseline.
+function photoRow(offers: readonly TierOffer[], period?: Period): CompareRow[] {
+  const counts = offers.map((offer) => imageCount(monthlyAllowance(offer, period)))
+  if (counts.some((n) => n === null)) return []
+  return [{ key: 'photos', cells: counts.map((n) => count(n as number)) }]
 }
 
 // One row while some shown tier gets a pack discount; a tier without one shows a dash (pct 0).
@@ -33,7 +32,7 @@ export function compareRows(offers: readonly TierOffer[], facts: Facts, period?:
   const limits = offers.map((offer) => TIER_LIMITS[offer.tier])
   return [
     { key: 'credits', cells: offers.map((offer) => count(monthlyAllowance(offer, period))) },
-    ...photoRow(offers, facts.photoPrices, period),
+    ...photoRow(offers, period),
     { key: 'concurrency', cells: limits.map((l) => count(l.concurrency)) },
     { key: 'batch', cells: limits.map((l) => count(l.batchMax)) },
     ...(memberPackRow(offers, facts.memberPacks)),

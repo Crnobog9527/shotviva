@@ -67,7 +67,7 @@ describe('home page skeleton', () => {
 })
 
 describe('public numbers', () => {
-  it('counts the 6 free credits in Standard images at the catalogue price (建站规格 G3, T91)', () => {
+  it('states the free credits as a credit number, not an image count (建站规格 G3)', () => {
     expect(site.billing.freeCredits).toBe(200)
     // Filled from the catalogue at render time (credits.test.ts).
     expect(fillCredits(freeImagesLabel, LIVE)).toBe('100 free credits')

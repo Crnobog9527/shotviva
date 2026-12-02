@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 
-import { photoPrices } from '@/core/billing'
 import { CheckoutCancelToast, PaywallProvider, PricingPlans } from '@/core/billing/paywall'
 import { walletOffersWechat } from '@/core/billing/wallet'
 import { StandingFetch } from '@/core/billing/paywall/standing-fetch'
@@ -67,7 +66,7 @@ export default async function PricingPage() {
       />
       <CheckoutCancelToast />
       <PricingHero text={page} />
-      <PaywallProvider products={products} perkFacts={{ wishlistLive, photoPrices: photoPrices(catalogue) }} channel={channel} wechatPay={wechatPay}>
+      <PaywallProvider products={products} perkFacts={{ wishlistLive }} channel={channel} wechatPay={wechatPay}>
         <PricingPlans products={products} />
         <StandingFetch />
       </PaywallProvider>

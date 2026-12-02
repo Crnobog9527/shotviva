@@ -49,8 +49,8 @@ describe('from N credits', () => {
   })
 })
 
-// T91: the signup gift and the bills count Standard images at the catalogue's cheapest price.
-describe('image counts from the catalogue', () => {
+// The signup gift is stated in credits; no image count is derived from the catalogue's cheapest price.
+describe('signup gift is stated in credits', () => {
   it('shows the signup grant even if the catalogue is empty or its price changes', () => {
     for (const facts of [{ ...MIXED, gift: 200 }, FALLBACK_CREDITS, { from: 74, same: true, gift: 200 }]) {
       expect([freeImagesLabel, FreeImagesLabel, FreeImagesTitle, FreeImagesShort, zhFreeImages].map((label) => fillCredits(label, facts)))

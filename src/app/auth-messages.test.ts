@@ -20,7 +20,7 @@ describe('auth messages', () => {
   it('says what the signed-off comp says (en)', () => {
     expect(t.en('login.title')).toBe('Log in')
     expect(t.en('google')).toBe('Continue with Google')
-    // T91: the count follows the catalogue's cheapest Standard price; "Up to" when prices differ.
+    // The signup gift is stated in credits, never as an image count (Owner 2026-12-02).
     expect(t.en('signup.gift', { count: 100 })).toBe('100 free credits')
     expect(t.en('signup.gift', { count: 3 })).toBe('3 free credits')
     expect(t.en('signup.gift', { count: 1 })).toBe('1 free credit')

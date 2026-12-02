@@ -2383,8 +2383,8 @@
       "pro": "For sellers who post new items every week.",
       "max": "For e-commerce sellers, teams and multi-location businesses: many products at once, white-background and lifestyle shots in batches."
     },
-    "photoEstimate": "About <n>{range}</n> photos a month",
-    "photoEstimateNote": "Actual count varies: credits per photo depend on the model, resolution and template.",
+    "photoEstimate": "About <n>{count, number}</n> photos a month",
+    "photoEstimateNote": "Photo counts assume {credits, number} credits per photo (one food-template photo). Actual count varies: credits per photo depend on the model, resolution and template.",
     "perkHeadings": {
       "includes": "Includes"
     },

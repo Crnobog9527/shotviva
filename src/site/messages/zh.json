@@ -2383,8 +2383,8 @@
       "pro": "适合每周都上新的卖家。",
       "max": "适合电商卖家、团队和连锁门店：商品数量多，白底图和场景图可以批量生成。"
     },
-    "photoEstimate": "每月约可出 <n>{range}</n> 张图",
-    "photoEstimateNote": "实际张数以生成为准：模型、清晰度、模板不同，消耗的积分也不同。",
+    "photoEstimate": "每月约可出 <n>{count, number}</n> 张图",
+    "photoEstimateNote": "张数按每张 {credits, number} 积分估算（一张餐饮模板图）。实际张数以生成为准：模型、清晰度、模板不同，消耗的积分也不同。",
     "perkHeadings": {
       "includes": "包含"
     },
