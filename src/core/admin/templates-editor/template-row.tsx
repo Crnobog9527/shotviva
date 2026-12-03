@@ -13,6 +13,8 @@ import { lowMarginTiers, summaryPrice } from './tier-price'
 import { canFeature } from './featured-state'
 import { ActionsCell, NameCell } from './row-cells'
 import { CATALOGUE_GAP_LABEL, catalogueGapText } from './catalogue-gap'
+import { checklistCopy } from './checklist-copy'
+import type { CheckItem } from './template-checklist'
 
 const SURFACE_LABEL = { web: '站内', partner: '伙伴' } as const
 
@@ -32,6 +34,8 @@ type Props = RowHandlers & {
   template: AdminTemplate
   categoryLabel: string
   price: CreditsFloor
+  // The required 缺项清单 lines this row still lacks (same checks as the editor's panel).
+  missing: readonly CheckItem[]
   // Bulk selection (T60).
   checked: boolean
   onSelect: (id: string, on: boolean) => void
@@ -39,7 +43,7 @@ type Props = RowHandlers & {
 
 // One row of the catalogue; dragged by its handle (or long-pressed on touch), T76.
 export function TemplateRow(props: Props) {
-  const { template, price, checked, onSelect, pending, onEdit, onToggle, featuredState, onFeature } = props
+  const { template, price, missing, checked, onSelect, pending, onEdit, onToggle, featuredState, onFeature } = props
   const item = useSortableItem(template.id)
   return (
     <TableRow {...item.row} className={sortableRowClass} data-state={checked ? 'selected' : undefined}>
@@ -58,7 +62,7 @@ export function TemplateRow(props: Props) {
         </div>
         <span className="text-muted-foreground block text-xs tabular-nums" title={rowCopy.orderNumberHint}>{rowCopy.orderNumber(template.sortOrder)}</span>
       </TableCell>
-      <NameCell template={template} />
+      <NameCell template={template} mark={<MissingMark missing={missing} />} />
       <TableCell>
         <span className="block w-max min-w-16 max-w-32 truncate" title={props.categoryLabel}>{props.categoryLabel}</span>
       </TableCell>
@@ -85,6 +89,7 @@ export function TemplateRow(props: Props) {
         )}
       </TableCell>
       <TableCell>{template.prompt ? `v${template.prompt.version}` : '缺失'}</TableCell>
+      <TableCell><SaleBadge enabled={template.saleEnabled} /></TableCell>
       <TableCell>
         <Switch
           checked={template.isActive}
@@ -125,6 +130,23 @@ function LowMarginBadge({ template, price }: { template: AdminTemplate; price: C
   return (
     <span className="mt-1 block text-xs font-medium text-amber-600 dark:text-amber-400" data-margin-low="true">
       {`${low.map(tier => tier.toUpperCase()).join('/')} 低于目标毛利 ${Math.round(price.marginTarget * 100)}%`}
+    </span>
+  )
+}
+
+// 开放销售: read-only here; the switch itself stays in the editor (it needs the template off sale).
+function SaleBadge({ enabled }: { enabled: boolean | undefined }) {
+  if (enabled === undefined) return <span className="text-muted-foreground text-xs">{checklistCopy.unknown}</span>
+  return <Badge variant={enabled ? 'secondary' : 'outline'}>{enabled ? rowCopy.saleOpen : rowCopy.saleClosed}</Badge>
+}
+
+// The required lines this row still lacks, named on hover; the editor shows them with buttons.
+function MissingMark({ missing }: { missing: readonly CheckItem[] }) {
+  if (missing.length === 0) return null
+  return (
+    <span className="text-xs font-medium text-amber-700 dark:text-amber-400" data-missing={missing.length}
+      title={missing.map((item) => checklistCopy.labels[item.id]).join('、')}>
+      {checklistCopy.rowMissing(missing.length)}
     </span>
   )
 }

@@ -11,6 +11,7 @@ import { cn } from '@/core/ui/cn'
 import { bulkCopy, rowCopy } from './copy'
 import { stickyActionsClass } from './row-cells'
 import { headerState } from './selection-state'
+import { missingRequired, templateChecklist } from './template-checklist'
 import { TemplateRow, type RowHandlers } from './template-row'
 
 // Bulk selection (T60): the ticked ids and how to change them.
@@ -59,6 +60,7 @@ export function TemplatesTable({ templates, selection, order, floor, categoryLab
             <span className="text-muted-foreground block text-xs font-normal">{rowCopy.tiers}</span>
           </TableHead>
           <TableHead>{rowCopy.version}</TableHead>
+          <TableHead>{rowCopy.sale}</TableHead>
           <TableHead>上架</TableHead>
           <TableHead>首页精选</TableHead>
           <TableHead className={cn(stickyActionsClass, 'text-right')}>操作</TableHead>
@@ -82,6 +84,7 @@ export function TemplatesTable({ templates, selection, order, floor, categoryLab
                   template={template}
                   categoryLabel={categoryLabels.get(template.subcategoryKey ?? template.category)?.label ?? template.categoryInfo.nameZh}
                   price={providerFloor(floor, template.prompt?.providerId, template.id)}
+                  missing={template.deletedAt ? [] : missingRequired(templateChecklist(template, floor))}
                   checked={selection.selected.has(id)}
                   onSelect={selection.onSelect}
                   {...rowProps}
