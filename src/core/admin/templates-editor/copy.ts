@@ -276,6 +276,9 @@ export const rowCopy = {
   credits: '积分',
   tiers: '1K / 2K / 4K',
   version: '版本',
+  sale: '开放销售',
+  saleOpen: '已开放',
+  saleClosed: '未开放',
   edit: '编辑',
   // The number 创作页 compares with the series' (Owner 2026-11-13).
   orderNumber: (n: number) => `序号 ${n}`,
