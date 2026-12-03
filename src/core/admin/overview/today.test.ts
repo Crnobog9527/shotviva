@@ -20,6 +20,16 @@ describe('buildTodayItems', () => {
     expect(items.map((i) => i.key)).toEqual(['tickets'])
   })
 
+  it('lists statements waiting for the money as two items, each linked to its own list (Owner 2026-12-03)', () => {
+    const items = buildTodayItems({ ...quiet, dueOrgPayouts: 2, duePayouts: 3 })
+    expect(items.map((i) => [i.key, i.count, i.href])).toEqual([
+      ['org-payouts', 2, '/admin/orgs?tab=payouts&status=due'],
+      ['payouts', 3, '/admin/affiliates?tab=payouts&status=due'],
+    ])
+    expect(buildTodayItems({ ...quiet, dueOrgPayouts: 0, duePayouts: 1 }).map((i) => i.key)).toEqual(['payouts'])
+    expect(buildTodayItems({ ...quiet, dueOrgPayouts: undefined, duePayouts: undefined })).toEqual([])
+  })
+
   it('keeps a failed read visible as an unknown count instead of hiding it', () => {
     const items = buildTodayItems({ ...quiet, newInquiries: null })
     expect(items).toEqual([{ key: 'inquiries', href: '/admin/inquiries', count: null }])

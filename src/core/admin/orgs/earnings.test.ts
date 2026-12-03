@@ -19,6 +19,6 @@ describe('org earnings', () => {
 
   it('links to where the rows are acted on', () => {
     expect(commissionsHref(account)).toBe(`/admin/affiliates?tab=commissions&affiliate=${account}`)
-    expect(payoutsHref(account)).toBe(`/admin/affiliates?tab=payouts&affiliate=${account}`)
+    expect(payoutsHref(account)).toBe(`/admin/orgs?tab=payouts&affiliate=${account}`)
   })
 })

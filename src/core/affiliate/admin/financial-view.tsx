@@ -10,7 +10,7 @@ import { Field, FiltersForm, GridTable, LinkTo, NextPage, Hidden, Select } from 
 import { adminPath, href, orgPayoutsPath, type Filters } from './query'
 import { FEE_COPY } from './payment-fees-copy'
 import { PaymentLink } from './payment-fees-view'
-import { commissions, orgAccounts, payouts, type Commission, type OrgAccount, type Payout } from './read'
+import { commissions, duePayoutCount, payouts, type Commission, type Payout } from './read'
 
 const cStatus = { ...STATUS, pending: commissionStatus('pending') }
 // The enterprise statements (scope 'org') are listed under 企业客户 and filtered by org name; the
@@ -22,6 +22,7 @@ function FilterBar({ f }: { f: Filters }) {
     <>
       <FiltersForm tab={f.tab} base={org ? orgPayoutsPath : adminPath}>
         {org ? <Field label={S.orgNameFilter} name="q" defaultValue={f.q} maxLength={120} /> : <Field label={COPY.affiliateId} name="affiliate" defaultValue={f.affiliate} />}
+        {org && f.affiliate ? <Hidden name="affiliate" value={f.affiliate} /> : null}
         <Select
           name="status"
           label={COPY.status}
@@ -140,22 +141,42 @@ function Flags({ r }: { r: Payout }) {
     </>
   )
 }
-// Who a statement belongs to: the org (linked to its page) on the enterprise list, the member's
-// id (linked to the dossier) on the personal one.
-function Owner({ r, orgs }: { r: Payout; orgs: Map<string, OrgAccount> | null }) {
-  const org = orgs?.get(r.affiliate_user_id)
-  if (org) return <Link className="text-primary hover:underline" href={`/admin/orgs/${org.orgId}`}>{org.name}</Link>
+// Who a statement belongs to: the org (linked to its page) for an enterprise account, the member's
+// id (linked to the dossier) for a personal one. The org and its name come embedded in the row.
+function Owner({ r }: { r: Payout }) {
+  const orgId = r.account?.org_id
+  if (orgId) return <Link className="text-primary hover:underline" href={`/admin/orgs/${orgId}`}>{r.account?.org?.name ?? orgId}</Link>
   return <LinkTo filters={{ tab: 'affiliates', id: r.affiliate_user_id }}>{r.affiliate_user_id}</LinkTo>
+}
+// What sits above the list. The enterprise list says when it is narrowed to one account (a link
+// from that org's page) and how to see them all; the personal list says how many enterprise
+// statements are waiting elsewhere, because the 待打款 figures that lead here count both kinds.
+async function ScopeNote({ db, f }: { db: ViewProps['db']; f: Filters }) {
+  if (f.scope === 'org') {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {S.orgIntro}
+        {f.affiliate ? <>{' '}{S.oneAccount}{' '}<Link className="text-primary hover:underline" href={href({ tab: 'payouts' }, orgPayoutsPath)}>{S.allOrgs}</Link></> : null}
+      </p>
+    )
+  }
+  if (f.scope !== 'personal') return null
+  const due = await duePayoutCount(db, 'org')
+  return (
+    <p className="text-sm text-muted-foreground">
+      {S.personalNote}
+      {due > 0 ? <>{' '}<Link className="text-primary hover:underline" href={href({ tab: 'payouts', status: 'due' }, orgPayoutsPath)}>{S.orgDue(due)}</Link></> : null}
+    </p>
+  )
 }
 // One view for both lists (Owner 2026-12-03): filters.scope 'org' is 企业客户 › 企业结算单,
 // 'personal' is 联盟营销 › 结算单. Same rows, same DecidePayout forms and the same action.
 export async function PayoutsView({ db, filters, action }: ViewProps) {
   const org = filters.scope === 'org'
-  const [list, accounts] = await Promise.all([payouts(db, filters, true), org ? orgAccounts(db) : null])
-  const orgs = accounts ? new Map(accounts.map((a) => [a.userId, a])) : null
+  const list = await payouts(db, filters, true)
   return (
     <>
-      <p className="text-sm text-muted-foreground">{org ? S.orgIntro : filters.scope === 'personal' ? S.personalNote : null}</p>
+      <ScopeNote db={db} f={filters} />
       <FilterBar f={filters} />
       <GridTable
         heads={[COPY.period, org ? S.orgName : COPY.affiliateId, ...payoutAmountHeaders, COPY.status, COPY.payoutSnapshot, COPY.flag, COPY.complete]}
@@ -163,7 +184,7 @@ export async function PayoutsView({ db, filters, action }: ViewProps) {
           key: r.id,
           cells: [
             r.period,
-            <Owner key="member" r={r} orgs={orgs} />,
+            <Owner key="member" r={r} />,
             ...payoutAmounts(r, money, '—'),
             STATUS[r.status],
             snapshotText(r),

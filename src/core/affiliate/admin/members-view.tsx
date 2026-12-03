@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { UserLink } from '@/core/admin/users-ui'
@@ -14,7 +15,8 @@ import type { SaveAction } from './form'
 import { AnnotateMember } from './member-annotate'
 import { DecideMember, MembershipSwitch, ReopenApplication, SetMember } from './member-forms'
 import { Field, FiltersForm, LinkTo, NextPage, Select } from './parts'
-import { href, type Filters } from './query'
+import { SCOPE_COPY } from './payout-scope-copy'
+import { href, orgPayoutsPath, type Filters } from './query'
 
 // latestTerms: the newest published affiliate terms version (site content), for the fee go-live card.
 export type ViewProps = { db: SupabaseClient; filters: Filters; action: SaveAction; latestTerms?: string }
@@ -70,7 +72,11 @@ async function MemberView(props: DossierProps) {
             <div className="flex gap-4">
               <LinkTo filters={{ tab: 'commissions', affiliate: id }}>{COPY.commissions}</LinkTo>
               <LinkTo filters={{ tab: 'commissions', affiliate: id, flag: 'yes' }}>{COPY.flagged}</LinkTo>
-              <LinkTo filters={{ tab: 'payouts', affiliate: id }}>{COPY.payouts}</LinkTo>
+              {member.is_org ? (
+                <Link href={href({ tab: 'payouts', affiliate: id }, orgPayoutsPath)} className="text-primary hover:underline">{SCOPE_COPY.memberPayouts}</Link>
+              ) : (
+                <LinkTo filters={{ tab: 'payouts', affiliate: id }}>{COPY.payouts}</LinkTo>
+              )}
             </div>
           </div>
         </details>
