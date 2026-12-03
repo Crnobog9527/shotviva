@@ -14,7 +14,7 @@ function rate(window: { total: number; failed: number }): string {
 }
 
 // Not to-dos: failure rates, the last payment in, and which provider is live. They moved out of
-// band ① (to-dos only) and sit with the business numbers (band ② takes them over in the next step).
+// band ① (to-dos only) and sit in band ②.
 export async function StatusStrip() {
   const todo = await readTodo()
   if (!todo) return null
