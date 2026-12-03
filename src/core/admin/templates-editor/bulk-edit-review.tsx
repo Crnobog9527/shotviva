@@ -1,18 +1,21 @@
 'use client'
 
-import { describeFailure, describePatch, type BulkEditFailure, type BulkEditPatch, type BulkMarginWarning } from '../templates/bulk-edit-rules'
+import { bulkPriceRows, describeFailure, describePatch, type BulkEditFailure, type BulkEditPatch, type BulkMarginWarning } from '../templates/bulk-edit-rules'
+import type { ProviderFloors } from '@/core/templates/provider-pricing'
+import { BulkPriceDiff } from './bulk-edit-diff'
 import type { ImageProviderOption } from '../image-provider-field'
 import type { AdminTemplate } from '../templates/types'
 import { categoryChoices, type CategoryOption } from './category-options'
 import { bulkEditCopy as COPY } from './copy'
 
-type Props = { providers: readonly ImageProviderOption[]; templates: AdminTemplate[]; patch: BulkEditPatch; failures: BulkEditFailure[]; marginWarnings?: BulkMarginWarning[]; categories: readonly CategoryOption[] }
+type Props = { providers: readonly ImageProviderOption[]; templates: AdminTemplate[]; patch: BulkEditPatch; failures: BulkEditFailure[]; marginWarnings?: BulkMarginWarning[]; categories: readonly CategoryOption[]; floor: ProviderFloors }
 
 // The confirm step (T79): what changes, on which templates, and every template that would fail
 // the floor or the web rules (the whole batch is then refused).
-export function BulkEditReview({ templates, patch, failures, marginWarnings = [], categories, providers }: Props) {
+export function BulkEditReview({ templates, patch, failures, marginWarnings = [], categories, providers, floor }: Props) {
   const categoryName = (key: string) => categoryChoices(categories).find(node => node.key === key)?.label ?? key
   const offWeb = patch.visibleIn !== undefined && !patch.visibleIn.includes('web')
+  const prices = priceRowsFor(templates, patch, floor)
   const featured = offWeb ? templates.filter((template) => template.featuredRank !== null) : []
   return (
     <div className="grid gap-3 text-sm">
@@ -24,6 +27,7 @@ export function BulkEditReview({ templates, patch, failures, marginWarnings = []
           ))}
         </ul>
       </div>
+      {prices.length > 0 ? <BulkPriceDiff rows={prices} /> : null}
       {failures.length > 0 ? <FailureList failures={failures} /> : null}
       {marginWarnings.length > 0 ? <MarginWarnings warnings={marginWarnings} /> : null}
       {featured.length > 0 ? (
@@ -77,3 +81,7 @@ function MarginWarnings({ warnings }: { warnings: BulkMarginWarning[] }) {
     </div>
   )
 }
+
+// Only an edit that touches a tier price or stops a tier has a before -> after to show.
+const priceRowsFor = (templates: AdminTemplate[], patch: BulkEditPatch, floor: ProviderFloors) =>
+  patch.creditsCost || patch.closeResolutions?.length ? bulkPriceRows(templates, patch, floor) : []
