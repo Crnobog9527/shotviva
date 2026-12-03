@@ -13,6 +13,7 @@ import { cn } from '@/core/ui/cn'
 import { viewWorkAction } from '../../jobs/actions'
 import { bindPartnerAction, userReferrerAction } from '../../users/actions'
 import { addMemberAction, saveSignupBonusAction, searchUsersAction } from '../actions'
+import { AuditTab } from './audit-tab'
 import { CreditsTab } from './credits-tab'
 import { EarningsTab } from './earnings-tab'
 import { SettingsTab } from './settings-tab'
@@ -61,7 +62,11 @@ async function PromoTab({ db, detail, page }: { db: SupabaseClient; detail: OrgD
 // Each tab reads only what it shows beyond the org detail: the customer numbers on 概览, the staff
 // link token on 成员, one page of customers on 推广名单, the works on 企业作品. Every form,
 // confirmation and server action is the one the single page had.
-async function TabBody({ tab, db, detail, workFilters, page }: { tab: OrgDetailTab; db: SupabaseClient; detail: OrgDetail; workFilters: OrgWorkFilters; page: number }) {
+type Search = Record<string, string | string[] | undefined>
+
+async function TabBody({ tab, db, detail, query }: { tab: OrgDetailTab; db: SupabaseClient; detail: OrgDetail; query: Search }) {
+  const workFilters: OrgWorkFilters = parseOrgWorkFilters(query)
+  const page = Number(typeof query.page === 'string' ? query.page : 1)
   const { org } = detail
   switch (tab) {
     case 'overview':
@@ -87,6 +92,8 @@ async function TabBody({ tab, db, detail, workFilters, page }: { tab: OrgDetailT
     }
     case 'settings':
       return <SettingsTab db={db} detail={detail} />
+    case 'audit':
+      return <AuditTab db={db} detail={detail} search={query} />
   }
 }
 
@@ -109,7 +116,7 @@ export default async function OrgPage({ params, searchParams }: PageProps<'/[loc
           <Link key={t.key} href={orgDetailTabHref(org.id, t.key)} aria-current={t.key === tab ? 'page' : undefined} className={cn(TAB, t.key === tab ? 'bg-accent' : 'text-muted-foreground')}>{t.label}</Link>
         ))}
       </nav>
-      <TabBody tab={tab} db={db} detail={detail} workFilters={parseOrgWorkFilters(query)} page={Number(typeof query.page === 'string' ? query.page : 1)} />
+      <TabBody tab={tab} db={db} detail={detail} query={query} />
     </AdminPage>
   )
 }
