@@ -61,3 +61,14 @@ export async function loadOrgPromoSheets(db: SupabaseClient, orgId: string): Pro
   if (answer.error) throw new AppError('INTERNAL', 'org admin read failed: promo sheets', { cause: new Error(answer.error.message) })
   return sheetsSchema.parse(answer.data).map((r) => ({ period: r.period, total: r.total, status: r.status, voided: r.voided_at !== null, decidedAt: r.decided_at }))
 }
+
+/**
+ * Whether the org is a channel partner (orgs.promo_partner, migration 1840/1842), for the 设置
+ * tab's overview. Read on its own so the org row the forms receive stays as it is; the switch is
+ * flipped under 企业客户 › 月度发放单 (admin_partner_promo_set).
+ */
+export async function loadOrgPromoPartner(db: SupabaseClient, orgId: string): Promise<boolean> {
+  const answer = await db.from('orgs').select('promo_partner').eq('id', orgId).maybeSingle()
+  if (answer.error) throw new AppError('INTERNAL', 'org admin read failed: promo partner', { cause: new Error(answer.error.message) })
+  return z.object({ promo_partner: z.boolean() }).nullable().parse(answer.data)?.promo_partner ?? false
+}

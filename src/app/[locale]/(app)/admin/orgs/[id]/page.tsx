@@ -5,15 +5,16 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { AdminPage, StatCard } from '@/core/admin'
 import { listOrgWorks, OrgWorksSection, parseOrgWorkFilters, type OrgWorkFilters } from '@/core/admin/org-works'
 import { CUSTOMER_COPY, loadOrgCustomerCounts, loadOrgHeld, loadOrgPromoMonth, loadOrgCustomers, loadOrgDetail, loadOrgInviteToken, ORG_DETAIL_TABS, orgDetailTabHref, ORGS_COPY as COPY, parseOrgDetailTab, type OrgDetail, type OrgDetailTab } from '@/core/admin/orgs'
-import { AddMemberForm, AffiliateCard, PoolCards, BindCustomerCard, CustomerTable, MemberTable, num, OrgEditForm, OrgStatusBadge, SignupBonusForm, StaffLinkCard, TransferOwnerForm } from '@/core/admin/orgs-ui'
+import { AddMemberForm, AffiliateCard, PoolCards, BindCustomerCard, CustomerTable, MemberTable, num, OrgStatusBadge, SignupBonusForm, StaffLinkCard } from '@/core/admin/orgs-ui'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { ORG_SIGNUP_BONUS_MAX } from '@/core/org'
 import { cn } from '@/core/ui/cn'
 
 import { viewWorkAction } from '../../jobs/actions'
 import { bindPartnerAction, userReferrerAction } from '../../users/actions'
-import { addMemberAction, saveOrgAction, saveSignupBonusAction, searchUsersAction, transferOwnerAction } from '../actions'
+import { addMemberAction, saveSignupBonusAction, searchUsersAction } from '../actions'
 import { CreditsTab } from './credits-tab'
+import { SettingsTab } from './settings-tab'
 
 export const instant = false
 
@@ -60,7 +61,7 @@ async function PromoTab({ db, detail, page }: { db: SupabaseClient; detail: OrgD
 // link token on 成员, one page of customers on 推广名单, the works on 企业作品. Every form,
 // confirmation and server action is the one the single page had.
 async function TabBody({ tab, db, detail, workFilters, page }: { tab: OrgDetailTab; db: SupabaseClient; detail: OrgDetail; workFilters: OrgWorkFilters; page: number }) {
-  const { org, caps } = detail
+  const { org } = detail
   switch (tab) {
     case 'overview':
       return <Overview db={db} detail={detail} />
@@ -82,20 +83,7 @@ async function TabBody({ tab, db, detail, workFilters, page }: { tab: OrgDetailT
       return <OrgWorksSection orgId={org.id} filters={workFilters} page={works} members={members} actions={{ view: viewWorkAction }} />
     }
     case 'settings':
-      return (
-        <>
-          <OrgEditForm key={org.updatedAt} org={org} caps={caps} save={saveOrgAction} />
-          <TransferOwnerForm
-            key={`owner-${org.ownerUserId}`}
-            orgId={org.id}
-            ownerId={org.ownerUserId}
-            ownerLabel={detail.ownerAccount ?? org.ownerUserId}
-            updatedAt={org.updatedAt}
-            search={searchUsersAction}
-            transfer={transferOwnerAction}
-          />
-        </>
-      )
+      return <SettingsTab db={db} detail={detail} />
   }
 }
 
