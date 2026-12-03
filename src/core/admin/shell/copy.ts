@@ -52,6 +52,12 @@ export const SHELL_COPY = {
     content: '内容',
     system: '系统',
   },
+  // The admin's own not-found page: a record that does not exist, or an address with a typo.
+  notFound: {
+    title: '找不到这一页',
+    body: '这条记录不存在或已被删除，也可能是地址输错了。数据没有被改动。',
+    home: '回到工作台',
+  },
   // The tabs inside a module (Owner 2026-11-27).
   tabs: {
     templates: '模板',
