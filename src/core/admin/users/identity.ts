@@ -43,7 +43,7 @@ export async function readUserIdentities(db: SupabaseClient, ids: readonly strin
     return [id, {
       label: affiliate?.admin_label ?? labelBy.get(id) ?? null,
       affiliate: affiliate ? { status: affiliate.status, note: affiliate.admin_note } : null,
-      org: seat ? { role: seat.role, name: orgName.get(seat.org_id) ?? null } : null,
+      org: seat ? { id: seat.org_id, role: seat.role, name: orgName.get(seat.org_id) ?? null } : null,
     }]
   }))
 }

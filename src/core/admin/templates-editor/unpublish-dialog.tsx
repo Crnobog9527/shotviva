@@ -16,15 +16,22 @@ import { Textarea } from '@/core/ui/textarea'
 
 import type { AdminTemplate } from '../templates/types'
 
+import type { SeriesOption } from './catalog-groups'
+import { bulkCopy } from './copy'
+import { unpublishEffects } from './unpublish-effects'
+
 type Props = {
   template: AdminTemplate | null
+  // Every live template and the series options, for the consequences listed below.
+  templates: readonly AdminTemplate[]
+  series: readonly SeriesOption[]
   pending: boolean
   onCancel: () => void
   onConfirm: (reason: string) => void
 }
 
 // Unpublishing hides a live template from users, so it needs confirmation and a reason (DESIGN §7).
-export function UnpublishDialog({ template, pending, onCancel, onConfirm }: Props) {
+export function UnpublishDialog({ template, templates, series, pending, onCancel, onConfirm }: Props) {
   const [reason, setReason] = useState('')
   const close = () => {
     setReason('')
@@ -37,9 +44,9 @@ export function UnpublishDialog({ template, pending, onCancel, onConfirm }: Prop
           <DialogTitle>下架「{template?.name}」？</DialogTitle>
           <DialogDescription>
             下架后用户和伙伴入口都看不到这个模板，可以随时重新上架。
-            {template?.seriesId ? '它会同时移出所在的系列，重新上架后要在系列管理里重新加入。' : null}
           </DialogDescription>
         </DialogHeader>
+        {template ? <Effects template={template} templates={templates} series={series} /> : null}
         <div className="grid gap-2">
           <Label htmlFor="unpublish-reason">下架原因（必填）</Label>
           <Textarea
@@ -66,5 +73,26 @@ export function UnpublishDialog({ template, pending, onCancel, onConfirm }: Prop
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+// Same consequences as the bulk dialog, with the actual names (data the page already holds).
+function Effects({ template, templates, series }: { template: AdminTemplate; templates: readonly AdminTemplate[]; series: readonly SeriesOption[] }) {
+  const effects = unpublishEffects(template, templates, series)
+  const none = !effects.series && !effects.featured
+  return (
+    <div className="grid gap-1.5 rounded-md border border-amber-500/40 p-3 text-sm" data-testid="unpublish-effects">
+      {none ? <p>{bulkCopy.effectsNone}</p> : (
+        <>
+          <p className="font-medium">{bulkCopy.effectsTitle}</p>
+          <ul className="list-disc pl-5">
+            {effects.series ? <li>{bulkCopy.effectSeries(effects.series.nameZh, effects.series.nameEn, effects.series.remaining)}</li> : null}
+            {effects.featured ? <li>{bulkCopy.effectFeatured(effects.featured.position, effects.featured.total)}</li> : null}
+          </ul>
+          <p>{bulkCopy.effectsNoRestore}</p>
+        </>
+      )}
+      <p className="text-muted-foreground text-xs">{bulkCopy.effectsLocale}</p>
+    </div>
   )
 }

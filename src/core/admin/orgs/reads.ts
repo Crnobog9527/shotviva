@@ -59,6 +59,7 @@ const ledgerSchema = z.object({
   amount_cny_fen: z.number().nullable(),
   reference: z.string().nullable(),
   note: z.string().nullable(),
+  actor: z.uuid().nullable(),
   created_at: z.string(),
 })
 
@@ -176,7 +177,7 @@ export async function loadOrgDetail(db: SupabaseClient, id: string): Promise<Org
   if (!found) return null
   const org = toOrg(orgSchema.parse(found))
   const [ledgerRows, memberRows, memberCount, packages, caps, affiliate, bonusCount] = await Promise.all([
-    db.from('org_credit_ledger').select('id,kind,delta,pool_after,member_user_id,package_id,amount_cny_fen,reference,note,created_at')
+    db.from('org_credit_ledger').select('id,kind,delta,pool_after,member_user_id,package_id,amount_cny_fen,reference,note,actor,created_at')
       .eq('org_id', id).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(LEDGER_LIMIT),
     db.from('org_members').select('user_id,role,monthly_allowance,held_credits,held_promo_credits,status,joined_at')
       .eq('org_id', id).order('status').order('joined_at').order('user_id').limit(MEMBER_LIMIT),
@@ -190,7 +191,7 @@ export async function loadOrgDetail(db: SupabaseClient, id: string): Promise<Org
   const members = z.array(memberSchema).parse(ok(memberRows, 'members'))
   const total = memberCount.count ?? members.length
   ok(bonusCount, 'signup bonuses')
-  const accounts = await accountLabels(db, [org.ownerUserId, ...members.map((m) => m.user_id), ...ledger.flatMap((l) => (l.member_user_id ? [l.member_user_id] : []))])
+  const accounts = await accountLabels(db, [org.ownerUserId, ...members.map((m) => m.user_id), ...ledger.flatMap((l) => [l.member_user_id, l.actor].filter((u): u is string => u !== null))])
   const packageNames = new Map(packages.map((p) => [p.id, p.name]))
   return {
     org,
@@ -205,6 +206,7 @@ export async function loadOrgDetail(db: SupabaseClient, id: string): Promise<Org
       memberAccount: l.member_user_id ? accounts.get(l.member_user_id) ?? null : null,
       packageName: l.package_id ? packageNames.get(l.package_id) ?? null : null,
       amountCnyFen: l.amount_cny_fen, reference: l.reference, note: l.note, createdAt: l.created_at,
+      actor: l.actor === null ? null : { userId: l.actor, account: accounts.get(l.actor) ?? null },
     })),
     packages,
     caps,

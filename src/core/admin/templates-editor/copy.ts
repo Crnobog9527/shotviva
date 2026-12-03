@@ -91,6 +91,14 @@ export const bulkCopy = {
     '缺提示词、缺英文名称或说明、缺前后对比封面、积分低于下限的不会上架，结果里逐条列出原因；其余立即出现在首页和 Create。',
   unpublishHint: '下架后用户和伙伴入口都看不到这些模板，可以随时重新上架。',
   featuredNote: (names: string) => `${names} 在首页精选里，下架后会从首页精选移除。`,
+  // The single 下架 dialog (Owner 2026-12-03): the same consequences, with names.
+  effectsTitle: '下架还会带走：',
+  effectSeries: (zh: string, en: string, remaining: number) =>
+    `移出系列：中文站「${zh}」/ 英文站「${en}」（系列里还剩 ${remaining} 个上架的模板）`,
+  effectFeatured: (position: number, total: number) => `移出首页精选：现在排第 ${position} 位（共 ${total} 个），后面的会顺位往前`,
+  effectsNone: '它不在任何系列，也不在首页精选里，下架只是从用户和伙伴入口撤下。',
+  effectsNoRestore: '重新上架不会恢复这些：系列位和精选位要重新加入、重新排位。',
+  effectsLocale: '中文站或英文站在「首页展示」里单独排过的精选，不在这里读取，请到那边核对。',
   reasonLabel: '下架原因（必填，写进每个模板的操作记录）',
   confirm: (active: boolean) => (active ? '确认上架' : '确认下架'),
   resultTitle: (active: boolean) => (active ? '批量上架结果' : '批量下架结果'),

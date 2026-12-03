@@ -5,14 +5,15 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { AdminPage, StatCard } from '@/core/admin'
 import { listOrgWorks, OrgWorksSection, parseOrgWorkFilters, type OrgWorkFilters } from '@/core/admin/org-works'
 import { CUSTOMER_COPY, loadOrgCustomerCounts, loadOrgHeld, loadOrgPromoMonth, loadOrgCustomers, loadOrgDetail, loadOrgInviteToken, ORG_DETAIL_TABS, orgDetailTabHref, ORGS_COPY as COPY, parseOrgDetailTab, type OrgDetail, type OrgDetailTab } from '@/core/admin/orgs'
-import { AddMemberForm, AffiliateCard, PoolCards, BindCustomerCard, CustomerTable, GrantForm, LedgerTable, MemberTable, num, OrgEditForm, OrgStatusBadge, SignupBonusForm, StaffLinkCard, TransferOwnerForm } from '@/core/admin/orgs-ui'
+import { AddMemberForm, AffiliateCard, PoolCards, BindCustomerCard, CustomerTable, MemberTable, num, OrgEditForm, OrgStatusBadge, SignupBonusForm, StaffLinkCard, TransferOwnerForm } from '@/core/admin/orgs-ui'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { ORG_SIGNUP_BONUS_MAX } from '@/core/org'
 import { cn } from '@/core/ui/cn'
 
 import { viewWorkAction } from '../../jobs/actions'
 import { bindPartnerAction, userReferrerAction } from '../../users/actions'
-import { addMemberAction, grantOrgAction, saveOrgAction, saveSignupBonusAction, searchUsersAction, transferOwnerAction } from '../actions'
+import { addMemberAction, saveOrgAction, saveSignupBonusAction, searchUsersAction, transferOwnerAction } from '../actions'
+import { CreditsTab } from './credits-tab'
 
 export const instant = false
 
@@ -59,7 +60,7 @@ async function PromoTab({ db, detail, page }: { db: SupabaseClient; detail: OrgD
 // link token on 成员, one page of customers on 推广名单, the works on 企业作品. Every form,
 // confirmation and server action is the one the single page had.
 async function TabBody({ tab, db, detail, workFilters, page }: { tab: OrgDetailTab; db: SupabaseClient; detail: OrgDetail; workFilters: OrgWorkFilters; page: number }) {
-  const { org, caps, packages } = detail
+  const { org, caps } = detail
   switch (tab) {
     case 'overview':
       return <Overview db={db} detail={detail} />
@@ -74,12 +75,7 @@ async function TabBody({ tab, db, detail, workFilters, page }: { tab: OrgDetailT
     case 'promo':
       return <PromoTab db={db} detail={detail} page={page} />
     case 'credits':
-      return (
-        <>
-          <GrantForm orgId={org.id} packages={packages} grant={grantOrgAction} />
-          <LedgerTable rows={detail.ledger} />
-        </>
-      )
+      return <CreditsTab db={db} detail={detail} />
     case 'works': {
       const works = await listOrgWorks(db, org.id, workFilters)
       const members = detail.members.map((m) => ({ userId: m.userId, label: m.account ?? m.userId.slice(0, 8) }))

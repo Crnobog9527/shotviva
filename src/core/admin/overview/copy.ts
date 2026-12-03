@@ -1,6 +1,6 @@
 // /admin overview copy (DESIGN §7: Chinese only, kept out of site/messages).
 export const OVERVIEW_COPY = {
-  title: '概览',
+  title: '工作台',
   timezone: '按北京时间统计，每次打开页面实时计算。',
   windows: { today: '今日', '7d': '近 7 天', period: (days: number) => `近 ${days} 天` },
   cards: {
@@ -21,20 +21,44 @@ export const OVERVIEW_COPY = {
     revenueDay: (day: string, amount: string) => `${day}：${amount}`,
     day: (day: string, jobs: number, succeeded: number) => `${day}：出图 ${jobs}，成功 ${succeeded}`,
   },
-  todo: {
-    title: '待处理',
-    tickets: '待处理工单',
-    overdueTickets: '已超时工单',
-    stuck: '卡住的任务',
+  today: {
+    title: '今天要处理的',
+    note: '只列有事要做的，点进去就是处理的地方。',
+    empty: '今天没有待处理的事。',
+    unknown: '读取失败',
+    unknownHint: '这一项没读到，不代表没事。刷新页面重试。',
+    labels: {
+      'promo-sheets': '待确认的月度发放单',
+      tickets: '待处理工单',
+      'overdue-tickets': '已超时工单',
+      inquiries: '新的企业咨询',
+      disputes: '待回应的拒付',
+      'stuck-jobs': '卡住的出图任务',
+      payouts: '待打款的结算单',
+      requests: '待审需求',
+      gallery: '创作库待审',
+      'payment-issues': '退款和争议（60 天内）',
+      'dispute-links': '待处理的争议回填异常',
+    },
+    hints: {
+      'overdue-tickets': '工单列表按到期时间排序，超时的排在最前',
+      disputes: '按本站记录统计，不含已在 Stripe 后台答复的',
+    },
+    dueBy: (when: string) => `最近截止 ${when}`,
+  },
+  status: {
+    title: '运行状态',
     fail1h: '近 1 小时失败率',
     fail24h: '近 24 小时失败率',
-    requests: '待审需求',
-    paymentIssues: '退款和争议（60 天内）',
-    disputeLinks: '待处理的争议回填异常',
     lastPurchase: '最近一次入账',
     provider: '在用的供应商',
     noProvider: '没有在用的供应商',
     never: '还没有',
+  },
+  band: {
+    names: { today: '今天要处理的', business: '数据统计' },
+    error: (name: string) => `「${name}」读取失败，其他部分不受影响。`,
+    retry: '刷新重试',
   },
   cost: {
     title: '出图成本',
