@@ -40,6 +40,8 @@ describe('Shotviva sitemap once indexing opens', () => {
       'https://shotviva.com/zh/template-requests',
     ])
     expect(zhSitemapUrls(site)).not.toContain('https://shotviva.com/zh/transparent-background')
+    // The /zh hotel page exists (2026-12-03) but is noindex: no Chinese keyword-map row.
+    expect(zhSitemapUrls(site)).not.toContain('https://shotviva.com/zh/hospitality-photography')
   })
 })
 
@@ -53,6 +55,16 @@ describe('sitemaps, robots meta, canonical and hreflang agree (SEO patch v5)', (
     const url = 'https://shotviva.com/transparent-background'
     const meta = pageMetadata(site, { path: '/transparent-background', title: 't', description: 'd' })
     expect(meta.alternates?.languages).toEqual({ en: url, 'x-default': url })
+  })
+
+  // hreflang only pairs pages indexable in both languages: the noindex /zh twin gets none.
+  it('keeps /zh/hospitality-photography noindex, with no hreflang pair either way', () => {
+    const input = { path: '/hospitality-photography', title: 't', description: 'd' }
+    const zh = pageMetadata(site, input, 'zh')
+    expect(zh.robots).not.toEqual({ index: true, follow: true })
+    expect(zh.alternates?.canonical).toBe('https://shotviva.com/zh/hospitality-photography')
+    expect(zh.alternates?.languages).toBeUndefined()
+    expect(pageMetadata(site, input).alternates?.languages).toBeUndefined()
   })
 
   it('every listed address is index,follow with a self canonical', () => {

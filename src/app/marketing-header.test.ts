@@ -94,7 +94,7 @@ describe('MarketingHeader: the way in to template requests', () => {
     blog.posts = true
     const menu = async (locale: 'en' | 'zh') => (await links(await MarketingHeader({ locale }))).find((link) => link.href === 'menu:bar')?.links?.map((link) => link.href)
     expect(await menu('en')).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/transparent-background', '/hospitality-photography', '/blog'])
-    expect(await menu('zh')).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/blog'])
+    expect(await menu('zh')).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/hospitality-photography', '/blog'])
   })
 
   it('gives the zh row the same Use Cases list as the zh bar, without the English-only page', async () => {
@@ -102,7 +102,8 @@ describe('MarketingHeader: the way in to template requests', () => {
     const bar = all.find((link) => link.href === 'menu:bar')
     const row = all.find((link) => link.href === 'menu:row')
     expect(row?.links).toEqual(bar?.links)
-    expect(row?.links?.map((link) => link.href)).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator'])
+    // Hospitality has a /zh twin since 2026-12-03; /transparent-background is still English only.
+    expect(row?.links?.map((link) => link.href)).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/hospitality-photography'])
   })
 
   // With the wishlist off a tablet row would hold nothing visible: it is a phone-only row then.

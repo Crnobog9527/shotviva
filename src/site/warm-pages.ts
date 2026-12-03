@@ -13,6 +13,7 @@ export const PUBLIC_WARM_PATHS = [
   '/zh/image-to-image-generator',
   '/transparent-background',
   '/hospitality-photography',
+  '/zh/hospitality-photography',
   '/pricing',
   '/zh/pricing',
   '/template-requests',

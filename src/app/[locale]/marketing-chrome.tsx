@@ -31,13 +31,9 @@ function menuLinksOfUseCases(t: NavText, locale: Locale, blog: { label: string; 
     { href: '/commercial-photography', label: t('useCaseCommercial') },
     { href: '/image-to-image-generator', label: t('useCaseGenerator') },
     // English only (04-P1): there is no /zh version of this page.
-    // English only (2026-11-29): /hospitality-photography has no /zh version either.
-    ...(locale === 'en'
-      ? [
-          { href: '/transparent-background' as const, label: t('useCaseTransparent') },
-          { href: '/hospitality-photography' as const, label: t('useCaseHospitality') },
-        ]
-      : []),
+    ...(locale === 'en' ? [{ href: '/transparent-background' as const, label: t('useCaseTransparent') }] : []),
+    // Both languages since 2026-12-03 (Owner: en and zh ship together).
+    { href: '/hospitality-photography', label: t('useCaseHospitality') },
     // The blog, once this language has a published post (the footer's rule): /zh/blog is a 404 without one.
     ...(blog.show ? [{ href: '/blog' as const, label: blog.label }] : []),
   ]

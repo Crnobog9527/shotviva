@@ -1,5 +1,7 @@
 import { SiteImage as Image } from '@/core/ui/site-image'
 
+import { Link } from '../../i18n/ui'
+
 import type { SpaceCase, SpaceCases } from '../page-content'
 import { HotelCasesMount } from './hotel-cases-mount'
 import { HOTEL_OPEN_ATTR } from './hotel-cases-dom'
@@ -52,7 +54,8 @@ export function SpacesSection({ spaces }: { spaces: SpaceCases }) {
       </button>
       {spaces.link ? (
         <p className="mk-intro">
-          <a href={spaces.link.href}>{spaces.link.anchor}</a>
+          {/* Locale-aware: /zh shows /zh/hospitality-photography. */}
+          <Link href={spaces.link.href}>{spaces.link.anchor}</Link>
         </p>
       ) : null}
       <HotelCasesMount />

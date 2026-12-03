@@ -10,6 +10,7 @@ export const zhHomeSpaces: SpaceCases = {
     '手机拍的客房、餐厅、泳池和大堂，常常光线发灰、颜色发闷：上传手机照，选一个酒店模板。房间布局、家具和窗外景色都留在原位，只把光线和质感调成订房网站和官网要的样子。',
   labels: { before: '真实手机照', after: 'AI', reference: '参考图' },
   more: '查看全部 4 个',
+  link: { href: '/hospitality-photography', anchor: '酒店和民宿拍摄：客房、大堂、泳池' },
   items: [
     {
       title: '客房',
