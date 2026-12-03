@@ -17,3 +17,5 @@ export { enrollAffiliate } from './create-action'
 export { enrollmentLabel } from './enrollment'
 export { topupPromo } from './promo-topup-command'
 export { batchPromo, type BatchInput, type BatchResult } from './promo-batch'
+// Read-only use by 企业客户 › 单个企业 › 佣金与结算 (2026-12-03): the same paged reads, filtered to the org's account.
+export { commissions, payouts, type Commission, type Payout } from './read'

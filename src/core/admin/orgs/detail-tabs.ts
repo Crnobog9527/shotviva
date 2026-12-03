@@ -6,6 +6,7 @@ export const ORG_DETAIL_TABS = [
   { key: 'members', label: '成员' },
   { key: 'promo', label: '客户发展' },
   { key: 'credits', label: '积分' },
+  { key: 'earnings', label: '佣金与结算' },
   { key: 'works', label: '作品' },
   { key: 'settings', label: '设置' },
 ] as const
