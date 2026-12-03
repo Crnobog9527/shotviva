@@ -24,12 +24,13 @@ const HERO_PLATE_SIZES = '(min-width: 1024px) 268px, (min-width: 768px) 320px, 5
 
 // `tagline`: one line an A/B experiment's hero option adds under the direct answer (ARCHITECTURE
 // §16.5); the H1, subtitle and answer stay the same for every group.
-type Props = { page: Pick<PageBasics, 'h1' | 'subtitle' | 'answerBlock' | 'hero'>; generator: ReactNode; tagline?: string }
+// `zoom`: the pair opens the large view (landing pages, which mount it; not the home page).
+type Props = { page: Pick<PageBasics, 'h1' | 'subtitle' | 'answerBlock' | 'hero'>; generator: ReactNode; tagline?: string; zoom?: boolean }
 
 // First screen of the home page and every landing page (ARCHITECTURE §13 item 2, DESIGN §6.9): H1, subtitle and the direct answer in
 // the server HTML (建站规格 R5, G1), the phone → AI pair with its caption (R9), then the
 // generator. ≥1024 the copy and the pair share a row and the generator bench spans under them.
-export function HomeHero({ page, generator, tagline }: Props) {
+export function HomeHero({ page, generator, tagline, zoom = false }: Props) {
   const { hero } = page
   const t = useTranslations('marketing.home')
   return (
@@ -51,7 +52,7 @@ export function HomeHero({ page, generator, tagline }: Props) {
         />
       ) : (
         <figure className="mk-hero-pair">
-          <PhotoPair before={hero.before} after={hero.after} size="lg" preload sizes={HERO_PLATE_SIZES} />
+          <PhotoPair before={hero.before} after={hero.after} size="lg" preload sizes={HERO_PLATE_SIZES} zoom={zoom} />
           <figcaption className="mk-cap">{hero.caption}</figcaption>
         </figure>
       )}

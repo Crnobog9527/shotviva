@@ -89,14 +89,6 @@ describe('MarketingHeader: the way in to template requests', () => {
     expect(row[0].links?.map((link) => link.href)).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/transparent-background', '/hospitality-photography'])
   })
 
-  // The Blog link follows the footer's rule: only once the language has a published post.
-  it('adds Blog to the Use Cases list only once the language has a post, and never an English-only page to zh', async () => {
-    blog.posts = true
-    const menu = async (locale: 'en' | 'zh') => (await links(await MarketingHeader({ locale }))).find((link) => link.href === 'menu:bar')?.links?.map((link) => link.href)
-    expect(await menu('en')).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/transparent-background', '/hospitality-photography', '/blog'])
-    expect(await menu('zh')).toEqual(['/ai-restaurant-menu', '/commercial-photography', '/image-to-image-generator', '/hospitality-photography', '/blog'])
-  })
-
   it('gives the zh row the same Use Cases list as the zh bar, without the English-only page', async () => {
     const all = await links(await MarketingHeader({ locale: 'zh' }))
     const bar = all.find((link) => link.href === 'menu:bar')
@@ -149,5 +141,39 @@ describe('the language switch in the marketing chrome', () => {
       expect(paths).not.toContain('/blog/only-en')
       expect(paths).not.toContain('/blog/[slug]')
     }
+  })
+})
+
+describe('MarketingHeader: the blog link', () => {
+  beforeEach(() => {
+    wishlist.open = true
+    blog.posts = false
+    blog.addresses = []
+  })
+
+  // The Blog link is its own nav item (Owner 2026-12-03), under the footer's rule: only once the language has a post.
+  it('shows Blog as its own link before Pricing, in the bar and the row, and never in the Use Cases list', async () => {
+    blog.posts = true
+    for (const locale of ['en', 'zh'] as const) {
+      const all = await links(await MarketingHeader({ locale }))
+      const menus = all.filter((link) => link.href === 'menu:bar' || link.href === 'menu:row')
+      expect(menus.length).toBe(2)
+      for (const menu of menus) expect(menu.links?.map((link) => link.href)).not.toContain('/blog')
+      const bar = all.slice(0, all.findIndex((link) => link.href === 'menu:row'))
+      const row = all.slice(all.findIndex((link) => link.href === 'menu:row'))
+      for (const part of [bar, row]) {
+        const hrefs = part.map((link) => link.href)
+        expect(hrefs.filter((href) => href === '/blog')).toHaveLength(1)
+        expect(hrefs.indexOf('/blog')).toBeLessThan(hrefs.indexOf('/pricing'))
+      }
+      // Tablets already have it in the bar: the row copy is a duplicate there.
+      expect(row.find((link) => link.href === '/blog')?.className).toBe('mk-mnav-dup')
+    }
+  })
+
+  it('leaves Blog out until the language has a published post', async () => {
+    blog.posts = false
+    const all = await links(await MarketingHeader({ locale: 'en' }))
+    expect(all.some((link) => link.href === '/blog')).toBe(false)
   })
 })

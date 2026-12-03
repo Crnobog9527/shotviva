@@ -195,6 +195,9 @@
   .mk-pair-static img { position: static; height: auto; aspect-ratio: 4 / 5; }
   .mk-hl { position: absolute; z-index: 2; top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -.5px; background: var(--mk-seam); pointer-events: none; }
   .mk-ws { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--primary); opacity: 0; pointer-events: none; }
+  /* a case photo's way into its large view (zoom-button.tsx): the whole plate, invisible */
+  .mk-zbtn { position: absolute; inset: 0; z-index: 3; padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .mk-zbtn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   .mk-tag {
     position: absolute; z-index: 3; bottom: 8px; height: 24px; padding: 0 8px; border-radius: 8px; display: inline-flex; align-items: center;
     font: 600 14px/1 var(--font-sans); color: var(--foreground); background: var(--frost); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);

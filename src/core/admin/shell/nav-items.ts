@@ -1,50 +1,53 @@
-import { SHELL_COPY, type AdminNavKey } from './copy'
+import { SHELL_COPY, type AdminNavGroupKey, type AdminNavKey } from './copy'
 
 // count: a to-do number shown beside the label (open tickets, new inquiries), hidden at 0.
 // covers: other pages the entry stands for (出图设置 covers pages under /admin/templates); the
 // longest matching path decides which entry is current.
-export type AdminNavItem = { key: AdminNavKey; href: `/admin${string}`; label: string; count?: number; covers?: readonly string[] }
+export type AdminNavItem = { key: AdminNavKey; group: AdminNavGroupKey; href: `/admin${string}`; label: string; count?: number; covers?: readonly string[] }
 
 export const GENERATION_PAGES = ['/admin/templates/profiles', '/admin/templates/dishware', '/admin/templates/edit'] as const
 
-// Order fixed by T23 / ARCHITECTURE §10; later pages append.
-const ITEMS: readonly { key: AdminNavKey; href: `/admin${string}`; covers?: readonly string[] }[] = [
-  { key: 'overview', href: '/admin' },
-  // T74 (ARCHITECTURE §16.2a): traffic and conversion from PostHog, next to the business overview.
-  { key: 'analytics', href: '/admin/analytics' },
-  // A/B experiments (ARCHITECTURE §16.5), next to the traffic they split.
-  { key: 'experiments', href: '/admin/experiments' },
-  { key: 'users', href: '/admin/users' },
-  { key: 'tickets', href: '/admin/tickets' },
-  // T86 (ARCHITECTURE §10.c): business inquiries from the pricing page, next to the tickets.
-  { key: 'inquiries', href: '/admin/inquiries' },
-  { key: 'orders', href: '/admin/orders' },
-  { key: 'products', href: '/admin/products' },
-  { key: 'codes', href: '/admin/codes' },
-  { key: 'affiliates', href: '/admin/affiliates' },
-  // Enterprise customers (ARCHITECTURE §6.5, E3): packages bought offline, credit pool, usage lifts.
-  { key: 'orgs', href: '/admin/orgs' },
-  // T82 (ARCHITECTURE §6.3 「后台拒付页」), next to the payments it is about.
-  { key: 'disputes', href: '/admin/disputes' },
-  { key: 'jobs', href: '/admin/jobs' },
-  // Free works' tracking mark read back (ARCHITECTURE §6.2, 2026-11-22), next to the jobs it names.
-  { key: 'trace', href: '/admin/trace' },
-  // T33 (ARCHITECTURE §10.0), next to the jobs whose cost it reconciles.
-  { key: 'costs', href: '/admin/costs' },
+// Grouped by the Owner's daily work (2026-12-03): the four groups he opens every day come first
+// and stay open, the rest fold away (nav-groups.ts). Order inside a group is by how often the
+// page is used.
+const ITEMS: readonly { key: AdminNavKey; group: AdminNavGroupKey; href: `/admin${string}`; covers?: readonly string[] }[] = [
+  { key: 'overview', group: 'workbench', href: '/admin' },
+  // T74 (ARCHITECTURE §16.2a): traffic and conversion; folds into 工作台 with the workbench rebuild.
+  { key: 'analytics', group: 'workbench', href: '/admin/analytics' },
+  { key: 'users', group: 'users', href: '/admin/users' },
+  { key: 'jobs', group: 'users', href: '/admin/jobs' },
+  { key: 'tickets', group: 'users', href: '/admin/tickets' },
+  // Was only reachable from a button on the users page.
+  { key: 'suspicious', group: 'users', href: '/admin/users/suspicious' },
+  // Enterprise customers (ARCHITECTURE §6.5, E3) and the inquiries that become them (§10.c).
+  { key: 'orgs', group: 'orgs', href: '/admin/orgs' },
+  { key: 'inquiries', group: 'orgs', href: '/admin/inquiries' },
   // The template area as three modules (Owner 2026-11-27, design/admin-templates-ux-plan.md):
   // 模板与系列, 首页展示 and
   // 出图设置, which gathers AI 供应商 with the generation pages that sat under /admin/templates.
-  { key: 'templates', href: '/admin/templates' },
-  { key: 'home', href: '/admin/home' },
-  { key: 'generation', href: '/admin/providers', covers: GENERATION_PAGES },
-  { key: 'requests', href: '/admin/requests' },
+  { key: 'templates', group: 'templates', href: '/admin/templates' },
+  { key: 'home', group: 'templates', href: '/admin/home' },
+  { key: 'generation', group: 'templates', href: '/admin/providers', covers: GENERATION_PAGES },
+  { key: 'orders', group: 'finance', href: '/admin/orders' },
+  // T82 (ARCHITECTURE §6.3 「后台拒付页」), next to the payments it is about.
+  { key: 'disputes', group: 'finance', href: '/admin/disputes' },
+  { key: 'products', group: 'finance', href: '/admin/products' },
+  // T33 (ARCHITECTURE §10.0): reconciles what generation cost.
+  { key: 'costs', group: 'finance', href: '/admin/costs' },
+  { key: 'affiliates', group: 'promo', href: '/admin/affiliates' },
+  { key: 'codes', group: 'promo', href: '/admin/codes' },
   // T108 (ARCHITECTURE §9 第 5 条): public works waiting for a person, next to the other review.
-  { key: 'gallery', href: '/admin/gallery' },
-  { key: 'announcements', href: '/admin/announcements' },
+  { key: 'gallery', group: 'content', href: '/admin/gallery' },
+  { key: 'requests', group: 'content', href: '/admin/requests' },
+  { key: 'announcements', group: 'content', href: '/admin/announcements' },
   // The blog's posts (ARCHITECTURE §12.6).
-  { key: 'blog', href: '/admin/blog' },
+  { key: 'blog', group: 'content', href: '/admin/blog' },
   // T29 (ARCHITECTURE §6.2 新功能抢先用).
-  { key: 'features', href: '/admin/features' },
+  { key: 'features', group: 'system', href: '/admin/features' },
+  // Free works' tracking mark read back (ARCHITECTURE §6.2, 2026-11-22).
+  { key: 'trace', group: 'system', href: '/admin/trace' },
+  // A/B experiments (ARCHITECTURE §16.5); not in use yet, so last.
+  { key: 'experiments', group: 'system', href: '/admin/experiments' },
 ]
 
 const COUNTED: ReadonlySet<AdminNavKey> = new Set(['tickets', 'inquiries', 'gallery', 'affiliates', 'orgs'])
