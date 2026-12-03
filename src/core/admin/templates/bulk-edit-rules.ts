@@ -64,7 +64,7 @@ function candidatePricing(template: BulkEditCandidate, patch: BulkEditPatch, flo
   const previous = providerFloor(floor, template.prompt?.providerId, template.id)
   const unpriced = template.unpricedResolutions ?? RESOLUTIONS.filter(tier => previous.resolutions && !previous.resolutions.includes(tier))
   const kept = unpriced.filter(tier => patch.creditsCost?.[tier] === undefined)
-  return { quality, visibleIn, prices, unpriced: RESOLUTIONS.filter(tier => kept.includes(tier) || patch.closeResolutions?.includes(tier)) }
+  return { quality, visibleIn, prices, before: unpriced, unpriced: RESOLUTIONS.filter(tier => kept.includes(tier) || patch.closeResolutions?.includes(tier)) }
 }
 
 // Each template as it would be after the edit, checked against the floor of its (possibly new)
@@ -122,10 +122,10 @@ export type BulkPriceRow = { id: string; name: string; tiers: BulkPriceTier[]; c
 // same floor check as bulkEditFailures, so the marks and the refusal can never disagree.
 export function bulkPriceRows(templates: readonly BulkEditCandidate[], patch: BulkEditPatch, floor: ProviderFloors): BulkPriceRow[] {
   return templates.filter(isBulkEditable).map((template) => {
-    const { quality, prices, unpriced } = candidatePricing(template, patch, floor)
+    // `before`: the tiers not on sale now, by the same legacy fallback as the after side.
+    const { quality, prices, unpriced, before } = candidatePricing(template, patch, floor)
     const cost = { ...template.creditsCost, ...patch.creditsCost }
     const low = creditsBelowFloor(quality, cost, prices, unpriced, slotFloorFactor(template.fields))
-    const before = template.unpricedResolutions ?? []
     const tiers = RESOLUTIONS.map((resolution): BulkPriceTier => {
       const violation = low.find((v) => v.resolution === resolution)
       return {

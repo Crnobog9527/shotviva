@@ -160,6 +160,15 @@ describe('bulkPriceRows (before -> after)', () => {
     expect(a!.tiers.map((t) => [t.before, t.after])).toEqual([[2, 2], [null, null], [6, null]])
   })
 
+  it('does not show an untouched tier as stopped for a legacy row on a route that cannot make it', () => {
+    const legacy = template('a', { creditsCost: { '1k': 10, '2k': 15, '4k': 20 }, prompt: { providerId: 'small' } })
+    const floors = { ...FLOOR, activeProvider: 'small', providers: { small: { ...FLOOR, resolutions: ['1k', '2k'] } } } as unknown as Parameters<typeof bulkPriceRows>[2]
+    const [row] = bulkPriceRows([legacy], { creditsCost: { '1k': 12 } }, floors)
+    expect(row!.tiers.map((t) => [t.before, t.after])).toEqual([[10, 12], [15, 15], [null, null]])
+    expect(row!.changed).toBe(true)
+    expect(bulkPriceRows([legacy], { creditsCost: { '2k': 15 } }, floors)[0]!.changed).toBe(false)
+  })
+
   it('leaves system templates out, as the batch does', () => {
     expect(rows({ creditsCost: { '1k': 3 } }, [template('freeform')])).toEqual([])
   })
