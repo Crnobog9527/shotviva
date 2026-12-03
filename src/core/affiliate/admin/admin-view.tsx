@@ -2,9 +2,6 @@ import type { ReactNode } from 'react'
 import { AdminPage } from '@/core/admin'
 import { COPY } from './copy'
 import { FeesView } from './payment-fees-view'
-import { PromoView } from './promo-view'
-import type { BatchAction } from './promo-table/types'
-import { pendingPromoCount } from './promo-read'
 import { CommissionsView, PayoutsView } from './financial-view'
 import { MembersView, type ViewProps } from './members-view'
 import { OverviewView, ErrorsView, AttributionView, SettingsView } from './overview-view'
@@ -12,8 +9,12 @@ import { LinkTo } from './parts'
 import { tabs } from './query'
 
 // master: the program's on/off switch, shown above the tabs.
-type Props = ViewProps & { actor: string; master?: ReactNode; promoBatch: BatchAction }
-const VIEWS: Record<Props['filters']['tab'], (props: Props) => ReactNode> = {
+type Props = ViewProps & { actor: string; master?: ReactNode }
+// `promo` is still a tab value so old links parse, but its page is 企业客户 › 月度发放单 now
+// (Owner 2026-12-03): the route redirects there before this view renders.
+type Tab = Exclude<Props['filters']['tab'], 'promo'>
+const SHOWN = tabs.filter((tab): tab is Tab => tab !== 'promo')
+const VIEWS: Record<Tab, (props: Props) => ReactNode> = {
   overview: (p) => <OverviewView {...p} />,
   applications: (p) => <MembersView {...p} />,
   affiliates: (p) => <MembersView {...p} />,
@@ -22,37 +23,27 @@ const VIEWS: Record<Props['filters']['tab'], (props: Props) => ReactNode> = {
   attribution: (p) => <AttributionView {...p} />,
   settings: (p) => <SettingsView {...p} />,
   fees: (p) => <FeesView {...p} />,
-  promo: (p) => <PromoView {...p} batch={p.promoBatch} />,
   errors: (p) => <ErrorsView {...p} />,
 }
-// The promo tab carries the number of grant sheets waiting for a confirm (0 hides it).
-function TabLabel({ tab, pending }: { tab: (typeof tabs)[number]; pending: number }) {
-  if (tab !== 'promo' || pending === 0) return COPY[tab]
-  return (
-    <>
-      {COPY[tab]} <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{pending}</span>
-    </>
-  )
-}
-export async function AffiliateAdminView(props: Props) {
-  const pending = await pendingPromoCount(props.db)
+export function AffiliateAdminView(props: Props) {
+  const current = props.filters.tab
   return (
     <AdminPage title={COPY.title}>
       {props.master}
       <nav aria-label={COPY.title} className="flex flex-wrap gap-x-5 gap-y-3 border-b pb-3 text-sm">
-        {tabs.map((tab) =>
-          tab === props.filters.tab ? (
+        {SHOWN.map((tab) =>
+          tab === current ? (
             <strong key={tab} aria-current="page">
-              <TabLabel tab={tab} pending={pending} />
+              {COPY[tab]}
             </strong>
           ) : (
             <LinkTo key={tab} filters={{ tab }}>
-              <TabLabel tab={tab} pending={pending} />
+              {COPY[tab]}
             </LinkTo>
           ),
         )}
       </nav>
-      {VIEWS[props.filters.tab](props)}
+      {current === 'promo' ? null : VIEWS[current](props)}
     </AdminPage>
   )
 }

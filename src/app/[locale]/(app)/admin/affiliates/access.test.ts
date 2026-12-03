@@ -50,6 +50,13 @@ describe('affiliate admin endpoints', () => {
     expect(html).not.toContain('<nav')
     expect(spies.db).not.toHaveBeenCalled()
   })
+  it('sends the old promo tab to 企业客户 › 月度发放单 with its filters, reading nothing (Owner 2026-12-03)', async () => {
+    spies.admin.mockResolvedValue({ id: 'admin' })
+    spies.enabled.mockResolvedValue(true)
+    const old = page({ searchParams: Promise.resolve({ tab: 'promo', month: 'all', sheet: 'pending', q: 'QA' }), params: Promise.resolve({ locale: 'en' }) })
+    await expect(old).rejects.toMatchObject({ digest: expect.stringContaining('/admin/orgs?tab=promo&q=QA&month=all&sheet=pending') })
+    expect(spies.db).not.toHaveBeenCalled()
+  })
   it('lets an admin turn the program back on while it is disabled', async () => {
     spies.admin.mockResolvedValue({ id: 'admin' })
     spies.enabled.mockResolvedValue(false)

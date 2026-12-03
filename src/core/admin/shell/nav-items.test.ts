@@ -76,10 +76,11 @@ describe('admin nav', () => {
 })
 
 describe('admin nav counts', () => {
-  it('shows the pending promotion grant sheets on 联盟营销 (ARCHITECTURE §6.5)', () => {
-    const items = adminNavItems({ wishlist: false, affiliate: true }, { affiliates: 2 })
-    expect(items.find((item) => item.key === 'affiliates')?.count).toBe(2)
-    expect(adminNavItems({ wishlist: false, affiliate: true }, { affiliates: 0 }).find((item) => item.key === 'affiliates')?.count).toBeUndefined()
+  it('shows the pending promotion grant sheets on 企业客户, where they are confirmed (Owner 2026-12-03)', () => {
+    const items = adminNavItems({ wishlist: false, affiliate: true }, { orgs: 2 })
+    expect(items.find((item) => item.key === 'orgs')?.count).toBe(2)
+    expect(items.find((item) => item.key === 'affiliates')?.count).toBeUndefined()
+    expect(adminNavItems({ wishlist: false, affiliate: true }, { orgs: 0 }).find((item) => item.key === 'orgs')?.count).toBeUndefined()
   })
 
   it('marks the template module pages under the right entry (Owner 2026-11-27)', () => {
