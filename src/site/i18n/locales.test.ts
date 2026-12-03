@@ -56,9 +56,15 @@ describe('locales in site.config (ARCHITECTURE §17)', () => {
     }
   })
 
+  // The /zh hotel page was opened by the Owner on 2026-12-03 ahead of its keyword-map row; once the
+  // map lists it, it drops out of AHEAD_OF_MAP.
+  const AHEAD_OF_MAP = ['/zh/hospitality-photography']
+
   it.skipIf(!keywordMap)('indexes exactly the /zh pages the Chinese keyword map marks indexable', () => {
     const indexable = site.indexing.zhIndexablePaths.map((path) => localizePath(path, 'zh'))
-    expect(indexable.sort()).toEqual(zhCsvLaunchUrls().sort())
+    const mapped = zhCsvLaunchUrls()
+    const expected = [...mapped, ...AHEAD_OF_MAP.filter((url) => !mapped.includes(url))]
+    expect(indexable.sort()).toEqual(expected.sort())
     for (const path of site.indexing.zhIndexablePaths) expect(site.locales.zhPaths).toContain(path)
   })
 })

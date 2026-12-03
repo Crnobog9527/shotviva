@@ -44,8 +44,8 @@ export const site = defineSite({
       // 2026-11-12); see indexing.zhIndexablePaths.
       '/commercial-photography',
       '/ai-restaurant-menu',
-      // Owner 2026-12-03: both languages ship together. The /zh twin stays noindex (no Chinese
-      // keyword-map row, 建站规格 §6.1 rule 2), so it is not in indexing.zhIndexablePaths.
+      // Owner 2026-12-03: both languages ship together, and the /zh twin is indexable with
+      // hreflang pairs (Owner's call the same day, ahead of a Chinese keyword-map row).
       '/hospitality-photography',
       '/pricing',
       // The wishlist's public page (Owner 2026-11-25), indexable in both languages.
@@ -163,7 +163,7 @@ export const site = defineSite({
       '/ai-restaurant-menu',
       // SEO launch handbook 04-P1 (Owner 2026-11-13), English only.
       '/transparent-background',
-      // Hospitality plan (2026-11-29). The /zh twin (2026-12-03) is noindex.
+      // Hospitality plan (2026-11-29). The /zh twin (2026-12-03) is indexable too.
       '/hospitality-photography',
       '/pricing',
       // The wishlist's public page (Owner 2026-11-25 SEO plan: "custom ai photo template"). Left
@@ -178,8 +178,9 @@ export const site = defineSite({
     canonicalRedirectHosts: ['shotviva.vercel.app'],
     // seo资料/Shotviva 页面与主词映射（中文口径）.csv: the indexable /zh pages. The two vertical
     // pages joined on 2026-11-12 (SEO patch v5 item 1, Owner): each English vertical and its /zh
-    // twin carry hreflang to each other.
-    zhIndexablePaths: ['/', '/image-to-image-generator', '/commercial-photography', '/ai-restaurant-menu', '/pricing', '/template-requests'],
+    // twin carry hreflang to each other. /hospitality-photography joined on 2026-12-03 (Owner:
+    // "中文酒店页现在就放开收录，加上互指"), before the keyword map has a row for it.
+    zhIndexablePaths: ['/', '/image-to-image-generator', '/commercial-photography', '/ai-restaurant-menu', '/hospitality-photography', '/pricing', '/template-requests'],
   },
   // The home page's two bills (DESIGN §6.9 item 6), Owner 2026-11-06: styled product photos
   // $50–$350 per image (Shopify, "Product photography pricing", Jan 2026); white-background

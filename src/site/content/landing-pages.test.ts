@@ -35,11 +35,11 @@ function expectCaseFile(image: ImageRef) {
 describe('landing pages', () => {
   // The three launch verticals exist in both languages, indexable in Chinese too (SEO patch v5);
   // /transparent-background (04-P1) is English only: no Chinese keyword-map row, no /zh path.
-  it('exist in both languages, except the English-only /transparent-background; /zh/hospitality-photography noindex', () => {
+  it('exist in both languages, except the English-only /transparent-background', () => {
     const slugs = (locale: 'en' | 'zh') => contentPagesIn(locale).map((page) => page.slug)
-    const bilingual = ['image-to-image-generator', 'commercial-photography', 'ai-restaurant-menu']
-    expect(slugs('en')).toEqual([...bilingual, 'transparent-background', 'hospitality-photography'])
-    expect(slugs('zh')).toEqual([...bilingual, 'hospitality-photography'])
+    const bilingual = ['image-to-image-generator', 'commercial-photography', 'ai-restaurant-menu', 'hospitality-photography']
+    expect(slugs('en')).toEqual([...bilingual.slice(0, 3), 'transparent-background', 'hospitality-photography'])
+    expect(slugs('zh')).toEqual(bilingual)
     for (const slug of slugs('en')) expect(site.indexing.indexablePaths).toContain(`/${slug}`)
     for (const slug of bilingual) {
       expect(site.locales.zhPaths).toContain(`/${slug}`)
@@ -47,9 +47,6 @@ describe('landing pages', () => {
     }
     expect(site.locales.zhPaths).not.toContain('/transparent-background')
     expect(site.indexing.zhIndexablePaths).not.toContain('/transparent-background')
-    // Hospitality: both languages since 2026-12-03, the /zh twin noindex (no Chinese keyword-map row).
-    expect(site.locales.zhPaths).toContain('/hospitality-photography')
-    expect(site.indexing.zhIndexablePaths).not.toContain('/hospitality-photography')
   })
 
   // Owner 2026-11-11: the inner pages show their own cases (public/cases), every case picture a

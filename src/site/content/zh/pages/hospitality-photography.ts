@@ -10,8 +10,8 @@ import { planLabel, ZH_TIERS, zhFreeImages, zhPlansSentence, zhTierList } from '
 import { zhPricingRelated } from '../shared'
 
 // /zh/hospitality-photography (Owner 2026-12-03: every marketing page ships in both languages).
-// noindex: the Chinese keyword map (中文口径主词表) has no hotel row, and 建站规格 §6.1 rule 2 keeps
-// every /zh page outside it noindex until GSC shows Chinese queries. Keyword 酒店拍摄, chosen by
+// Indexable with hreflang pairs to the English page since 2026-12-03 (Owner's call, ahead of a row
+// in the Chinese keyword map, 中文口径主词表). Keyword 酒店拍摄, chosen by
 // how owners search (哥飞 keyword_volume gl=world, 2025-11~2026-10 average, read 2026-12-03):
 // 酒店照片 170 is mostly guests looking at one hotel's pictures, 民宿照片 50 is an H2 here,
 // 酒店拍摄 30, 酒店摄影 10. Written for hotel and 民宿 owners, not translated; the facts match the
