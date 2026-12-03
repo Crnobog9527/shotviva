@@ -208,7 +208,6 @@ export const USERS_COPY = {
     amount: '数量（正数加，负数减）',
     adjustTitle: '调整积分',
     adjustBody: '会写一条「后台调整」流水，原因记在流水里。',
-    preview: (before: number, after: number) => (after < 0 ? `余额 ${before}，调整后会小于 0` : `余额 ${before} → 调整后 ${after}`),
     adjustConfirm: (amount: number, pool: string) => `确认${amount > 0 ? '增加' : '扣减'} ${Math.abs(amount)} ${pool}积分`,
     banTitle: '封禁这个用户？',
     banBody: '封禁后不能出图、不能用需求墙、不能付款，并会断开 Graylum 连接。账号仍能登录、下载作品和删号。原因写入审计日志。',

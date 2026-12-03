@@ -1,5 +1,6 @@
 import type { Page } from '../cursor'
 import type { JobsPage } from '../jobs/repository'
+import type { UserIdentity } from './list-types'
 import type { LedgerEntry, UserDetail } from './types'
 
 // Shapes of the T25 user detail blocks (ARCHITECTURE §10「用户详情补全」). Money is in the
@@ -45,6 +46,9 @@ export type UserExtras = {
   requests: UserRequest[]
   // Face-swap refusals (ARCHITECTURE §5.1a, T81): over the 90 days kept and the last 24 hours.
   identityRefusals: { total: number; last24h: number; flagged: boolean }
+  // The admin's note, the affiliate status and the org seat, as the list row shows them; null
+  // when that read failed (the dialog still opens).
+  identity: UserIdentity | null
 }
 
 export const DETAIL_ROWS = 10
