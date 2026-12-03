@@ -117,14 +117,28 @@ async function scopeFixture() {
   return { orgOwner, org, name }
 }
 const removeStatements = (ids: unknown[]) => db.query('delete from affiliate_payouts where id=any($1::bigint[])', [ids])
-const dueCounts = async () => ({ org: await duePayoutCount(serviceSupabase(), 'org'), personal: await duePayoutCount(serviceSupabase(), 'personal') })
+// The 待打款 figures are whole-table counts, and other test files insert and delete due statements
+// while this one runs. So the figures are compared with the same split made in SQL, and only when
+// that SQL split read the same before and after the two REST reads: a window in which nothing
+// moved. A busy table gets a few more tries; the comparison itself is never skipped.
+const DUE_SQL = `select count(*) filter (where a.org_id is not null)::int as org, count(*) filter (where a.org_id is null)::int as personal
+  from affiliate_payouts p join affiliates a on a.user_id = p.affiliate_user_id where p.status = 'due'`
+async function dueInQuietWindow() {
+  const api = serviceSupabase()
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const before = (await db.query(DUE_SQL)).rows[0] as { org: number; personal: number }
+    const rest = { org: await duePayoutCount(api, 'org'), personal: await duePayoutCount(api, 'personal') }
+    const after = (await db.query(DUE_SQL)).rows[0] as { org: number; personal: number }
+    if (before.org === after.org && before.personal === after.personal) return { rest, sql: after }
+  }
+  throw new Error('affiliate_payouts never held still for the due-count comparison')
+}
 
 it('splits statements into org accounts and personal ones, and narrows org ones by org name', async () => {
   const api = serviceSupabase()
   const { orgOwner, org, name } = await scopeFixture()
   // A period no other suite settles, so the three lists below hold exactly this case's rows.
   const period = '2031-07-15'
-  const before = await dueCounts()
   const made = await db.query(
     "insert into affiliate_payouts(affiliate_user_id,period,amount,status,payout_snapshot) values ($1,$3,30000,'due','{}'::jsonb),($2,$3,40000,'due','{}'::jsonb) returning id",
     [orgOwner, owner, period],
@@ -146,11 +160,12 @@ it('splits statements into org accounts and personal ones, and narrows org ones 
     expect([...orgs, ...personal].sort()).toEqual(all)
     expect(orgs.filter((id) => personal.includes(id))).toEqual([])
     expect(orgs).toHaveLength(1)
-    // The 待打款 figures count the same split: one more on each side, and together every due one.
-    const after = await dueCounts()
-    expect([after.org - before.org, after.personal - before.personal]).toEqual([1, 1])
-    const total = (await db.query("select count(*)::int as n from affiliate_payouts where status='due'")).rows[0].n as number
-    expect(after.org + after.personal).toBe(total)
+    // The 待打款 figures split the table exactly as SQL does (and so as the two lists do), and
+    // this case's two due statements are in them, one on each side.
+    const due = await dueInQuietWindow()
+    expect(due.rest).toEqual(due.sql)
+    expect(due.rest.org).toBeGreaterThanOrEqual(1)
+    expect(due.rest.personal).toBeGreaterThanOrEqual(1)
   } finally {
     await removeStatements(made.rows.map((r) => r.id))
   }
