@@ -1,22 +1,24 @@
-import dynamic from 'next/dynamic'
+import type { ReactNode } from 'react'
+
 import { Button } from '@/core/ui/button'
 
-import { StatCard } from '../shell/admin-blocks'
-import { formatBeijing } from '../shell/format'
 import type { JobSupportActions } from '../support-ui'
+import { DetailTabPanel } from '../ui/detail-tabs'
 import type { UserDetailData } from '../users/detail-types'
 import { GraylumBlock, RequestsBlock, SameIpBlock, SubscriptionBlock } from './account-blocks'
 import { USERS_COPY as COPY } from './copy'
-import { UserCodesRow } from './user-codes-row'
+import { DETAIL_COPY } from './detail-copy'
+import { USER_TABS, type UserTab } from './dialog-url'
 import { PaymentsBlock } from './payments-block'
-import { BindPartnerButton } from './bind-partner-button'
-import { UserActions, type UserAdminActions } from './user-actions'
-import { LedgerTable } from './user-tables'
+import type { UserAdminActions } from './user-actions'
+import { UserChannels } from './user-channels'
+import { UserCodesRow } from './user-codes-row'
 import type { UserJobsLoader } from './use-user-jobs'
 import { UserJobsSection } from './user-jobs-section'
+import { NoteBlock, UserOverview } from './user-overview'
+import { LedgerTable } from './user-tables'
 
-// Keep the profile's focus scope mounted while its optional enrollment panel loads.
-const CreateMember = dynamic(() => import('@/core/affiliate/admin/client').then((m) => m.CreateMember), { loading: () => null })
+export const USER_TABS_PREFIX = 'user-detail'
 
 type Props = {
   data: UserDetailData
@@ -27,50 +29,71 @@ type Props = {
   // Another ledger page; null is the first.
   onCodesPage: (cursor: string | null) => void
   onLedgerPage: (cursor: string | null) => void
+  tab: UserTab
+  onTab: (tab: UserTab) => void
 }
 
-// The user detail dialog's body (T77; the old /admin/users/[id] page): both pools, membership,
-// the actions, recent jobs, payments, the account blocks (subscription, Graylum, same IP,
-// requests), the ledger.
-export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPage }: Props) {
-  const { user, jobs, ledger, extras } = data
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      {user.membership !== undefined && <CreateMember userId={user.id} member={user.membership} />}
-      {/* Two cards a row on a phone leave ~130px: the figures step down a size so dates stay on one line. */}
-      <div className="grid grid-cols-2 gap-3 max-sm:[&_p.font-mono]:text-lg md:grid-cols-4">
-        <StatCard title={COPY.detail.paid} value={String(user.credits)} />
-        <StatCard title={COPY.detail.free} value={String(user.freeCredits)} />
-        <StatCard title={COPY.detail.paidUntil} value={formatBeijing(user.paidUntil)?.slice(0, 10) ?? COPY.never} hint={formatBeijing(user.paidUntil) ?? undefined} />
-        <StatCard title={COPY.detail.registered} value={formatBeijing(user.createdAt)?.slice(0, 10) ?? COPY.never} />
-      </div>
-      <UserCodesRow history={extras.codeHistory} onPage={onCodesPage} />
-      <UserActions userId={user.id} banned={user.bannedAt !== null} balances={{ free: user.freeCredits, paid: user.credits }} actions={actions} />
-      <BindPartnerButton userId={user.id} banned={user.bannedAt !== null} referrer={user.referrer} actions={actions} />
-      <UserJobsSection userId={user.id} initial={jobs} load={support.history} actions={support.jobActions} highlight={support.focusJobId ?? undefined} />
-      <PaymentsBlock payments={extras.payments} stripeLive={support.stripeLive} />
-      <div className="grid gap-3 md:grid-cols-2">
+// The user detail dialog's body (T77; DESIGN §7.1 详情), one panel per tab: 概览, 出图记录,
+// 积分流水, 付款与订阅, 渠道与企业, 其他. Every panel stays mounted (hidden when not shown), so
+// the jobs filters and the ledger page survive a look at another tab.
+export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPage, tab, onTab }: Props) {
+  const { user, jobs, extras } = data
+  const panels: Record<UserTab, ReactNode> = {
+    overview: <UserOverview data={data} onTab={onTab} />,
+    jobs: <UserJobsSection userId={user.id} initial={jobs} load={support.history} actions={support.jobActions} highlight={support.focusJobId ?? undefined} />,
+    ledger: <LedgerSection data={data} onPage={onLedgerPage} />,
+    payments: (
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+        <PaymentsBlock payments={extras.payments} stripeLive={support.stripeLive} />
         <SubscriptionBlock subscription={extras.subscription} />
-        <GraylumBlock link={extras.graylum} />
-        <SameIpBlock signupIp={extras.signupIp} accounts={extras.sameIp} />
-        <RequestsBlock requests={extras.requests} />
       </div>
-      <section className="grid gap-2">
-        <h3 className="font-semibold">{COPY.detail.ledger}</h3>
-        <LedgerTable entries={ledger.items} />
-        <div className="flex gap-2">
-          {data.ledgerPaged ? (
-            <Button size="sm" variant="ghost" onClick={() => onLedgerPage(null)}>
-              {COPY.detail.firstPage}
-            </Button>
-          ) : null}
-          {ledger.nextCursor ? (
-            <Button size="sm" variant="ghost" onClick={() => onLedgerPage(ledger.nextCursor)}>
-              {COPY.detail.nextPage}
-            </Button>
-          ) : null}
+    ),
+    channels: <UserChannels data={data} actions={actions} />,
+    other: (
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <UserCodesRow history={extras.codeHistory} onPage={onCodesPage} />
+        <NoteBlock identity={extras.identity} />
+        <p className="text-sm">
+          <span className="text-muted-foreground">{DETAIL_COPY.other.refusals}　</span>
+          {COPY.refusalCount(extras.identityRefusals.total, extras.identityRefusals.last24h)}
+        </p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <SameIpBlock signupIp={extras.signupIp} accounts={extras.sameIp} />
+          <GraylumBlock link={extras.graylum} />
+          <RequestsBlock requests={extras.requests} />
         </div>
-      </section>
-    </div>
+      </div>
+    ),
+  }
+  return (
+    <>
+      {USER_TABS.map((id) => (
+        <DetailTabPanel key={id} id={id} active={tab === id} idPrefix={USER_TABS_PREFIX}>
+          {panels[id]}
+        </DetailTabPanel>
+      ))}
+    </>
+  )
+}
+
+function LedgerSection({ data, onPage }: { data: UserDetailData; onPage: (cursor: string | null) => void }) {
+  const { ledger } = data
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <h3 className="font-semibold">{COPY.detail.ledger}</h3>
+      <LedgerTable entries={ledger.items} />
+      <div className="flex gap-2">
+        {data.ledgerPaged ? (
+          <Button size="sm" variant="ghost" onClick={() => onPage(null)}>
+            {COPY.detail.firstPage}
+          </Button>
+        ) : null}
+        {ledger.nextCursor ? (
+          <Button size="sm" variant="ghost" onClick={() => onPage(ledger.nextCursor)}>
+            {COPY.detail.nextPage}
+          </Button>
+        ) : null}
+      </div>
+    </section>
   )
 }

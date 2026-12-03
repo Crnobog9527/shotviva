@@ -1,6 +1,7 @@
 'use client'
 
 import { XIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 
 import { accountLabel, formatAdminPhone } from '../users/label'
@@ -8,15 +9,15 @@ import type { UserDetailData } from '../users/detail-types'
 import { USER_TIERS, type UserTier } from '../users/list-types'
 import { RefusalFlag, TierBadge, UserStatus } from './badges'
 import { USERS_COPY } from './copy'
-import { ReferrerFacts } from './referrer'
 
 const COPY = USERS_COPY.dialog
 
 const asTier = (tier: string | null): UserTier => USER_TIERS.find((known) => known === tier) ?? 'free'
 
 // Who this is, in full (email, phone, id: only admins open this), with the plan and the status
-// beside the name. Stays put while the body scrolls.
-export function UserDialogHeader({ userId, data }: { userId: string; data: UserDetailData | undefined }) {
+// beside the name, and the most used actions under it. Stays put while the body scrolls; the
+// referrer and the refusal counts moved to 渠道与企业 and 其他.
+export function UserDialogHeader({ userId, data, actions }: { userId: string; data: UserDetailData | undefined; actions?: ReactNode }) {
   const user = data?.user
   return (
     <header className="flex items-start gap-3 border-b border-border px-4 pt-[max(env(safe-area-inset-top),12px)] pb-3 md:px-6 md:py-4">
@@ -32,10 +33,9 @@ export function UserDialogHeader({ userId, data }: { userId: string; data: UserD
             <Fact term={COPY.email} value={user ? (user.email ?? COPY.none) : '…'} />
             <Fact term={COPY.phone} value={user ? (formatAdminPhone(user.phone) ?? COPY.none) : '…'} />
             <Fact term={COPY.id} value={userId} />
-            <ReferrerFacts referrer={user?.referrer} />
-            <RefusalFact data={data} />
           </dl>
         </DialogPrimitive.Description>
+        {actions ? <div className="pt-1.5">{actions}</div> : null}
       </div>
       <DialogPrimitive.Close aria-label={COPY.close} className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
         <XIcon className="size-5" aria-hidden="true" />
@@ -54,15 +54,9 @@ function Fact({ term, value }: { term: string; value: string }) {
 }
 
 // Face-swap refusals (ARCHITECTURE §5.1a, T81): the red flag beside the status at three or more
-// in 24 hours, and the counts always in the facts line.
+// in 24 hours; the counts are on 其他.
 function HeaderRefusalFlag({ data }: { data: UserDetailData | undefined }) {
   if (!data) return null
   const { flagged, last24h } = data.extras.identityRefusals
   return <RefusalFlag flagged={flagged} last24h={last24h} />
-}
-
-function RefusalFact({ data }: { data: UserDetailData | undefined }) {
-  if (!data) return null
-  const { total, last24h } = data.extras.identityRefusals
-  return <Fact term={USERS_COPY.refusalFact} value={USERS_COPY.refusalCount(total, last24h)} />
 }

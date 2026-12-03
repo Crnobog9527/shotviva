@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { browserHistory, closeUser, openUser, ownsEntry, type HistoryPort } from './dialog-history'
-import { isPlainClick, withoutUser, withUser } from './dialog-url'
+import { browserHistory, closeUser, openUser, ownsEntry, selectUserTab, type HistoryPort } from './dialog-history'
+import { isPlainClick, userTabFrom, withoutUser, withUser, withUserTab } from './dialog-url'
 
 const ID = '3f2b8c1e-9a4d-4e7b-8c21-5d6f7a8b9c0d'
 const JOB = '0b6f3f0e-5d1c-4c47-9a49-6a3f6f8d2e11'
@@ -12,6 +12,21 @@ describe('user dialog address (T77)', () => {
     expect(withUser(`/admin/users?user=${JOB}&userJob=${JOB}`, ID)).toBe(`/admin/users?user=${ID}`)
     expect(withUser('/admin/jobs', ID, JOB)).toBe(`/admin/jobs?user=${ID}&userJob=${JOB}`)
     expect(withoutUser(`https://shotviva.com/admin/orders?user=${ID}&userJob=${JOB}&page=2#x`)).toBe('/admin/orders?page=2#x')
+  })
+
+  it('keeps the tab in ?utab=, the first tab without it', () => {
+    expect(userTabFrom('ledger', null)).toBe('ledger')
+    expect(userTabFrom(null, null)).toBe('overview')
+    expect(userTabFrom('nope', null)).toBe('overview')
+    // A lookup that landed on one job opens on 出图记录, where that job is highlighted.
+    expect(userTabFrom(null, JOB)).toBe('jobs')
+    expect(userTabFrom('overview', JOB)).toBe('overview')
+    expect(withUserTab(`/admin/users?user=${ID}`, 'payments', null)).toBe(`/admin/users?user=${ID}&utab=payments`)
+    expect(withUserTab(`/admin/users?user=${ID}&utab=payments`, 'overview', null)).toBe(`/admin/users?user=${ID}`)
+    expect(withUserTab(`/admin/users?user=${ID}&userJob=${JOB}`, 'overview', JOB)).toBe(`/admin/users?user=${ID}&userJob=${JOB}&utab=overview`)
+    // Another user, or closing, drops the tab.
+    expect(withUser(`/admin/users?user=${JOB}&utab=ledger`, ID)).toBe(`/admin/users?user=${ID}`)
+    expect(withoutUser(`/admin/users?q=a&user=${ID}&utab=ledger`)).toBe('/admin/users?q=a')
   })
 
   it('opens in place only on a plain left click', () => {
@@ -55,6 +70,15 @@ describe('user dialog history', () => {
     const { port, calls } = fakeHistory(`/admin/users?q=a&user=${ID}`)
     closeUser(port)
     expect(calls).toEqual(['replace /admin/users?q=a'])
+  })
+
+  it('switches tabs in place, so back still closes the dialog', () => {
+    const { port, calls, state } = fakeHistory('/admin/users')
+    openUser(port, ID)
+    selectUserTab(port, 'ledger', null)
+    expect(ownsEntry(state())).toBe(true)
+    closeUser(port)
+    expect(calls).toEqual([`push /admin/users?user=${ID}`, `replace /admin/users?user=${ID}&utab=ledger`, 'back'])
   })
 
   it('reads the real browser history', () => {
