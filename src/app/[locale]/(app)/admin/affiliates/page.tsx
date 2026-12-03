@@ -18,8 +18,10 @@ export default async function AffiliatesPage({ searchParams }: PageProps<'/[loca
   if (!parsed.success) notFound()
   // The grant sheets moved to 企业客户 › 月度发放单 (Owner 2026-12-03); old links keep their filters.
   if (parsed.data.tab === 'promo') redirect(affiliateAdminHref(parsed.data, promoPath))
+  // 结算单 here lists personal members only; the enterprise ones are 企业客户 › 企业结算单.
+  const filters = parsed.data.tab === 'payouts' ? { ...parsed.data, scope: 'personal' as const } : parsed.data
   const enabled = await isAffiliateEnabled()
   const master = <AffiliateSwitchCard enabled={enabled} save={saveAffiliateSwitchAction} />
   if (!enabled) return <AdminPage title={COPY.title}>{master}</AdminPage>
-  return <AffiliateAdminView db={createAdminSupabase()} filters={parsed.data} action={saveAffiliate} actor={admin.id} latestTerms={latestAffiliateTermsVersion()} master={master} />
+  return <AffiliateAdminView db={createAdminSupabase()} filters={filters} action={saveAffiliate} actor={admin.id} latestTerms={latestAffiliateTermsVersion()} master={master} />
 }

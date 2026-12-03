@@ -3,7 +3,7 @@ import type { Client } from 'pg'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { exportCsv } from '@/core/affiliate/admin/export'
 import { dossier } from '@/core/affiliate/admin/dossier-read'
-import { commissions, payouts, referred } from '@/core/affiliate/admin/read'
+import { commissions, orgAccounts, payouts, referred } from '@/core/affiliate/admin/read'
 import { readReferrerDetail } from '@/core/admin/users/referrer'
 import { findUser, overview } from '@/core/affiliate/admin/summary'
 import { connectAdmin, createUser } from './helpers'
@@ -96,4 +96,28 @@ it('exports actual paid cents separately from the generated amount and preserves
     (await exportCsv(api, { tab: 'payouts', affiliate: owner, period })).text()
   expect(await csvForPeriod('2001-01-01')).toContain('"16.45","","1.49","14.96","0.00","14.96","","已付款"')
   expect(await csvForPeriod('2001-02-01')).toContain('"5.47","","0.00","5.47","0.00","5.47","","已付款"')
+})
+
+// Owner 2026-12-03: statements are listed in two places, enterprise accounts under 企业客户 and
+// personal ones under 联盟营销. An account is an enterprise one when affiliates.org_id is set
+// (admin_org_create with the affiliate switch on makes it, as in affiliate-org-payout-min).
+it('splits statements into org accounts and personal ones, and narrows org ones by org name', async () => {
+  const api = serviceSupabase()
+  const orgOwner = await createUser(db)
+  const name = 'QA Scope ' + randomUUID().slice(0, 8)
+  try {
+    await db.query('select admin_org_create($1,$2)', [actor, { owner_user_id: orgOwner, name, affiliate_enabled: true }])
+    const org = (await db.query('select id from orgs where owner_user_id=$1', [orgOwner])).rows[0].id as string
+    await db.query("insert into affiliate_payouts(affiliate_user_id,period,amount,status,payout_snapshot) values ($1,current_date,30000,'due','{}'::jsonb)", [orgOwner])
+    const ours = (rows: { affiliate_user_id: string }[]) => rows.map((r) => r.affiliate_user_id).filter((id) => id === owner || id === orgOwner)
+    expect(ours((await payouts(api, { tab: 'payouts', scope: 'org', q: name })).items)).toEqual([orgOwner])
+    expect((await payouts(api, { tab: 'payouts', scope: 'org', q: name + '-none' })).items).toEqual([])
+    expect(ours((await payouts(api, { tab: 'payouts', scope: 'personal', affiliate: owner })).items)).toEqual([owner])
+    expect((await payouts(api, { tab: 'payouts', scope: 'personal', affiliate: orgOwner })).items).toEqual([])
+    expect(ours((await payouts(api, { tab: 'payouts', affiliate: orgOwner })).items)).toEqual([orgOwner])
+    expect((await orgAccounts(api, name)).map((a) => [a.userId, a.orgId, a.name])).toEqual([[orgOwner, org, name]])
+  } finally {
+    await db.query('delete from orgs where owner_user_id=$1', [orgOwner])
+    await db.query('delete from auth.users where id=$1', [orgOwner])
+  }
 })
