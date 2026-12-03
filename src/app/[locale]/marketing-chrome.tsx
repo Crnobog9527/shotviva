@@ -25,7 +25,7 @@ async function translatedPaths(): Promise<string[]> {
 type NavText = Awaited<ReturnType<typeof getTranslations<'marketing.nav'>>>
 
 // The Use Cases list, one source for the top bar and the phone row so the two never drift.
-function menuLinksOfUseCases(t: NavText, locale: Locale, blog: { label: string; show: boolean }): NavMenuLink[] {
+function menuLinksOfUseCases(t: NavText, locale: Locale): NavMenuLink[] {
   return [
     { href: '/ai-restaurant-menu', label: t('useCaseMenu') },
     { href: '/commercial-photography', label: t('useCaseCommercial') },
@@ -34,14 +34,12 @@ function menuLinksOfUseCases(t: NavText, locale: Locale, blog: { label: string; 
     ...(locale === 'en' ? [{ href: '/transparent-background' as const, label: t('useCaseTransparent') }] : []),
     // Both languages since 2026-12-03 (Owner: en and zh ship together).
     { href: '/hospitality-photography', label: t('useCaseHospitality') },
-    // The blog, once this language has a published post (the footer's rule): /zh/blog is a 404 without one.
-    ...(blog.show ? [{ href: '/blog' as const, label: blog.label }] : []),
   ]
 }
 
 // The marketing top bar (DESIGN §6.9 item 4, design/comps-v3-b/home.html): wordmark, then
 // Use Cases (the three landing pages, SEO launch handbook G5) · Templates (the home template section; v1 has no /templates page) ·
-// Request a template (/template-requests, only while the wishlist is open; Owner 2026-11-25) · Pricing · the globe ·
+// Request a template (/template-requests, only while the wishlist is open; Owner 2026-11-25) · Blog (once a post exists) · Pricing · the globe ·
 // Log in · Start free (signed in: Open app · account), phones keep the globe and Log in (or
 // Open app · account). Shared by the marketing layout and
 // the 404 pages, which render outside it. `locale` is explicit for the global 404.
@@ -68,7 +66,7 @@ export async function MarketingHeader({ locale, homeOnly = false }: { locale: Lo
         <nav aria-label={t('label')} className="mk-nav">
           <NavMenu
             label={t('useCases')}
-            links={menuLinksOfUseCases(t, locale, blog)}
+            links={menuLinksOfUseCases(t, locale)}
           />
           <Link href="/#templates" className="mk-nl">
             {t('templates')}
@@ -85,6 +83,12 @@ export async function MarketingHeader({ locale, homeOnly = false }: { locale: Lo
                 {t('requestTemplate')}
               </NavLink>
             </Suspense>
+          ) : null}
+          {/* The blog is its own item (Owner 2026-12-03), once this language has a published post (the footer's rule): /zh/blog is a 404 without one. */}
+          {blog.show ? (
+            <Link href="/blog" className="mk-nl">
+              {blog.label}
+            </Link>
           ) : null}
           {/* aria-current on /pricing; until the path resolves, the plain link. */}
           <Suspense
@@ -114,18 +118,23 @@ export async function MarketingHeader({ locale, homeOnly = false }: { locale: Lo
 // Phones (Owner 2026-11-24): the top bar has room for the globe and Log in alone, and the rules
 // forbid a hamburger, so the pages sit in one row under it, in the desktop bar's order and with
 // its Use Cases list (Owner 2026-11-25): Use Cases ▾ · Templates · Request a template (while the
-// wishlist is open) · Pricing. Tablets (768–1023px) keep the row only for what their bar has no
+// wishlist is open) · Blog (once a post exists) · Pricing. Tablets (768–1023px) keep the row only for what their bar has no
 // room for; the rest is hidden there (mk-mnav-dup). Not sticky: it scrolls away with the page.
 async function PhoneNav({ locale, wishlistOpen, blog }: { locale: Locale; wishlistOpen: boolean; blog: { label: string; show: boolean } }) {
   const t = await getTranslations({ locale, namespace: 'marketing.nav' })
   // Without Request a template a tablet row has nothing its bar lacks: phones only then (mk-mnav-phone).
   return (
     <nav aria-label={t('phoneLabel')} className={wishlistOpen ? 'mk-mnav mk-w' : 'mk-mnav mk-mnav-phone mk-w'}>
-      <NavMenu label={t('useCases')} links={menuLinksOfUseCases(t, locale, blog)} variant="row" className="mk-mnav-dup" />
+      <NavMenu label={t('useCases')} links={menuLinksOfUseCases(t, locale)} variant="row" className="mk-mnav-dup" />
       <Link href="/#templates" className="mk-mnav-dup">
         {t('templates')}
       </Link>
       {wishlistOpen ? <RowRequestLink short={t('requestTemplateShort')} full={t('requestTemplate')} /> : null}
+      {blog.show ? (
+        <Link href="/blog" className="mk-mnav-dup">
+          {blog.label}
+        </Link>
+      ) : null}
       <Link href="/pricing" className="mk-mnav-dup">
         {t('pricing')}
       </Link>
