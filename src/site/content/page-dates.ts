@@ -18,10 +18,11 @@ export const PAGE_LASTMOD: Readonly<Record<string, string>> = {
   '/privacy': LAST_UPDATED,
   '/refund-policy': LAST_UPDATED,
   '/acceptable-use': LAST_UPDATED,
-  '/zh': '2026-11-24',
+  '/zh': '2026-12-03',
   '/zh/image-to-image-generator': '2026-11-24',
   '/zh/commercial-photography': '2026-11-24',
   '/zh/ai-restaurant-menu': '2026-11-24',
+  '/zh/hospitality-photography': '2026-12-03',
   '/zh/pricing': '2026-11-24',
   '/zh/template-requests': '2026-11-24',
 }

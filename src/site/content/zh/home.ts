@@ -142,6 +142,7 @@ const copy = {
     { href: '/ai-restaurant-menu', anchor: 'AI菜单配图', note: '餐厅用手机拍的菜品照，直接做成菜单和外卖平台配图。' },
     { href: '/commercial-photography', anchor: '商业产品摄影', note: '网店卖家无需聘请摄影师，也能做出专业级商品图。' },
     { href: '/image-to-image-generator', anchor: '图生图在线工具', note: '看看图生图如何处理菜品、商品、房间和宠物照片。' },
+    { href: '/hospitality-photography', anchor: '酒店民宿拍摄', note: '酒店、民宿和房东用手机拍的客房、大堂和泳池，做成房源图。' },
     { href: '/pricing', anchor: `${brand} 价格`, note: '月付、年付套餐和一次性积分包，价格一目了然。' },
   ],
   headings: {
