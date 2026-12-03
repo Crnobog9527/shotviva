@@ -49,9 +49,10 @@ function saleCheck(template: AdminTemplate): Draft {
 
 function activeCheck(template: AdminTemplate, floors: ProviderFloors): Draft {
   if (template.isActive) return done()
-  const blockers = publishBlockers({ ...template, hasPrompt: template.prompt !== null, providerId: template.prompt?.providerId }, floors)
-  // The sale switch has its own line above; every other refusal is said here once.
-  const others = blockers.filter((blocker) => blocker !== 'retired')
+  // Asked as if sale were open: the server stops at a closed sale before it looks at anything
+  // else, which would hide a missing prompt or name until sale is turned on. The closed sale has
+  // its own line above.
+  const others = publishBlockers({ ...template, saleEnabled: true, hasPrompt: template.prompt !== null, providerId: template.prompt?.providerId }, floors)
   return todo(others.length > 0 ? `${copy.publishRefused(describeBlockers(others))}${copy.todoText.active}` : copy.todoText.active, { kind: 'list' })
 }
 

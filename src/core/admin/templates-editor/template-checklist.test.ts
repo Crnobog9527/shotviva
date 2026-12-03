@@ -38,10 +38,13 @@ describe('templateChecklist', () => {
     expect(state(live, 'featured').text).toContain('可选')
   })
 
-  it('says why a publish would be refused, and leaves the closed sale to its own line', () => {
-    expect(state({ ...base, saleEnabled: true, prompt: null } as AdminTemplate, 'active').text).toContain('缺提示词')
-    // The server stops at the closed sale before it looks at anything else.
-    expect(state({ ...base, saleEnabled: false, prompt: null } as AdminTemplate, 'active').text).not.toContain('当前目录未开放')
+  it('lists what would refuse a publish even while the sale is closed, without naming the sale twice', () => {
+    for (const saleEnabled of [true, false]) {
+      const text = state({ ...base, saleEnabled, prompt: null } as AdminTemplate, 'active').text
+      expect(text).toContain('缺提示词')
+      expect(text).not.toContain('当前目录未开放')
+    }
+    expect(state({ ...base, saleEnabled: false }, 'active').text).not.toContain('被拒绝')
   })
 
   it('judges the cover by the same rule as publishing, and not at all for partner-only rows', () => {
