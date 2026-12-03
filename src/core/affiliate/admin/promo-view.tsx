@@ -13,9 +13,9 @@ import { PromoTable } from './promo-table/promo-table'
 import type { BatchAction, PromoRow } from './promo-table/types'
 import { currentPeriod, promoTopups, topupsOf, type PromoTopup } from './promo-topup-read'
 import { PromoTopups } from './promo-topups-view'
-import { href } from './query'
+import { href, promoPath } from './query'
 
-// The 免费推广积分 tab (ARCHITECTURE §6.5 渠道商推广积分): the pending notice, "generate now", the
+// 企业客户 › 月度发放单 (ARCHITECTURE §6.5 渠道商推广积分; under 联盟营销 until 2026-12-03): the pending notice, "generate now", the
 // monthly sheets as a filtered table with batch confirm / void, the ad-hoc top-ups per partner and
 // the channel partner switch per org.
 
@@ -93,7 +93,7 @@ export async function PromoView({ db, action, filters, batch }: PromoViewProps) 
         {waiting > 0 && (
           <p role="status" className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm font-medium">
             {P.pendingNotice(waiting)}{' '}
-            <Link className="text-primary underline-offset-4 hover:underline" href={href({ tab: 'promo', month: 'all', sheet: 'pending' })}>{B.pendingLink}</Link>
+            <Link className="text-primary underline-offset-4 hover:underline" href={href({ tab: 'promo', month: 'all', sheet: 'pending' }, promoPath)}>{B.pendingLink}</Link>
           </p>
         )}
         <MutationForm action={action} operation="promoRun" label={P.runNow}>

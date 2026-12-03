@@ -1,6 +1,6 @@
 // /admin overview copy (DESIGN §7: Chinese only, kept out of site/messages).
 export const OVERVIEW_COPY = {
-  title: '概览',
+  title: '工作台',
   timezone: '按北京时间统计，每次打开页面实时计算。',
   windows: { today: '今日', '7d': '近 7 天', period: (days: number) => `近 ${days} 天` },
   cards: {

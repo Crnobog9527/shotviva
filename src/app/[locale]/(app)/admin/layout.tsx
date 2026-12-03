@@ -54,7 +54,8 @@ async function galleryCount(): Promise<number> {
   }
 }
 
-// Promotion grant sheets waiting for a confirm beside 「联盟营销」 (ARCHITECTURE §6.5), the same way.
+// Promotion grant sheets waiting for a confirm beside 「企业客户」, where they are confirmed
+// (ARCHITECTURE §6.5; under 联盟营销 until 2026-12-03), the same way.
 async function promoCount(): Promise<number> {
   try {
     return await pendingPromoCount(createAdminSupabase())
@@ -78,10 +79,10 @@ export default async function AdminLayout({ children }: LayoutProps<'/[locale]/a
     ticketCount(), inquiryCount(), galleryCount(), isWishlistEnabled(site), isAffiliateEnabled(), promoCount(),
   ])
   const flags = { wishlist, affiliate, gallery: siteHasGallery(site) }
-  // The count is only shown with the entry (hidden while the program is off).
-  const affiliates = affiliate ? promo : 0
+  // No sheet can be confirmed while the program is off, so the number goes with it.
+  const orgs = affiliate ? promo : 0
   return (
-    <AdminShell items={adminNavItems(flags, { tickets, inquiries, gallery, affiliates })} email={admin.email}>
+    <AdminShell items={adminNavItems(flags, { tickets, inquiries, gallery, orgs })} email={admin.email}>
       {children}
       <Suspense fallback={null}>
         <UserDialogHost actions={userDialogActions} stripeLive={serverEnv().VERCEL_ENV === 'production'} />
