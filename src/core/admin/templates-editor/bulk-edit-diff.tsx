@@ -1,7 +1,7 @@
 'use client'
 
 import type { BulkPriceRow, BulkPriceTier } from '../templates/bulk-edit-rules'
-import { bulkEditCopy as COPY } from './copy'
+import { bulkDiffCopy as COPY } from './bulk-diff-copy'
 
 const TIER = { '1k': '1K', '2k': '2K', '4k': '4K' } as const
 const num = (value: number | null) => (value === null ? COPY.noPrice : String(value))
