@@ -14,6 +14,7 @@ import { viewWorkAction } from '../../jobs/actions'
 import { bindPartnerAction, userReferrerAction } from '../../users/actions'
 import { addMemberAction, saveSignupBonusAction, searchUsersAction } from '../actions'
 import { CreditsTab } from './credits-tab'
+import { EarningsTab } from './earnings-tab'
 import { SettingsTab } from './settings-tab'
 
 export const instant = false
@@ -77,6 +78,8 @@ async function TabBody({ tab, db, detail, workFilters, page }: { tab: OrgDetailT
       return <PromoTab db={db} detail={detail} page={page} />
     case 'credits':
       return <CreditsTab db={db} detail={detail} />
+    case 'earnings':
+      return <EarningsTab db={db} detail={detail} />
     case 'works': {
       const works = await listOrgWorks(db, org.id, workFilters)
       const members = detail.members.map((m) => ({ userId: m.userId, label: m.account ?? m.userId.slice(0, 8) }))
