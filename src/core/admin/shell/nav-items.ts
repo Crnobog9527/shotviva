@@ -44,6 +44,8 @@ const ITEMS: readonly { key: AdminNavKey; group: AdminNavGroupKey; href: `/admin
   { key: 'blog', group: 'content', href: '/admin/blog' },
   // T29 (ARCHITECTURE §6.2 新功能抢先用).
   { key: 'features', group: 'system', href: '/admin/features' },
+  // The audit log's page (DESIGN §7.1.6): who did what, when.
+  { key: 'audit', group: 'system', href: '/admin/audit' },
   // Free works' tracking mark read back (ARCHITECTURE §6.2, 2026-11-22).
   { key: 'trace', group: 'system', href: '/admin/trace' },
   // A/B experiments (ARCHITECTURE §16.5); not in use yet, so last.

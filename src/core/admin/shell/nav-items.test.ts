@@ -24,6 +24,7 @@ const ORDER = [
   'announcements',
   'blog',
   'features',
+  'audit',
   'trace',
   'experiments',
 ]
@@ -32,6 +33,12 @@ describe('admin nav', () => {
   it('lists the pages by daily work and drops the review entry while the wishlist is off (Owner 2026-12-03)', () => {
     expect(adminNavItems({ wishlist: true }).map((item) => item.key)).toEqual(ORDER)
     expect(adminNavItems({ wishlist: false }).map((item) => item.key)).not.toContain('requests')
+  })
+
+  it('lists 操作记录 under 系统, after 功能开关 (Owner 2026-12-03)', () => {
+    const items = adminNavItems({ wishlist: false })
+    expect(items.find((item) => item.key === 'audit')).toMatchObject({ href: '/admin/audit', label: '操作记录', group: 'system' })
+    expect(currentItem('/admin/audit', items)?.key).toBe('audit')
   })
 
   it('gives 可疑注册 its own entry under 用户 (Owner 2026-12-03)', () => {

@@ -17,7 +17,7 @@ describe('admin nav groups (Owner 2026-12-03)', () => {
       ['content', true],
       ['system', true],
     ])
-    expect(groups.flatMap((group) => group.items)).toHaveLength(24)
+    expect(groups.flatMap((group) => group.items)).toHaveLength(25)
   })
 
   it('puts every entry in exactly one group', () => {
