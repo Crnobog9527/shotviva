@@ -11,6 +11,7 @@ import { useZoomGestures } from './use-zoom-gestures'
 type Props = { trigger: HTMLElement; labels: ZoomLabels; onClose(): void }
 
 // A native modal <dialog>: the page under it is inert, Tab stays inside, Esc asks it to close.
+// Opening it focuses its first control: the pressed switch for the photo on screen, else ✕.
 const DIALOG = { width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 0, background: 'rgb(0 0 0 / 0.92)', color: '#fff', overscrollBehavior: 'contain' } as const
 const FRAME = {
   display: 'flex',
