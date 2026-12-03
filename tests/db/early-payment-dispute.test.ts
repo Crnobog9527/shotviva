@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Client } from 'pg'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { loadTodoCounts } from '@/core/admin/overview/todo'
-import { TodoStrip } from '@/core/admin/overview/todo-strip'
+import { buildTodayItems, QUIET_TODAY } from '@/core/admin/overview/today'
 import { serviceSupabase } from './supabase-env'
 import { commission, dispute, row, setupAffiliate } from './affiliate-fixtures'
 import { connectAdmin, ledgerOf, profileOf } from './helpers'
@@ -88,8 +86,8 @@ it('commits a failed repair, counts it once on the admin overview and clears the
   await retry()
   const counts = await loadTodoCounts(client)
   expect(counts.unresolvedDisputeLinks).toBe(Number(baseline) + 1)
-  const html = renderToStaticMarkup(createElement(TodoStrip, { todo: counts, wishlist: false }))
-  expect(html).toMatch(new RegExp('待处理的争议回填异常</p><p[^>]*>' + counts.unresolvedDisputeLinks + '</p>'))
+  const item = buildTodayItems({ ...QUIET_TODAY, disputeLinkIssues: counts.unresolvedDisputeLinks }).find((i) => i.key === 'dispute-links')
+  expect(item?.count).toBe(counts.unresolvedDisputeLinks)
   await db.query('update payment_disputes set closed_at=null where stripe_dispute_id=$1', [id])
   await retry()
   expect((await readDispute(id)).payment_id).toBe(payment)

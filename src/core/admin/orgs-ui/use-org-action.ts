@@ -19,5 +19,6 @@ export function useOrgAction() {
       if (result.ok) onSuccess?.(result)
     })
   }
-  return { pending, outcome, run }
+  const clear = () => setOutcome(null)
+  return { pending, outcome, run, clear }
 }

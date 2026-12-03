@@ -4,9 +4,9 @@
 export const ORG_DETAIL_TABS = [
   { key: 'overview', label: '概览' },
   { key: 'members', label: '成员' },
-  { key: 'promo', label: '推广名单' },
-  { key: 'credits', label: '积分与到账' },
-  { key: 'works', label: '企业作品' },
+  { key: 'promo', label: '客户发展' },
+  { key: 'credits', label: '积分' },
+  { key: 'works', label: '作品' },
   { key: 'settings', label: '设置' },
 ] as const
 
