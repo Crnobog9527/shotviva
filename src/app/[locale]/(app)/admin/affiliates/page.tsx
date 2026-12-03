@@ -1,11 +1,11 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { AdminPage } from '@/core/admin'
-import { AffiliateAdminView, COPY, parseFilters } from '@/core/affiliate/admin'
+import { affiliateAdminHref, AffiliateAdminView, COPY, parseFilters, promoPath } from '@/core/affiliate/admin'
 import { isAffiliateEnabled } from '@/core/affiliate/feature'
 import { AffiliateSwitchCard } from '@/core/affiliate/switch-card'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { latestAffiliateTermsVersion } from '@/site/content/affiliate-terms'
-import { batchPromoAction, saveAffiliate, saveAffiliateSwitchAction } from './actions'
+import { saveAffiliate, saveAffiliateSwitchAction } from './actions'
 
 export const instant = false
 export const metadata = { title: COPY.title }
@@ -16,8 +16,10 @@ export default async function AffiliatesPage({ searchParams }: PageProps<'/[loca
   const admin = await requireAdmin()
   const parsed = parseFilters(await searchParams)
   if (!parsed.success) notFound()
+  // The grant sheets moved to 企业客户 › 月度发放单 (Owner 2026-12-03); old links keep their filters.
+  if (parsed.data.tab === 'promo') redirect(affiliateAdminHref(parsed.data, promoPath))
   const enabled = await isAffiliateEnabled()
   const master = <AffiliateSwitchCard enabled={enabled} save={saveAffiliateSwitchAction} />
   if (!enabled) return <AdminPage title={COPY.title}>{master}</AdminPage>
-  return <AffiliateAdminView db={createAdminSupabase()} filters={parsed.data} action={saveAffiliate} promoBatch={batchPromoAction} actor={admin.id} latestTerms={latestAffiliateTermsVersion()} master={master} />
+  return <AffiliateAdminView db={createAdminSupabase()} filters={parsed.data} action={saveAffiliate} actor={admin.id} latestTerms={latestAffiliateTermsVersion()} master={master} />
 }

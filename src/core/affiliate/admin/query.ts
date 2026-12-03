@@ -31,6 +31,9 @@ const filter = z
 export const parseFilters = (input: unknown) => filter.safeParse(input)
 export type Filters = z.infer<typeof filter>
 export const adminPath = '/admin/affiliates'
+// The promotion grant sheets live under 企业客户 (Owner 2026-12-03): only orgs receive them, so the
+// tab moved there. The `tab=promo` key and every filter key are unchanged.
+export const promoPath = '/admin/orgs'
 export function href(query: Filters, base = adminPath) {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) if (value) search.set(key, value)
