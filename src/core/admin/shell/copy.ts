@@ -44,8 +44,8 @@ export const SHELL_COPY = {
   // The sidebar's groups (Owner 2026-12-03): the daily four stay open, the rest fold away.
   groups: {
     workbench: '工作台',
-    users: '用户',
-    orgs: '企业客户',
+    users: '用户管理',
+    orgs: '企业业务',
     templates: '模板',
     finance: '财务',
     promo: '推广',
