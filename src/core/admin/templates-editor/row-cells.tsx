@@ -1,6 +1,7 @@
 'use client'
 
 import { CopyPlus } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { effectiveStillCover } from '@/core/templates/client'
 import { Button } from '@/core/ui/button'
@@ -21,7 +22,7 @@ export const stickyActionsClass =
 
 // Thumbnail, Chinese name, then the id: long ids end in an ellipsis, the whole id is in the
 // tooltip and a press copies it.
-export function NameCell({ template }: { template: AdminTemplate }) {
+export function NameCell({ template, mark }: { template: AdminTemplate; mark?: ReactNode }) {
   const name = template.translations.zh?.name?.trim() || template.name
   return (
     <TableCell>
@@ -34,6 +35,7 @@ export function NameCell({ template }: { template: AdminTemplate }) {
           <CopyText value={template.id} label={rowCopy.copyId} copied={rowCopy.copied} className="text-muted-foreground max-w-full text-xs">
             <span className="block truncate" title={template.id}>{template.id}</span>
           </CopyText>
+          {mark}
         </div>
       </div>
     </TableCell>
