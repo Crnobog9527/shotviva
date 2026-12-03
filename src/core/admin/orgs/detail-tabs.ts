@@ -9,6 +9,7 @@ export const ORG_DETAIL_TABS = [
   { key: 'earnings', label: '佣金与结算' },
   { key: 'works', label: '作品' },
   { key: 'settings', label: '设置' },
+  { key: 'audit', label: '操作记录' },
 ] as const
 
 export type OrgDetailTab = (typeof ORG_DETAIL_TABS)[number]['key']
