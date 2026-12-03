@@ -66,7 +66,6 @@ export function ZoomPicture({ item, drop }: { item: ZoomItem; drop: number }) {
     background: item.thumb ? `center / contain no-repeat url("${item.thumb}") #fff` : '#fff',
     translate: drop ? `0 ${drop}px` : undefined,
     opacity: drop ? Math.max(0.4, 1 - drop / 400) : undefined,
-    touchAction: 'pinch-zoom',
     userSelect: 'none',
   } as const
   return (

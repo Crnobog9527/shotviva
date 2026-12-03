@@ -11,7 +11,8 @@ import { useZoomGestures } from './use-zoom-gestures'
 type Props = { trigger: HTMLElement; labels: ZoomLabels; onClose(): void }
 
 // A native modal <dialog>: the page under it is inert, Tab stays inside, Esc asks it to close.
-// Opening it focuses its first control: the pressed switch for the photo on screen, else ✕.
+// Opening it focuses the switch of the photo on screen (showModal alone would focus the first
+// switch, whichever photo was opened), or ✕ when there is no switch.
 const DIALOG = { width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 0, background: 'rgb(0 0 0 / 0.92)', color: '#fff', overscrollBehavior: 'contain' } as const
 const FRAME = {
   display: 'flex',
@@ -19,8 +20,11 @@ const FRAME = {
   gap: 12,
   height: '100%',
   padding: 'max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))',
-  touchAction: 'pinch-zoom',
 } as const
+// At the page's own scale the view reads one finger itself (swipe, pull: use-zoom-gestures.ts)
+// and leaves only the pinch to the browser; pinched in, one finger pans the enlarged photo.
+const TOUCH = { touchAction: 'pinch-zoom' } as const
+const TOUCH_ZOOMED = { touchAction: 'pan-x pan-y pinch-zoom' } as const
 const BAR = { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 } as const
 const STAGE = { flex: 1, minHeight: 0, display: 'grid', placeItems: 'center' } as const
 const CAPTION = { maxWidth: '72ch', margin: '0 auto', textAlign: 'center', font: '400 14px/1.4 var(--font-sans)', color: 'rgb(255 255 255 / 0.78)' } as const
@@ -65,6 +69,7 @@ export function CaseZoomView({ trigger, labels, onClose }: Props) {
   useEffect(() => {
     const node = dialog.current
     node?.showModal()
+    node?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
     return () => {
       left.current = true
       if (node?.open) node.close()
@@ -80,7 +85,7 @@ export function CaseZoomView({ trigger, labels, onClose }: Props) {
   if (!item) return null
   return (
     <dialog ref={dialog} aria-labelledby={titleId} style={DIALOG} onClose={leave} onKeyDown={onKeyDown} onClick={onClick}>
-      <div {...BACKDROP} style={FRAME} {...gestures.handlers}>
+      <div {...BACKDROP} style={{ ...FRAME, ...(gestures.zoomed ? TOUCH_ZOOMED : TOUCH) }} {...gestures.handlers}>
         <h2 id={titleId} className="sr-only">
           {labels.title}
         </h2>

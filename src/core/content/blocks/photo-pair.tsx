@@ -36,6 +36,11 @@ type Props = {
 // an in-viewport image's priority after layout).
 const afterLoading = (preload: boolean) => (preload ? ({ loading: 'eager', fetchPriority: 'low' } as const) : ({ loading: 'lazy' } as const))
 
+// A plate's `sizes`: in a case the photo is drawn cover in its 4:5 frame, so a wide photo is
+// drawn wider than the frame (coverSizes); a showcase (a template card) fits it inside instead
+// (object-fit: contain), so the frame's own width is the drawn width.
+const plateSizes = (sizes: string, image: ImageRef, showcase: boolean) => (showcase ? sizes : coverSizes(sizes, image))
+
 // The phone-photo half on its own, also used by the hero's rotating scenes (hero-scenes.tsx).
 // In the hero (`preload`) a picture with a first frame draws that small copy from the document
 // itself, under the full picture: the plate is filled at the first paint instead of one request
@@ -49,7 +54,7 @@ export function BeforePane({ image, preload, sizes, showcase = false, zoom }: { 
       {showcase ? <CoverFill /> : null}
       {/* eslint-disable-next-line @next/next/no-img-element -- a data: URI, nothing for next/image to resize */}
       {preload && image.firstFrame ? <img className="mk-ff" src={image.firstFrame} width={image.width} height={image.height} alt="" aria-hidden decoding="sync" /> : null}
-      <Image className="mk-b" src={image.src} alt={image.alt} width={image.width} height={image.height} sizes={coverSizes(sizes, image)} preload={preload} loading={preload ? undefined : 'lazy'} />
+      <Image className="mk-b" src={image.src} alt={image.alt} width={image.width} height={image.height} sizes={plateSizes(sizes, image, showcase)} preload={preload} loading={preload ? undefined : 'lazy'} />
       {zoom ? <ZoomButton image={image} label={zoom} /> : null}
     </span>
   )
@@ -59,7 +64,7 @@ type AfterProps = { after: ImageRef; sizes: string; preload: boolean; showcase: 
 
 // The AI result. In a showcase the plate is fitted to its frame over a blurred fill of itself.
 function AfterImage({ after, sizes, preload, showcase, alt }: AfterProps) {
-  const plate = <WhiteGroundImage className="mk-a" src={after.src} alt={alt} width={after.width} height={after.height} sizes={showcase ? sizes : coverSizes(sizes, after)} fitPlate={showcase || undefined} {...afterLoading(preload)} />
+  const plate = <WhiteGroundImage className="mk-a" src={after.src} alt={alt} width={after.width} height={after.height} sizes={plateSizes(sizes, after, showcase)} fitPlate={showcase || undefined} {...afterLoading(preload)} />
   if (!showcase) return plate
   return (
     <span className="mk-result">
@@ -76,7 +81,7 @@ function ResultPane({ before, after, sizes, preload, showcase, alt, zoom }: Resu
   return (
     <span className="mk-pane">
       {showcase ? <CoverFill /> : null}
-      <Image className="mk-ph" src={before.src} alt="" aria-hidden width={before.width} height={before.height} sizes={coverSizes(sizes, before)} loading="lazy" />
+      <Image className="mk-ph" src={before.src} alt="" aria-hidden width={before.width} height={before.height} sizes={plateSizes(sizes, before, showcase)} loading="lazy" />
       <AfterImage after={after} sizes={sizes} preload={preload} showcase={showcase} alt={alt} />
       <span className="mk-ws" aria-hidden />
       {zoom ? <ZoomButton image={after} label={zoom} /> : null}

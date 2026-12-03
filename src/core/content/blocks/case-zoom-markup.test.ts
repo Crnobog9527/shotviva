@@ -64,4 +64,10 @@ describe('case photo sizes', () => {
     const tall = render(createElement(PhotoPair, { before: dish, after: dish, sizes }))
     expect(tall).toContain(`sizes="${sizes}"`)
   })
+
+  it('asks for a template card’s (showcase) photos at the card’s width: they are fitted, not cropped', () => {
+    const card = render(createElement(PhotoPair, { before: room, after: result, sizes, showcase: true }))
+    expect(card).not.toContain('111vw')
+    expect(card.match(/sizes="([^"]*)"/g)?.every((attribute) => attribute === `sizes="${sizes}"`)).toBe(true)
+  })
 })
