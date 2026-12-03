@@ -5,6 +5,15 @@ export const SHELL_COPY = {
   backToSite: '回到网站',
   signedInAs: '当前账号',
   menu: '切换页面',
+  // The admin's own loading and error pages (DESIGN §7.1.8).
+  loading: '正在读取…',
+  error: {
+    title: '这一页没读出来',
+    body: '数据没有被改动。可以直接重试；如果一直不行，把下面的编号发给开发。',
+    retry: '重试',
+    home: '回到工作台',
+    digest: '错误编号',
+  },
   nav: {
     overview: '概览',
     analytics: '流量与转化',
