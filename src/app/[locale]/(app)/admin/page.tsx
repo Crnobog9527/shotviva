@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { AdminPage, BusinessBand, OVERVIEW_COPY, TodayBand } from '@/core/admin'
+import { AdminPage, BusinessBand, OVERVIEW_COPY, parseRange, TodayBand, TrafficBand } from '@/core/admin'
 import { requireAdmin } from '@/core/auth'
 import { siteHasGallery } from '@/core/gallery'
 import { isWishlistEnabled } from '@/core/wishlist'
@@ -18,8 +18,9 @@ function BandSkeleton({ rows }: { rows: number }) {
   return <div aria-hidden className="grid animate-pulse gap-3">{Array.from({ length: rows }, (_, i) => <div key={i} className="h-20 rounded-lg bg-muted/50" />)}</div>
 }
 
-export default async function AdminOverviewPage() {
+export default async function AdminOverviewPage({ searchParams }: PageProps<'/[locale]/admin'>) {
   await requireAdmin()
+  const range = parseRange((await searchParams).range)
   const flags = { wishlist: await isWishlistEnabled(site), gallery: siteHasGallery(site) }
   return (
     <AdminPage title={OVERVIEW_COPY.title}>
@@ -28,6 +29,9 @@ export default async function AdminOverviewPage() {
       </Suspense>
       <Suspense fallback={<BandSkeleton rows={3} />}>
         <BusinessBand unitCost={GENERATION_COST_USD} />
+      </Suspense>
+      <Suspense key={range} fallback={<BandSkeleton rows={3} />}>
+        <TrafficBand range={range} />
       </Suspense>
     </AdminPage>
   )
