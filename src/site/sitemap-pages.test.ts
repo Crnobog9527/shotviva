@@ -30,18 +30,18 @@ describe('Shotviva sitemap once indexing opens', () => {
 
   // SEO patch v5 item 1 (Owner 2026-11-12): the two Chinese verticals joined the three T21 pages.
   // The wishlist's public page joined both languages on 2026-11-25 (Owner's SEO plan).
-  it('lists the six indexable Chinese pages', () => {
+  // The /zh hotel page joined on 2026-12-03 (Owner).
+  it('lists the seven indexable Chinese pages', () => {
     expect(zhSitemapUrls(site)).toEqual([
       'https://shotviva.com/zh',
       'https://shotviva.com/zh/image-to-image-generator',
       'https://shotviva.com/zh/commercial-photography',
       'https://shotviva.com/zh/ai-restaurant-menu',
+      'https://shotviva.com/zh/hospitality-photography',
       'https://shotviva.com/zh/pricing',
       'https://shotviva.com/zh/template-requests',
     ])
     expect(zhSitemapUrls(site)).not.toContain('https://shotviva.com/zh/transparent-background')
-    // The /zh hotel page exists (2026-12-03) but is noindex: no Chinese keyword-map row.
-    expect(zhSitemapUrls(site)).not.toContain('https://shotviva.com/zh/hospitality-photography')
   })
 })
 
@@ -57,14 +57,17 @@ describe('sitemaps, robots meta, canonical and hreflang agree (SEO patch v5)', (
     expect(meta.alternates?.languages).toEqual({ en: url, 'x-default': url })
   })
 
-  // hreflang only pairs pages indexable in both languages: the noindex /zh twin gets none.
-  it('keeps /zh/hospitality-photography noindex, with no hreflang pair either way', () => {
+  // Owner 2026-12-03: the /zh hotel page is indexable and paired with the English one.
+  it('indexes /zh/hospitality-photography with a self canonical and the hreflang pair both ways', () => {
     const input = { path: '/hospitality-photography', title: 't', description: 'd' }
+    const en = 'https://shotviva.com/hospitality-photography'
+    const zhUrl = 'https://shotviva.com/zh/hospitality-photography'
+    const pair = { en, 'zh-Hans': zhUrl, 'x-default': en }
     const zh = pageMetadata(site, input, 'zh')
-    expect(zh.robots).not.toEqual({ index: true, follow: true })
-    expect(zh.alternates?.canonical).toBe('https://shotviva.com/zh/hospitality-photography')
-    expect(zh.alternates?.languages).toBeUndefined()
-    expect(pageMetadata(site, input).alternates?.languages).toBeUndefined()
+    expect(zh.robots).toEqual({ index: true, follow: true })
+    expect(zh.alternates?.canonical).toBe(zhUrl)
+    expect(zh.alternates?.languages).toEqual(pair)
+    expect(pageMetadata(site, input).alternates).toEqual({ canonical: en, languages: pair })
   })
 
   it('every listed address is index,follow with a self canonical', () => {

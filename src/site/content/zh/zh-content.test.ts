@@ -59,8 +59,9 @@ const PAGES = {
   '/zh/ai-restaurant-menu': zhAiRestaurantMenu,
   '/zh/pricing': zhPricingPage,
 }
-// /zh pages with no Chinese keyword-map row (noindex, 建站规格 §6.1 rule 2): every copy rule but the map's.
-const NOINDEX_PAGES = {
+// Indexable /zh pages with no Chinese keyword-map row yet (the hotel page, Owner 2026-12-03):
+// every copy rule but the map's.
+const NO_MAP_ROW_PAGES = {
   '/zh/hospitality-photography': zhHospitalityPhotography,
 }
 
@@ -87,7 +88,7 @@ describe('/zh marketing copy (建站规格 §6.1, G13)', () => {
   })
 
   it('quotes prices in US dollars only, never RMB', () => {
-    const text = Object.values({ ...PAGES, ...NOINDEX_PAGES }).flatMap(strings).join('\n')
+    const text = Object.values({ ...PAGES, ...NO_MAP_ROW_PAGES }).flatMap(strings).join('\n')
     expect(text).not.toMatch(/人民币|RMB|CNY|¥|￥|\d\s*元/)
     expect(text).toContain('$')
   })
@@ -97,7 +98,7 @@ describe('/zh marketing copy (建站规格 §6.1, G13)', () => {
     const noIds = (page: object) => ('landing' in page && page.landing && typeof page.landing === 'object' && 'liveHero' in page.landing ? { ...page, landing: { ...page.landing, liveHero: { ...(page.landing.liveHero as object), templateId: '' } } } : page)
     // So is a hotel case's template id (home-spaces.ts).
     const noCaseIds = (page: object) => ('spaces' in page && page.spaces ? { ...page, spaces: { ...(page.spaces as object), items: (page.spaces as { items: object[] }).items.map((item) => ({ ...item, template: '' })) } } : page)
-    const pages = Object.values({ ...PAGES, ...NOINDEX_PAGES }).map((page) => ({ ...noCaseIds(noIds(fillCredits(page, FALLBACK_CREDITS))), hero: undefined, path: undefined }))
+    const pages = Object.values({ ...PAGES, ...NO_MAP_ROW_PAGES }).map((page) => ({ ...noCaseIds(noIds(fillCredits(page, FALLBACK_CREDITS))), hero: undefined, path: undefined }))
     const words = pages.flatMap(strings).flatMap((text) => text.match(/[A-Za-z][A-Za-z']*/g) ?? [])
     expect([...new Set(words.filter((word) => !LATIN_OK.has(word)))]).toEqual([])
   })
