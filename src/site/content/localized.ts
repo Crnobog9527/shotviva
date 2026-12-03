@@ -16,6 +16,7 @@ import { templateRequestsPage } from './template-requests'
 import { zhHomePage, makeZhHomePage } from './zh/home'
 import { zhAiRestaurantMenu, makeZhAiRestaurantMenu } from './zh/pages/ai-restaurant-menu'
 import { zhCommercialPhotography, makeZhCommercialPhotography } from './zh/pages/commercial-photography'
+import { zhHospitalityPhotography, makeZhHospitalityPhotography } from './zh/pages/hospitality-photography'
 import { zhImageToImageGenerator, makeZhImageToImageGenerator } from './zh/pages/image-to-image-generator'
 import { zhFreeImages } from './zh/offer'
 import { zhTemplateRequestsPage } from './zh/template-requests'
@@ -31,11 +32,13 @@ const INNER = {
     [imageToImageGenerator, makeImageToImageGenerator], [commercialPhotography, makeCommercialPhotography], [aiRestaurantMenu, makeAiRestaurantMenu],
     // English only (04-P1): no Chinese keyword-map row, so no /zh version.
     [transparentBackground, makeTransparentBackground],
-    // English only (2026-11-29 hospitality plan): no Chinese keyword-map row, so no /zh version.
+    // Both languages since 2026-12-03 (Owner: every marketing page ships in English and Chinese);
+    // the /zh twin is noindex, with no Chinese keyword-map row (建站规格 §6.1 rule 2).
     [hospitalityPhotography, makeHospitalityPhotography],
   ],
   zh: [
     [zhImageToImageGenerator, makeZhImageToImageGenerator], [zhCommercialPhotography, makeZhCommercialPhotography], [zhAiRestaurantMenu, makeZhAiRestaurantMenu],
+    [zhHospitalityPhotography, makeZhHospitalityPhotography],
   ],
 } as const satisfies Record<Locale, readonly (readonly [ContentPage, (offers: OfferFacts) => ContentPage])[]>
 

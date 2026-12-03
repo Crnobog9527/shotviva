@@ -215,7 +215,7 @@ export type SpaceCase = EditCase & { template?: string }
 export type SpaceCases = Omit<EditCases, 'items'> & {
   items: readonly [SpaceCase, SpaceCase, ...SpaceCase[]]
   more: string
-  // A plain in-body link to the page that goes deeper (/hospitality-photography, English only).
+  // A plain in-body link to the page that goes deeper (/hospitality-photography, both languages).
   link?: { href: `/${string}`; anchor: string }
 }
 

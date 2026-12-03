@@ -44,6 +44,9 @@ export const site = defineSite({
       // 2026-11-12); see indexing.zhIndexablePaths.
       '/commercial-photography',
       '/ai-restaurant-menu',
+      // Owner 2026-12-03: both languages ship together. The /zh twin stays noindex (no Chinese
+      // keyword-map row, 建站规格 §6.1 rule 2), so it is not in indexing.zhIndexablePaths.
+      '/hospitality-photography',
       '/pricing',
       // The wishlist's public page (Owner 2026-11-25), indexable in both languages.
       '/template-requests',
@@ -160,7 +163,7 @@ export const site = defineSite({
       '/ai-restaurant-menu',
       // SEO launch handbook 04-P1 (Owner 2026-11-13), English only.
       '/transparent-background',
-      // Hospitality plan (2026-11-29), English only.
+      // Hospitality plan (2026-11-29). The /zh twin (2026-12-03) is noindex.
       '/hospitality-photography',
       '/pricing',
       // The wishlist's public page (Owner 2026-11-25 SEO plan: "custom ai photo template"). Left

@@ -9,6 +9,7 @@ import { FALLBACK_CREDITS, fillCredits } from '../credits'
 import { zhHomePage } from './home'
 import { zhAiRestaurantMenu } from './pages/ai-restaurant-menu'
 import { zhCommercialPhotography } from './pages/commercial-photography'
+import { zhHospitalityPhotography } from './pages/hospitality-photography'
 import { zhImageToImageGenerator } from './pages/image-to-image-generator'
 import { zhPricingPage } from './pricing'
 import { privateDoc } from '../../../../tests/support/private-docs'
@@ -38,7 +39,7 @@ function strings(value: unknown): string[] {
   // point draws (upload, picker, pair, sizes).
   if (value && typeof value === 'object') {
     return Object.entries(value)
-      .filter(([key]) => !['slug', 'href', 'path', 'module', 'src', 'id', 'file', 'key', 'categoryKeys', 'keyword', 'kind'].includes(key))
+      .filter(([key]) => !['slug', 'href', 'path', 'module', 'src', 'id', 'file', 'key', 'categoryKeys', 'keyword', 'kind', 'defaultId', 'source'].includes(key))
       .flatMap(([, inner]) => strings(inner))
   }
   return []
@@ -48,13 +49,19 @@ function strings(value: unknown): string[] {
 // browser and file-format names, units, and API (the For business plate, T37). Image paths and alt text of the shared placeholders are skipped.
 // Proper nouns the landing pages cite (T44): the platforms whose photo rules they quote and the
 // price guides behind the bills. The business inquiry form's platform choices (T86).
-const LATIN_OK = new Set(['Shotviva', 'Shopify', 'Amazon', 'Etsy', 'eBay', 'Instagram', 'TikTok', 'DoorDash', 'Uber', 'Eats', 'Grubhub', 'PricingLink', 'FoodShot', 'AI', 'Apple', 'Pay', 'Google', 'iPhone', 'Safari', 'Chrome', 'JPG', 'PNG', 'WebP', 'MB', 'px', 'shotviva', 'API', 'PS', 'K'])
+const LATIN_OK = new Set(['Shotviva', 'Shopify', 'Amazon', 'Etsy', 'eBay', 'Instagram', 'TikTok', 'DoorDash', 'Uber', 'Eats', 'Grubhub', 'PricingLink', 'FoodShot', 'AI', 'Apple', 'Pay', 'Google', 'iPhone', 'Safari', 'Chrome', 'JPG', 'PNG', 'WebP', 'MB', 'px', 'shotviva', 'API', 'PS', 'K',
+  // The hotel page (2026-12-03): the platforms it names and the two price guides behind its bill.
+  'Airbnb', 'Booking', 'com', 'Expedia', 'Partner', 'Central', 'Thumbtack', 'Chris', 'Leary', 'Photography'])
 const PAGES = {
   '/zh': zhHomePage,
   '/zh/image-to-image-generator': zhImageToImageGenerator,
   '/zh/commercial-photography': zhCommercialPhotography,
   '/zh/ai-restaurant-menu': zhAiRestaurantMenu,
   '/zh/pricing': zhPricingPage,
+}
+// /zh pages with no Chinese keyword-map row (noindex, 建站规格 §6.1 rule 2): every copy rule but the map's.
+const NOINDEX_PAGES = {
+  '/zh/hospitality-photography': zhHospitalityPhotography,
 }
 
 describe('/zh marketing copy (建站规格 §6.1, G13)', () => {
@@ -63,6 +70,7 @@ describe('/zh marketing copy (建站规格 §6.1, G13)', () => {
     for (const facts of [{ from: 1, same: false, gift: 100 }, FALLBACK_CREDITS]) {
       expect(validateContentPage(fillCredits(zhHomePage, facts), 'zh')).toEqual([])
       expect(validateContentPage(fillCredits(zhImageToImageGenerator, facts), 'zh')).toEqual([])
+      expect(validateContentPage(fillCredits(zhHospitalityPhotography, facts), 'zh')).toEqual([])
       expect(fillCredits(zhPricingPage.description, facts).length).toBeLessThanOrEqual(80)
     }
     expect(zhPricingPage.title.length).toBeLessThanOrEqual(30)
@@ -79,7 +87,7 @@ describe('/zh marketing copy (建站规格 §6.1, G13)', () => {
   })
 
   it('quotes prices in US dollars only, never RMB', () => {
-    const text = Object.values(PAGES).flatMap(strings).join('\n')
+    const text = Object.values({ ...PAGES, ...NOINDEX_PAGES }).flatMap(strings).join('\n')
     expect(text).not.toMatch(/人民币|RMB|CNY|¥|￥|\d\s*元/)
     expect(text).toContain('$')
   })
@@ -89,7 +97,7 @@ describe('/zh marketing copy (建站规格 §6.1, G13)', () => {
     const noIds = (page: object) => ('landing' in page && page.landing && typeof page.landing === 'object' && 'liveHero' in page.landing ? { ...page, landing: { ...page.landing, liveHero: { ...(page.landing.liveHero as object), templateId: '' } } } : page)
     // So is a hotel case's template id (home-spaces.ts).
     const noCaseIds = (page: object) => ('spaces' in page && page.spaces ? { ...page, spaces: { ...(page.spaces as object), items: (page.spaces as { items: object[] }).items.map((item) => ({ ...item, template: '' })) } } : page)
-    const pages = Object.values(PAGES).map((page) => ({ ...noCaseIds(noIds(fillCredits(page, FALLBACK_CREDITS))), hero: undefined, path: undefined }))
+    const pages = Object.values({ ...PAGES, ...NOINDEX_PAGES }).map((page) => ({ ...noCaseIds(noIds(fillCredits(page, FALLBACK_CREDITS))), hero: undefined, path: undefined }))
     const words = pages.flatMap(strings).flatMap((text) => text.match(/[A-Za-z][A-Za-z']*/g) ?? [])
     expect([...new Set(words.filter((word) => !LATIN_OK.has(word)))]).toEqual([])
   })
