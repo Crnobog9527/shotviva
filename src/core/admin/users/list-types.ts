@@ -69,7 +69,7 @@ export type UserReferrer = {
 export type UserIdentity = {
   label: string | null
   affiliate: { status: string; note: string | null } | null
-  org: { role: 'owner' | 'member'; name: string | null } | null
+  org: { id: string; role: 'owner' | 'member'; name: string | null } | null
 }
 
 // unavailable: the database has no admin_list_users yet (this code deployed before migration

@@ -1,4 +1,4 @@
-import { DIALOG_STATE_KEY, withoutUser, withUser } from './dialog-url'
+import { DIALOG_STATE_KEY, withoutUser, withUser, withUserTab, type UserTab } from './dialog-url'
 
 // History entries of the user detail dialog, the T68 Help dialog's rule in short: opening from a
 // link pushes one marked entry; moving to another user inside the dialog replaces it; closing
@@ -24,6 +24,12 @@ export function openUser(port: HistoryPort, userId: string, jobId: string | null
   const url = withUser(port.href(), userId, jobId)
   if (ownsEntry(port.state())) port.replace(marked(), url)
   else port.push(marked(), url)
+}
+
+// Another tab replaces the entry in place (its marker kept), so back still closes the dialog
+// rather than stepping through the tabs.
+export function selectUserTab(port: HistoryPort, tab: UserTab, jobId: string | null) {
+  port.replace(port.state(), withUserTab(port.href(), tab, jobId))
 }
 
 export function closeUser(port: HistoryPort) {
