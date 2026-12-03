@@ -1,6 +1,6 @@
 export const COPY = {
   awaitInvite: '等待用户接受账号邀请。',
-  title: '联盟营销',
+  title: '个人联盟营销',
   overview: '概览',
   applications: '申请审核',
   affiliates: '联盟会员',

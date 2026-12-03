@@ -4,20 +4,24 @@ import { COPY, DOSSIER, STATUS, money, commissionStatus } from './copy'
 import { MutationForm, type SaveAction } from './form'
 import { payoutAmountHeaders, payoutAmounts } from './payout-amounts'
 import { DecidePayout } from './payout-decision'
+import { SCOPE_COPY as S } from './payout-scope-copy'
 import type { ViewProps } from './members-view'
 import { Field, FiltersForm, GridTable, LinkTo, NextPage, Hidden, Select } from './parts'
-import { href, type Filters } from './query'
+import { adminPath, href, orgPayoutsPath, type Filters } from './query'
 import { FEE_COPY } from './payment-fees-copy'
 import { PaymentLink } from './payment-fees-view'
-import { commissions, payouts, type Commission, type Payout } from './read'
+import { commissions, orgAccounts, payouts, type Commission, type OrgAccount, type Payout } from './read'
 
 const cStatus = { ...STATUS, pending: commissionStatus('pending') }
+// The enterprise statements (scope 'org') are listed under 企业客户 and filtered by org name; the
+// others stay under 联盟营销 and are filtered by member id, as before.
 function FilterBar({ f }: { f: Filters }) {
   const payout = f.tab === 'payouts'
+  const org = f.scope === 'org'
   return (
     <>
-      <FiltersForm tab={f.tab}>
-        <Field label={COPY.affiliateId} name="affiliate" defaultValue={f.affiliate} />
+      <FiltersForm tab={f.tab} base={org ? orgPayoutsPath : adminPath}>
+        {org ? <Field label={S.orgNameFilter} name="q" defaultValue={f.q} maxLength={120} /> : <Field label={COPY.affiliateId} name="affiliate" defaultValue={f.affiliate} />}
         <Select
           name="status"
           label={COPY.status}
@@ -136,20 +140,30 @@ function Flags({ r }: { r: Payout }) {
     </>
   )
 }
+// Who a statement belongs to: the org (linked to its page) on the enterprise list, the member's
+// id (linked to the dossier) on the personal one.
+function Owner({ r, orgs }: { r: Payout; orgs: Map<string, OrgAccount> | null }) {
+  const org = orgs?.get(r.affiliate_user_id)
+  if (org) return <Link className="text-primary hover:underline" href={`/admin/orgs/${org.orgId}`}>{org.name}</Link>
+  return <LinkTo filters={{ tab: 'affiliates', id: r.affiliate_user_id }}>{r.affiliate_user_id}</LinkTo>
+}
+// One view for both lists (Owner 2026-12-03): filters.scope 'org' is 企业客户 › 企业结算单,
+// 'personal' is 联盟营销 › 结算单. Same rows, same DecidePayout forms and the same action.
 export async function PayoutsView({ db, filters, action }: ViewProps) {
-  const list = await payouts(db, filters, true)
+  const org = filters.scope === 'org'
+  const [list, accounts] = await Promise.all([payouts(db, filters, true), org ? orgAccounts(db) : null])
+  const orgs = accounts ? new Map(accounts.map((a) => [a.userId, a])) : null
   return (
     <>
+      <p className="text-sm text-muted-foreground">{org ? S.orgIntro : filters.scope === 'personal' ? S.personalNote : null}</p>
       <FilterBar f={filters} />
       <GridTable
-        heads={[COPY.period, COPY.affiliateId, ...payoutAmountHeaders, COPY.status, COPY.payoutSnapshot, COPY.flag, COPY.complete]}
+        heads={[COPY.period, org ? S.orgName : COPY.affiliateId, ...payoutAmountHeaders, COPY.status, COPY.payoutSnapshot, COPY.flag, COPY.complete]}
         rows={list.items.map((r) => ({
           key: r.id,
           cells: [
             r.period,
-            <LinkTo key="member" filters={{ tab: 'affiliates', id: r.affiliate_user_id }}>
-              {r.affiliate_user_id}
-            </LinkTo>,
+            <Owner key="member" r={r} orgs={orgs} />,
             ...payoutAmounts(r, money, '—'),
             STATUS[r.status],
             snapshotText(r),
@@ -158,7 +172,7 @@ export async function PayoutsView({ db, filters, action }: ViewProps) {
           ],
         }))}
       />
-      <NextPage filters={filters} cursor={list.nextCursor} />
+      <NextPage filters={filters} cursor={list.nextCursor} base={org ? orgPayoutsPath : adminPath} />
     </>
   )
 }
