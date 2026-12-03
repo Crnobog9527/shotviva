@@ -39,6 +39,7 @@ export const SHELL_COPY = {
     announcements: '公告横幅',
     blog: '博客',
     features: '功能开关',
+    audit: '操作记录',
   },
   // The sidebar's groups (Owner 2026-12-03): the daily four stay open, the rest fold away.
   groups: {
