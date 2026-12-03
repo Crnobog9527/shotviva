@@ -44,7 +44,10 @@ export function commissionsHref(account: string): string {
   return `${AFFILIATES}?${new URLSearchParams({ tab: 'commissions', affiliate: account })}`
 }
 
-/** The affiliate statements tab filtered to this account. */
+/**
+ * The enterprise statements list (企业客户 › 企业结算单) narrowed to this account, where 标记已付 /
+ * 暂缓 / 作废 happen. Not the affiliate page's 结算单 tab: that one lists personal members only.
+ */
 export function payoutsHref(account: string): string {
-  return `${AFFILIATES}?${new URLSearchParams({ tab: 'payouts', affiliate: account })}`
+  return `/admin/orgs?${new URLSearchParams({ tab: 'payouts', affiliate: account })}`
 }

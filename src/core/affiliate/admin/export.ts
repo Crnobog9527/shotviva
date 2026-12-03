@@ -4,6 +4,7 @@ import { commissions, payouts, type Commission, type Payout } from './read'
 import { COPY, STATUS, commissionStatus } from './copy'
 import { commissionMarks } from './commission-marks'
 import { feeLineTexts, payoutAmountHeaders, payoutAmounts } from './payout-amounts'
+import { SCOPE_COPY } from './payout-scope-copy'
 import type { Filters } from './query'
 
 function cell(value: string | number) {
@@ -27,11 +28,13 @@ const commissionHeaders = [
   COPY.flag,
   COPY.confirmedAt,
 ]
-const payoutHeaders = [
+// The enterprise export (scope 'org') names the org beside the account id.
+const payoutHeaders = (org: boolean) => [
   COPY.id,
   COPY.period,
   COPY.date,
   COPY.affiliateId,
+  ...(org ? [SCOPE_COPY.orgName] : []),
   ...payoutAmountHeaders,
   COPY.feeDetails,
   COPY.status,
@@ -78,10 +81,15 @@ function payoutCells(r: Payout) {
     r.note ?? '',
   ]
 }
+// The org's name goes right after the account id, where payoutHeaders(true) puts its column.
+const ORG_COLUMN = 4
+function withOrgName(cells: (string | number)[], r: Payout) {
+  return [...cells.slice(0, ORG_COLUMN), r.account?.org?.name ?? '', ...cells.slice(ORG_COLUMN)]
+}
 async function getPage(db: SupabaseClient, f: Filters) {
   if (f.tab === 'payouts') {
     const page = await payouts(db, f)
-    return { lines: page.items.map((r) => csvLine(payoutCells(r))), cursor: page.nextCursor }
+    return { lines: page.items.map((r) => csvLine(f.scope === 'org' ? withOrgName(payoutCells(r), r) : payoutCells(r))), cursor: page.nextCursor }
   }
   const page = await commissions(db, f)
   return { lines: page.items.map((r) => csvLine(commissionCells(r))), cursor: page.nextCursor }
@@ -93,7 +101,7 @@ export async function exportCsv(db: SupabaseClient, f: Filters) {
   let firstChunk = true
   const body = new ReadableStream<Uint8Array>({
     async pull(stream) {
-      const header = firstChunk ? '\uFEFF' + csvLine(f.tab === 'payouts' ? payoutHeaders : commissionHeaders) : ''
+      const header = firstChunk ? '\uFEFF' + csvLine(f.tab === 'payouts' ? payoutHeaders(f.scope === 'org') : commissionHeaders) : ''
       if (!firstChunk && page.cursor) page = await getPage(db, { ...f, cursor: page.cursor })
       stream.enqueue(encoder.encode(header + page.lines.join('')))
       firstChunk = false

@@ -3,7 +3,7 @@ import type { Client } from 'pg'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { exportCsv } from '@/core/affiliate/admin/export'
 import { dossier } from '@/core/affiliate/admin/dossier-read'
-import { commissions, orgAccounts, payouts, referred } from '@/core/affiliate/admin/read'
+import { commissions, duePayoutCount, payouts, referred } from '@/core/affiliate/admin/read'
 import { readReferrerDetail } from '@/core/admin/users/referrer'
 import { findUser, overview } from '@/core/affiliate/admin/summary'
 import { connectAdmin, createUser } from './helpers'
@@ -100,21 +100,45 @@ it('exports actual paid cents separately from the generated amount and preserves
 
 // Owner 2026-12-03: statements are listed in two places, enterprise accounts under 企业客户 and
 // personal ones under 联盟营销. An account is an enterprise one when affiliates.org_id is set
-// (admin_org_create with the affiliate switch on makes it, as in affiliate-org-payout-min).
-// The org, its owner and the admin who created it stay behind, like every org fixture's: an org cannot be deleted while
-// its member, ledger and account rows exist. Only the two statements of this case are removed.
-it('splits statements into org accounts and personal ones, and narrows org ones by org name', async () => {
-  const api = serviceSupabase()
+// (admin_org_create with the affiliate switch on makes it, as in affiliate-org-payout-min). The
+// split is made in the database (an inner join to the account), so these cases go through the
+// real REST API. The org, its owner and the admin who created it stay behind, like every org
+// fixture's: an org cannot be deleted while its member, ledger and account rows exist. Only the
+// statements of these cases are removed.
+async function scopeFixture() {
   const orgOwner = await createUser(db)
   // The org records who created it (orgs.created_by), and afterAll deletes this suite's `actor`,
   // so the org is created by an admin of its own that stays behind with it.
   const orgActor = await createUser(db)
   await db.query("update profiles set role='admin' where id=$1", [orgActor])
   const name = 'QA Scope ' + randomUUID().slice(0, 8)
-  // A period no other suite settles, so the three lists below hold exactly this case's rows.
-  const period = '2031-07-15'
   await db.query('select admin_org_create($1,$2)', [orgActor, { owner_user_id: orgOwner, name, affiliate_enabled: true }])
   const org = (await db.query('select id from orgs where owner_user_id=$1', [orgOwner])).rows[0].id as string
+  return { orgOwner, org, name }
+}
+const removeStatements = (ids: unknown[]) => db.query('delete from affiliate_payouts where id=any($1::bigint[])', [ids])
+// The 待打款 figures are whole-table counts, and other test files insert and delete due statements
+// while this one runs. So the figures are compared with the same split made in SQL, and only when
+// that SQL split read the same before and after the two REST reads: a window in which nothing
+// moved. A busy table gets a few more tries; the comparison itself is never skipped.
+const DUE_SQL = `select count(*) filter (where a.org_id is not null)::int as org, count(*) filter (where a.org_id is null)::int as personal
+  from affiliate_payouts p join affiliates a on a.user_id = p.affiliate_user_id where p.status = 'due'`
+async function dueInQuietWindow() {
+  const api = serviceSupabase()
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const before = (await db.query(DUE_SQL)).rows[0] as { org: number; personal: number }
+    const rest = { org: await duePayoutCount(api, 'org'), personal: await duePayoutCount(api, 'personal') }
+    const after = (await db.query(DUE_SQL)).rows[0] as { org: number; personal: number }
+    if (before.org === after.org && before.personal === after.personal) return { rest, sql: after }
+  }
+  throw new Error('affiliate_payouts never held still for the due-count comparison')
+}
+
+it('splits statements into org accounts and personal ones, and narrows org ones by org name', async () => {
+  const api = serviceSupabase()
+  const { orgOwner, org, name } = await scopeFixture()
+  // A period no other suite settles, so the three lists below hold exactly this case's rows.
+  const period = '2031-07-15'
   const made = await db.query(
     "insert into affiliate_payouts(affiliate_user_id,period,amount,status,payout_snapshot) values ($1,$3,30000,'due','{}'::jsonb),($2,$3,40000,'due','{}'::jsonb) returning id",
     [orgOwner, owner, period],
@@ -123,8 +147,12 @@ it('splits statements into org accounts and personal ones, and narrows org ones 
     const owners = async (f: Parameters<typeof payouts>[1]) => (await payouts(api, f)).items.map((r) => r.affiliate_user_id)
     expect(await owners({ tab: 'payouts', scope: 'org', q: name })).toEqual([orgOwner])
     expect(await owners({ tab: 'payouts', scope: 'org', q: name + '-none' })).toEqual([])
-    expect(await owners({ tab: 'payouts', scope: 'personal', affiliate: orgOwner })).toEqual([])
     expect(await owners({ tab: 'payouts', affiliate: orgOwner })).toEqual([orgOwner])
+    // The links that lead to one enterprise account's statements (the org page's 佣金与结算 and
+    // the account's dossier) open the enterprise list narrowed to that account, and find them.
+    const linked = await payouts(api, { tab: 'payouts', scope: 'org', affiliate: orgOwner })
+    expect(linked.items.map((r) => [r.affiliate_user_id, r.account?.org_id, r.account?.org?.name])).toEqual([[orgOwner, org, name]])
+    expect(await owners({ tab: 'payouts', scope: 'org', affiliate: owner })).toEqual([])
     // Every statement of the period is on exactly one of the two lists.
     const ids = async (scope?: 'org' | 'personal') => (await payouts(api, { tab: 'payouts', period, scope })).items.map((r) => r.id).sort()
     const [all, orgs, personal] = await Promise.all([ids(), ids('org'), ids('personal')])
@@ -132,8 +160,58 @@ it('splits statements into org accounts and personal ones, and narrows org ones 
     expect([...orgs, ...personal].sort()).toEqual(all)
     expect(orgs.filter((id) => personal.includes(id))).toEqual([])
     expect(orgs).toHaveLength(1)
-    expect((await orgAccounts(api, name)).map((a) => [a.userId, a.orgId, a.name])).toEqual([[orgOwner, org, name]])
+    // The 待打款 figures split the table exactly as SQL does (and so as the two lists do), and
+    // this case's two due statements are in them, one on each side.
+    const due = await dueInQuietWindow()
+    expect(due.rest).toEqual(due.sql)
+    expect(due.rest.org).toBeGreaterThanOrEqual(1)
+    expect(due.rest.personal).toBeGreaterThanOrEqual(1)
   } finally {
-    await db.query('delete from affiliate_payouts where id=any($1::bigint[])', [made.rows.map((r) => r.id)])
+    await removeStatements(made.rows.map((r) => r.id))
+  }
+})
+
+it('pages and exports each list inside its own partition', async () => {
+  const api = serviceSupabase()
+  const { orgOwner, name } = await scopeFixture()
+  // More than one page (30) on each side, on periods no other case uses.
+  const made = await db.query(
+    `insert into affiliate_payouts(affiliate_user_id,period,amount,status,payout_snapshot)
+       select u, date '2032-01-01' + n, 10000 + n, 'paid', '{}' from unnest($1::uuid[]) u, generate_series(0,34) n returning id, affiliate_user_id`,
+    [[orgOwner, owner]],
+  )
+  const idsOf = (user: string) => made.rows.filter((r) => r.affiliate_user_id === user).map((r) => String(r.id)).sort()
+  try {
+    const walk = async (f: Parameters<typeof payouts>[1]) => {
+      const seen: string[] = []
+      let cursor: string | undefined
+      do {
+        const page = await payouts(api, { ...f, cursor })
+        expect(page.items.length).toBeLessThanOrEqual(30)
+        seen.push(...page.items.map((r) => r.id))
+        cursor = page.nextCursor ?? undefined
+      } while (cursor)
+      return seen
+    }
+    const orgPages = await walk({ tab: 'payouts', scope: 'org', q: name })
+    expect([...orgPages].sort()).toEqual(idsOf(orgOwner))
+    expect(new Set(orgPages).size).toBe(35)
+    // `owner` also holds statements from the cases above: the walk returns all of them, once.
+    const personalPages = await walk({ tab: 'payouts', scope: 'personal', affiliate: owner })
+    const ownerIds = (await db.query('select id from affiliate_payouts where affiliate_user_id=$1', [owner])).rows.map((r) => String(r.id)).sort()
+    expect([...personalPages].sort()).toEqual(ownerIds)
+    expect(personalPages.length).toBeGreaterThan(30)
+    expect(idsOf(owner).every((id) => personalPages.includes(id))).toBe(true)
+    // The enterprise export: every row of the list, the org's name in its own column, no personal row.
+    const lines = (await (await exportCsv(api, { tab: 'payouts', scope: 'org', q: name })).text()).trim().split('\r\n')
+    expect(lines[0]).toContain('"企业"')
+    expect(lines.slice(1)).toHaveLength(35)
+    expect(lines.slice(1).every((line) => line.includes(`"${orgOwner}","${name}"`))).toBe(true)
+    // The personal export of an enterprise account is empty: its statements are on the other list.
+    const none = (await (await exportCsv(api, { tab: 'payouts', scope: 'personal', affiliate: orgOwner })).text()).trim().split('\r\n')
+    expect(none).toHaveLength(1)
+    expect(none[0]).not.toContain('"企业"')
+  } finally {
+    await removeStatements(made.rows.map((r) => r.id))
   }
 })
