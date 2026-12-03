@@ -11,14 +11,14 @@ import { orgWorksHref } from '../org-works/filters'
 import { ORGS_COPY as COPY } from '../orgs/copy'
 import { promoPoolState, type OrgSort } from '../orgs/pools'
 import { orgListHref, setupOf } from '../orgs/setup-filter'
-import type { LedgerRow, MemberRow, OrgListItem } from '../orgs/types'
+import type { MemberRow, OrgListItem } from '../orgs/types'
 import type { OrgSetup } from '@/core/org/ui/org-setup'
 import { Card } from './fields'
 import { OrgTypeBadges } from './org-type'
 
-const NUMBER = new Intl.NumberFormat('en-US')
-export const num = (value: number) => NUMBER.format(value)
-const signed = (value: number) => (value > 0 ? `+${num(value)}` : num(value))
+import { num } from './format'
+
+export { num }
 
 export function OrgStatusBadge({ status }: { status: 'active' | 'suspended' }) {
   return <Badge variant={status === 'active' ? 'secondary' : 'destructive'}>{status === 'active' ? COPY.statusActive : COPY.statusSuspended}</Badge>
@@ -118,47 +118,6 @@ export function OrgTable({ orgs, searching = false, sort = 'created', q = '', ty
         </TableBody>
       </Table>
     </div>
-  )
-}
-
-const LEDGER_LIMIT = 100
-
-export function LedgerTable({ rows }: { rows: LedgerRow[] }) {
-  return (
-    <Card title={COPY.ledgerTitle} hint={rows.length >= LEDGER_LIMIT ? COPY.ledgerLimit(LEDGER_LIMIT) : undefined}>
-      {rows.length === 0 ? <p className="text-sm text-muted-foreground">{COPY.ledgerEmpty}</p> : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{COPY.colTime}</TableHead>
-              <TableHead>{COPY.colKind}</TableHead>
-              <TableHead className="text-right">{COPY.colDelta}</TableHead>
-              <TableHead className="text-right">{COPY.colAfter}</TableHead>
-              <TableHead>{COPY.colRef}</TableHead>
-              <TableHead className="text-right">{COPY.colCny}</TableHead>
-              <TableHead>{COPY.colMember}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell className="whitespace-nowrap">{formatBeijing(row.createdAt)}</TableCell>
-                <TableCell className="whitespace-nowrap">{COPY.kinds[row.kind] ?? row.kind}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">{signed(row.delta)}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">{num(row.poolAfter)}</TableCell>
-                <TableCell className="min-w-32 [overflow-wrap:anywhere]">
-                  {[row.packageName, row.reference, row.note].filter(Boolean).join(' · ') || '—'}
-                </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
-                  {row.amountCnyFen === null ? '—' : `¥${(row.amountCnyFen / 100).toFixed(2)}`}
-                </TableCell>
-                <TableCell className="[overflow-wrap:anywhere]">{row.memberAccount ?? '—'}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </Card>
   )
 }
 
