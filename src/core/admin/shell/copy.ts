@@ -6,16 +6,17 @@ export const SHELL_COPY = {
   signedInAs: '当前账号',
   menu: '切换页面',
   nav: {
-    overview: '概览',
+    overview: '工作台',
     analytics: '流量与转化',
     experiments: 'A/B 实验',
     users: '用户',
+    suspicious: '可疑注册',
     tickets: '工单',
     inquiries: '企业咨询',
     orders: '订单与收入',
     products: '商品目录',
     codes: '邀请码与活动码',
-    affiliates: '联盟营销',
+    affiliates: '个人联盟营销',
     orgs: '企业客户',
     disputes: '拒付',
     jobs: '出图记录',
@@ -29,6 +30,17 @@ export const SHELL_COPY = {
     announcements: '公告横幅',
     blog: '博客',
     features: '功能开关',
+  },
+  // The sidebar's groups (Owner 2026-12-03): the daily four stay open, the rest fold away.
+  groups: {
+    workbench: '工作台',
+    users: '用户',
+    orgs: '企业客户',
+    templates: '模板',
+    finance: '财务',
+    promo: '推广',
+    content: '内容',
+    system: '系统',
   },
   // The tabs inside a module (Owner 2026-11-27).
   tabs: {
@@ -47,3 +59,4 @@ export const SHELL_COPY = {
 } as const
 
 export type AdminNavKey = keyof typeof SHELL_COPY.nav
+export type AdminNavGroupKey = keyof typeof SHELL_COPY.groups
