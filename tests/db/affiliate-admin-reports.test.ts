@@ -101,15 +101,19 @@ it('exports actual paid cents separately from the generated amount and preserves
 // Owner 2026-12-03: statements are listed in two places, enterprise accounts under 企业客户 and
 // personal ones under 联盟营销. An account is an enterprise one when affiliates.org_id is set
 // (admin_org_create with the affiliate switch on makes it, as in affiliate-org-payout-min).
-// The org and its owner stay behind, like every org fixture's: an org cannot be deleted while
+// The org, its owner and the admin who created it stay behind, like every org fixture's: an org cannot be deleted while
 // its member, ledger and account rows exist. Only the two statements of this case are removed.
 it('splits statements into org accounts and personal ones, and narrows org ones by org name', async () => {
   const api = serviceSupabase()
   const orgOwner = await createUser(db)
+  // The org records who created it (orgs.created_by), and afterAll deletes this suite's `actor`,
+  // so the org is created by an admin of its own that stays behind with it.
+  const orgActor = await createUser(db)
+  await db.query("update profiles set role='admin' where id=$1", [orgActor])
   const name = 'QA Scope ' + randomUUID().slice(0, 8)
   // A period no other suite settles, so the three lists below hold exactly this case's rows.
   const period = '2031-07-15'
-  await db.query('select admin_org_create($1,$2)', [actor, { owner_user_id: orgOwner, name, affiliate_enabled: true }])
+  await db.query('select admin_org_create($1,$2)', [orgActor, { owner_user_id: orgOwner, name, affiliate_enabled: true }])
   const org = (await db.query('select id from orgs where owner_user_id=$1', [orgOwner])).rows[0].id as string
   const made = await db.query(
     "insert into affiliate_payouts(affiliate_user_id,period,amount,status,payout_snapshot) values ($1,$3,30000,'due','{}'::jsonb),($2,$3,40000,'due','{}'::jsonb) returning id",
