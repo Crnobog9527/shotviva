@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
-import { orgAuditListQuery, orgAuditPageHref, orgAuditParams } from './org-audit'
+import { orgAuditClause, orgAuditListQuery, orgAuditPageHref, orgAuditParams } from './org-audit'
+
+const ORG = '8ece6a6e-8a9e-404b-afc5-8408b1ed02d7'
 
 describe('org audit tab', () => {
-  it('always filters by the org and keeps only the paging from the address', () => {
-    expect(orgAuditParams('SV-ABC123', { tab: 'audit', page: '2', q: 'someone@else', kind: 'credits' })).toEqual({ q: 'SV-ABC123', page: '2', size: undefined })
-    expect(orgAuditParams('SV-ABC123', { size: ['50', '100'] })).toEqual({ q: 'SV-ABC123', page: undefined, size: '50' })
+  it('matches the org by id, plus the grant sheet actions that name it in the reason', () => {
+    expect(orgAuditClause(ORG)).toBe(
+      `target_id.eq.${ORG},and(action.in.(partner_promo_confirm,partner_promo_reject,partner_promo_void,partner_promo_topup),reason.ilike.*${ORG}*)`,
+    )
+  })
+
+  it('refuses anything but a uuid', () => {
+    expect(() => orgAuditClause('SV-ABC123')).toThrow()
+    expect(() => orgAuditClause(`${ORG},user_id.neq.x`)).toThrow()
+  })
+
+  it('keeps only the paging from the address', () => {
+    expect(orgAuditParams({ tab: 'audit', page: '2', q: 'someone@else', kind: 'credits' })).toEqual({ page: '2', size: undefined })
+    expect(orgAuditParams({ size: ['50', '100'] })).toEqual({ page: undefined, size: '50' })
   })
 
   it('links the full page filtered to the org', () => {

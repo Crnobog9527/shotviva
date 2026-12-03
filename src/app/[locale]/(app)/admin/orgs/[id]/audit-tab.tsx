@@ -1,19 +1,19 @@
 import Link from 'next/link'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import { AUDIT_PAGE_SIZES, parseAuditFilters, readAuditPage } from '@/core/admin/audit'
+import { AUDIT_PAGE_SIZES, parseAuditFilters } from '@/core/admin/audit'
 import { AuditList } from '@/core/admin/audit-ui'
-import { ORG_AUDIT_COPY as COPY, orgAuditListQuery, orgAuditPageHref, orgAuditParams, type OrgDetail } from '@/core/admin/orgs'
+import { ORG_AUDIT_COPY as COPY, orgAuditListQuery, orgAuditPageHref, orgAuditParams, readOrgAudit, type OrgDetail } from '@/core/admin/orgs'
 import { Pager } from '@/core/admin/ui/data-list'
 
 type Search = Record<string, string | string[] | undefined>
 
-// 操作记录 (DESIGN §7.1 §3, §6): this org's rows of admin_audit_log through the 操作记录 page's
-// own read (readAuditPage, #1064), filtered by the enterprise number. Who, when, what; read-only.
+// 操作记录 (DESIGN §7.1 §3, §6): this org's rows of admin_audit_log, matched by its id (its own
+// actions and its grant sheets'), shown with the 操作记录 page's list. Who, when, what; read-only.
 export async function AuditTab({ db, detail, search }: { db: SupabaseClient; detail: OrgDetail; search: Search }) {
   const { org } = detail
-  const filters = parseAuditFilters(orgAuditParams(org.refCode, search))
-  const page = await readAuditPage(db, filters)
+  const filters = parseAuditFilters(orgAuditParams(search))
+  const page = await readOrgAudit(db, org.id, filters)
   return (
     <section className="grid gap-4 rounded-lg border border-border bg-card p-4">
       <div>
