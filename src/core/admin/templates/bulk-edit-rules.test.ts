@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { bulkEditFailures, describeFailure, describePatch, isBulkEditable, isEmptyPatch, type BulkEditCandidate } from './bulk-edit-rules'
+import { bulkEditFailures, bulkPriceRows, describeFailure, describePatch, isBulkEditable, isEmptyPatch, type BulkEditCandidate } from './bulk-edit-rules'
 
 const FLOOR = { high: { '1k': 2, '2k': 4, '4k': 6 }, medium: { '1k': 1, '2k': 2, '4k': 3 } }
 
@@ -133,5 +133,34 @@ describe('batch edit closing tiers against the model', () => {
     const failures = bulkEditFailures([template('a')], { closeResolutions: ['1k', '2k'] }, floor)
     expect(failures).toEqual([{ id: 'a', name: 'A', reason: 'no_tier' }])
     expect(bulkEditFailures([template('a')], { closeResolutions: ['2k'] }, floor)).toEqual([])
+  })
+})
+
+describe('bulkPriceRows (before -> after)', () => {
+  const rows = (patch: Parameters<typeof bulkPriceRows>[1], list = [template('a'), template('b', { creditsCost: { '1k': 3, '2k': 4, '4k': 6 } })]) =>
+    bulkPriceRows(list, patch, FLOOR)
+
+  it('shows each template\'s three tiers before and after, and who did not change', () => {
+    const [a, b] = rows({ creditsCost: { '1k': 3 } })
+    expect(a!.tiers.map((t) => [t.before, t.after])).toEqual([[2, 3], [4, 4], [6, 6]])
+    expect(a!.changed).toBe(true)
+    expect(b!.changed).toBe(false)
+  })
+
+  it('marks a new price under the floor with the shortfall, agreeing with the refusal', () => {
+    const list = [template('a'), template('b', { creditsCost: { '1k': 3, '2k': 4, '4k': 6 } })]
+    const found = rows({ creditsCost: { '1k': 1 } }, list)
+    expect(found.map((r) => r.tiers[0]!.short)).toEqual([{ floor: 2, by: 1 }, { floor: 2, by: 1 }])
+    const refused = bulkEditFailures(list, { creditsCost: { '1k': 1 } }, FLOOR)
+    expect(refused.map((f) => f.id)).toEqual(found.filter((r) => r.tiers.some((t) => t.short)).map((r) => r.id))
+  })
+
+  it('shows a stopped tier as no price after, and an unpriced tier as none before', () => {
+    const [a] = rows({ closeResolutions: ['4k'] }, [template('a', { unpricedResolutions: ['2k'] })])
+    expect(a!.tiers.map((t) => [t.before, t.after])).toEqual([[2, 2], [null, null], [6, null]])
+  })
+
+  it('leaves system templates out, as the batch does', () => {
+    expect(rows({ creditsCost: { '1k': 3 } }, [template('freeform')])).toEqual([])
   })
 })
