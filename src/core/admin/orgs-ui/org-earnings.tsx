@@ -57,7 +57,7 @@ function Commissions({ account, rows, more }: { account: string; rows: EarningCo
 function Payouts({ account, rows, more }: { account: string; rows: EarningPayout[]; more: boolean }) {
   const href = payoutsHref(account)
   return (
-    <Card title={COPY.payoutsTitle} hint={more ? COPY.latestOnly(rows.length) : COPY.payoutsHint}>
+    <Card title={COPY.payoutsTitle} hint={more ? COPY.payoutsLatestOnly(rows.length) : COPY.payoutsHint}>
       <Link href={href} className={`${LINK} w-fit`}>{COPY.payoutsOpen} →</Link>
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">{COPY.payoutsEmpty}</p> : (
         <Table>
