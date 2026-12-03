@@ -52,6 +52,8 @@ export type LedgerRow = {
   reference: string | null
   note: string | null
   createdAt: string
+  // Who wrote the row (org_credit_ledger.actor): an admin, the org owner, or null for the system.
+  actor: { userId: string; account: string | null } | null
 }
 
 export type MemberRow = {

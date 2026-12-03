@@ -46,3 +46,18 @@ export async function loadOrgHeld(db: SupabaseClient, orgId: string): Promise<Or
     if (rows.length < SLICE) return held
   }
 }
+
+const sheetsSchema = z.array(z.object({ period: z.string(), total: z.coerce.number(), status: z.string(), voided_at: z.string().nullable(), decided_at: z.string().nullable() }))
+export type OrgPromoSheet = { period: string; total: number; status: string; voided: boolean; decidedAt: string | null }
+export const PROMO_SHEETS_SHOWN = 12
+
+/**
+ * This org's latest monthly grant sheets, newest month first, read-only for the 积分 tab (they are
+ * confirmed or rejected under 企业客户 › 月度发放单). One row a month (unique org_id, period).
+ */
+export async function loadOrgPromoSheets(db: SupabaseClient, orgId: string): Promise<OrgPromoSheet[]> {
+  const answer = await db.from('partner_promo_grants').select('period,total,status,voided_at,decided_at').eq('org_id', orgId)
+    .order('period', { ascending: false }).limit(PROMO_SHEETS_SHOWN)
+  if (answer.error) throw new AppError('INTERNAL', 'org admin read failed: promo sheets', { cause: new Error(answer.error.message) })
+  return sheetsSchema.parse(answer.data).map((r) => ({ period: r.period, total: r.total, status: r.status, voided: r.voided_at !== null, decidedAt: r.decided_at }))
+}

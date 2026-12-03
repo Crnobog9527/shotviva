@@ -5,8 +5,6 @@ import { StatCard } from '../shell/admin-blocks'
 import { OVERVIEW_COPY as COPY } from './copy'
 import { CostSection } from './cost-section'
 import { successRate, type DashboardStats, type StatsWindow } from './stats'
-import type { TodoCounts } from './todo'
-import { TodoStrip } from './todo-strip'
 import { RevenueTrend, TrendChart } from './trend-chart'
 
 const number = new Intl.NumberFormat('zh-CN')
@@ -51,15 +49,13 @@ function WindowCards({ window, days, revenue }: { window: StatsWindow; days: num
 type Props = {
   stats: DashboardStats
   revenue: RevenueStats
-  todo: { counts: TodoCounts; wishlist: boolean }
   // Old per-image constant for pre-T33 jobs (modules/image GENERATION_COST_USD).
   unitCost: UnitCost
 }
 
-export function OverviewView({ stats, revenue, todo, unitCost }: Props) {
+export function OverviewView({ stats, revenue, unitCost }: Props) {
   return (
     <div className="grid gap-6">
-      <TodoStrip todo={todo.counts} wishlist={todo.wishlist} />
       <p className="text-sm text-muted-foreground">{COPY.timezone}</p>
       {stats.windows.map((window) => (
         <WindowCards key={window.key} window={window} days={stats.days} revenue={revenue} />

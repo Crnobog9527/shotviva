@@ -6,7 +6,7 @@ import { ORGS_COPY as COPY } from '../orgs/copy'
 import { promoPoolState } from '../orgs/pools'
 import type { OrgHeld, OrgPromoMonth } from '../orgs/promo-month'
 import type { OrgDetail } from '../orgs/types'
-import { num } from './views'
+import { num } from './format'
 
 // 概览: the paid pool and the promotion pool as two cards (ARCHITECTURE §6.5, migration 1890), each
 // with what all active members still hold of that kind (loadOrgHeld, not the capped member list), and this month's channel partner grant sheet.
@@ -36,11 +36,20 @@ function PromoMonthCard({ orgName, month }: { orgName: string; month: OrgPromoMo
 
 type Props = { detail: OrgDetail; held: OrgHeld; promoMonth: OrgPromoMonth; now: Date }
 
-export function PoolCards({ detail, held, promoMonth, now }: Props) {
+// The paid pool and the promotion pool, each with what active members still hold of it.
+export function PoolPair({ detail, held, now }: Omit<Props, 'promoMonth'>) {
   return (
     <>
       <StatCard title={COPY.paidPool} value={num(detail.org.poolCredits)} hint={COPY.paidPoolHint(num(held.paid))} />
       <StatCard title={COPY.promoPool} value={num(detail.org.promoPoolCredits)} hint={promoHint(detail, held.promo, now)} />
+    </>
+  )
+}
+
+export function PoolCards({ detail, held, promoMonth, now }: Props) {
+  return (
+    <>
+      <PoolPair detail={detail} held={held} now={now} />
       <PromoMonthCard orgName={detail.org.name} month={promoMonth} />
     </>
   )
