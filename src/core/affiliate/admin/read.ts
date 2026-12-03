@@ -61,7 +61,7 @@ const payout = z.object({
   note: z.string().nullable(),
   paid_method: z.string().nullable(),
   // Enterprise statements (org account) are marked paid with the CNY rate and amount (§6.5).
-  account: z.object({ org_id: z.uuid().nullable() }).nullable(),
+  account: z.object({ org_id: z.uuid().nullable(), org: z.object({ name: z.string() }).nullable().optional() }).nullable(),
   paid_fx_cny_per_usd: z.number().nullable(),
   paid_amount_cny_fen: z.number().int().safe().nullable(),
   owner: z.object({ risks: z.array(z.object({ id, flags: z.array(z.string()) })) }).optional(),
@@ -97,45 +97,42 @@ export async function commissions(db: SupabaseClient, f: Filters) {
   if (f.flag === 'paused') q = q.eq('paused_hold', true)
   return toPage(commission.array().parse(checked(await q)), (r) => r)
 }
-const orgAccount = z.object({ user_id: z.uuid(), org_id: z.uuid() })
-const orgName = z.object({ id: z.uuid(), name: z.string() })
-export type OrgAccount = { userId: string; orgId: string; name: string }
-
-// The affiliate accounts that belong to an org (E2 creates one when the org's affiliate switch is
-// first turned on), with the org's name; `q` narrows by part of the name. Orgs are capped at 500
-// in the admin, and few of them have an account, so this is read whole.
-export async function orgAccounts(db: SupabaseClient, q?: string): Promise<OrgAccount[]> {
-  const accounts = z.array(orgAccount).parse(checked(await db.from('affiliates').select('user_id,org_id').not('org_id', 'is', null).limit(1000)))
-  if (accounts.length === 0) return []
-  let orgs = db.from('orgs').select('id,name').in('id', accounts.map((a) => a.org_id))
-  const part = q?.trim()
-  if (part) orgs = orgs.ilike('name', '%' + part.replace(/[\\%_]/g, (c) => '\\' + c) + '%')
-  const names = new Map(z.array(orgName).parse(checked(await orgs)).map((o) => [o.id, o.name]))
-  return accounts.flatMap((a) => (names.has(a.org_id) ? [{ userId: a.user_id, orgId: a.org_id, name: names.get(a.org_id) ?? '' }] : []))
+// Whose statements a list holds (Owner 2026-12-03): an account is an enterprise one when
+// affiliates.org_id is set. The split is made by the database, on the embedded account: an inner
+// join to the statement's affiliates row, kept when its org_id is set ('org') or null
+// ('personal'). Every statement has exactly one account (not-null foreign key), so the two lists
+// are complements and the keyset cursor and the CSV export page through the same partition. On
+// the enterprise list f.q narrows by part of the org's name, also in the database.
+function accountEmbed(f: Filters): string {
+  if (!f.scope) return 'account:affiliates(org_id,org:orgs(name))'
+  return f.scope === 'org' && f.q?.trim() ? 'account:affiliates!inner(org_id,org:orgs!inner(name))' : 'account:affiliates!inner(org_id,org:orgs(name))'
 }
-
-// scope 'org': only statements of org accounts (optionally of orgs whose name matches f.q);
-// 'personal': every statement but those. The account ids come from orgAccounts, already parsed
-// as uuids, so they are safe inside the filter. Returns null when no row can match.
-async function scopedTo(db: SupabaseClient, q: ReturnType<typeof pageQuery>, f: Filters) {
-  if (!f.scope) return q
-  const ids = (await orgAccounts(db, f.scope === 'org' ? f.q : undefined)).map((a) => a.userId)
-  if (f.scope === 'org') return ids.length ? q.in('affiliate_user_id', ids) : null
-  return ids.length ? q.not('affiliate_user_id', 'in', `(${ids.join(',')})`) : q
+function scoped<Q extends ReturnType<typeof pageQuery>>(q: Q, f: Filters): Q {
+  if (f.scope === 'personal') return q.is('account.org_id', null) as Q
+  if (f.scope !== 'org') return q
+  const part = f.q?.trim()
+  const orgs = q.not('account.org_id', 'is', null) as Q
+  return part ? (orgs.ilike('account.org.name', '%' + part.replace(/[\\%_]/g, (c) => '\\' + c) + '%') as Q) : orgs
 }
 export async function payouts(db: SupabaseClient, f: Filters, includeFlags = false) {
   const cols = 'id,created_at,affiliate_user_id,period,amount,legacy_review_required,payable:affiliate_payout_payable,fees:affiliate_payout_fees,paid_amount,status,payout_snapshot,paid_at,paid_reference,note'
-  const fields = cols + ',paid_method,paid_fx_cny_per_usd,paid_amount_cny_fen,account:affiliates(org_id)' + (includeFlags ? ',owner:affiliates(risks:affiliate_commissions(id,flags))' : '')
-  let q = withFilters(pageQuery(db, 'affiliate_payouts', fields, f.cursor), f)
+  const fields = cols + ',paid_method,paid_fx_cny_per_usd,paid_amount_cny_fen,' + accountEmbed(f) + (includeFlags ? ',owner:affiliates(risks:affiliate_commissions(id,flags))' : '')
+  let q = scoped(withFilters(pageQuery(db, 'affiliate_payouts', fields, f.cursor), f), f)
   if (includeFlags)
     q = q
       .neq('owner.risks.flags', '{}')
       .order('id', { referencedTable: 'owner.risks', ascending: false })
       .limit(5, { referencedTable: 'owner.risks' })
   if (f.period) q = q.eq('period', f.period)
-  const scoped = await scopedTo(db, q, f)
-  if (!scoped) return toPage([] as Payout[], (r) => r)
-  return toPage(payout.array().parse(checked(await scoped)), (r) => r)
+  return toPage(payout.array().parse(checked(await q)), (r) => r)
+}
+// Statements approved and waiting for the money to be sent, counted the way the two lists split
+// them, so a number on the home page or beside a list matches what its link opens.
+export async function duePayoutCount(db: SupabaseClient, scope: 'org' | 'personal'): Promise<number> {
+  const base = db.from('affiliate_payouts').select('id,account:affiliates!inner(org_id)', { count: 'exact' }).eq('status', 'due').limit(1)
+  const { count, error } = await (scope === 'org' ? base.not('account.org_id', 'is', null) : base.is('account.org_id', null))
+  if (error) throw new AppError('INTERNAL', 'Affiliate admin read failed', { cause: new Error(error.message) })
+  return count ?? 0
 }
 export async function errors(db: SupabaseClient, f: Filters) {
   const q = pageQuery(db, 'affiliate_recompute_errors', 'id,at,payment_id,error', f.cursor, 'id', 'at').is('resolved_at', null)

@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { cache } from 'react'
 import { z } from 'zod'
 
-import { pendingPromoCount } from '@/core/affiliate/admin'
+import { duePayoutCount, pendingPromoCount } from '@/core/affiliate/admin'
 import { isAffiliateEnabled } from '@/core/affiliate/feature'
 import { pendingReviewCount } from '@/core/admin/gallery-review'
 import { callRpc, type RpcClient } from '@/core/billing'
@@ -41,13 +41,6 @@ async function disputesToAnswer(db: SupabaseClient, now: Date): Promise<{ count:
   return { count: due.length, nearest: due[0]?.toISOString() ?? null }
 }
 
-/** Commission payout sheets approved and waiting for the money to be sent (status 'due'). */
-async function duePayouts(db: SupabaseClient): Promise<number> {
-  const { count, error } = await db.from('affiliate_payouts').select('id', { count: 'exact' }).eq('status', 'due').limit(1)
-  if (error) throw new Error(error.message)
-  return count ?? 0
-}
-
 /** admin_todo_counts once per request: band ① takes its to-dos from it, band ② its status items. */
 export const readTodo = cache((): Promise<TodoCounts | null> => safe('todo', () => loadTodoCounts(createAdminSupabase())))
 
@@ -62,12 +55,13 @@ function whenOn<T>(on: boolean, name: string, read: () => Promise<T>): Promise<T
 export async function loadTodayCounts(db: SupabaseClient, flags: TodayFlags): Promise<TodayCounts> {
   const now = new Date()
   const affiliate = await isAffiliateEnabled()
-  const [todo, promo, inquiries, disputes, payouts, review] = await Promise.all([
+  const [todo, promo, inquiries, disputes, orgPayouts, payouts, review] = await Promise.all([
     readTodo(),
     whenOn(affiliate, 'promo', () => pendingPromoCount(db, now)),
     safe('inquiries', () => newInquiryCount(db)),
     safe('disputes', () => disputesToAnswer(db, now)),
-    whenOn(affiliate, 'payouts', () => duePayouts(db)),
+    whenOn(affiliate, 'org-payouts', () => duePayoutCount(db, 'org')),
+    whenOn(affiliate, 'payouts', () => duePayoutCount(db, 'personal')),
     whenOn(flags.gallery, 'gallery', () => pendingReviewCount(db)),
   ])
   // A failed admin_todo_counts leaves its items unknown (null) rather than hiding them.
@@ -80,6 +74,7 @@ export async function loadTodayCounts(db: SupabaseClient, flags: TodayFlags): Pr
     disputesToAnswer: disputes ? disputes.count : null,
     nearestDisputeDue: disputes?.nearest ?? null,
     stuckJobs: fromTodo((t) => t.stuckJobs),
+    dueOrgPayouts: orgPayouts,
     duePayouts: payouts,
     pendingRequests: flags.wishlist ? fromTodo((t) => t.pendingRequests) : undefined,
     pendingGallery: review,

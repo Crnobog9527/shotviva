@@ -9,6 +9,7 @@ export { decidePromo, runPromoNow, setPromoPartner, voidPromo } from './promo-co
 export { pendingPromoCount } from './promo-read'
 export { PromoView } from './promo-view'
 export { PayoutsView } from './financial-view'
+export { duePayoutCount } from './read'
 export { href as affiliateAdminHref, promoPath } from './query'
 export { requireAffiliateAdmin } from './access'
 export { AffiliateAdminView } from './admin-view'

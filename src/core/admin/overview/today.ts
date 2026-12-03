@@ -12,6 +12,7 @@ export type TodayKey =
   | 'inquiries'
   | 'disputes'
   | 'stuck-jobs'
+  | 'org-payouts'
   | 'payouts'
   | 'requests'
   | 'gallery'
@@ -29,6 +30,8 @@ export type TodayCounts = {
   /** The soonest Stripe deadline among disputes still to answer (ISO), when there is one. */
   nearestDisputeDue: string | null
   stuckJobs: Reading
+  /** Statements waiting for the money, split the way the two lists are: enterprise, personal. */
+  dueOrgPayouts: Reading
   duePayouts: Reading
   pendingRequests: Reading
   pendingGallery: Reading
@@ -39,7 +42,7 @@ export type TodayCounts = {
 /** Nothing waiting anywhere: a base for building one case. */
 export const QUIET_TODAY: TodayCounts = {
   promoSheets: 0, openTickets: 0, overdueTickets: 0, newInquiries: 0, disputesToAnswer: 0, nearestDisputeDue: null,
-  stuckJobs: 0, duePayouts: 0, pendingRequests: 0, pendingGallery: 0, paymentIssues: 0, disputeLinkIssues: 0,
+  stuckJobs: 0, dueOrgPayouts: 0, duePayouts: 0, pendingRequests: 0, pendingGallery: 0, paymentIssues: 0, disputeLinkIssues: 0,
 }
 
 export type TodayItem = {
@@ -62,6 +65,7 @@ const SPECS: readonly Spec[] = [
   { key: 'inquiries', href: '/admin/inquiries', read: (c) => c.newInquiries },
   { key: 'disputes', href: '/admin/disputes', read: (c) => c.disputesToAnswer },
   { key: 'stuck-jobs', href: '/admin/jobs', read: (c) => c.stuckJobs },
+  { key: 'org-payouts', href: '/admin/orgs?tab=payouts&status=due', read: (c) => c.dueOrgPayouts },
   { key: 'payouts', href: '/admin/affiliates?tab=payouts&status=due', read: (c) => c.duePayouts },
   { key: 'requests', href: '/admin/requests', read: (c) => c.pendingRequests },
   { key: 'gallery', href: '/admin/gallery', read: (c) => c.pendingGallery },
