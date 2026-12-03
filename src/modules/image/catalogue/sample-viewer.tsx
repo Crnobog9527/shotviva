@@ -9,7 +9,7 @@ import { coverAvif, coverImage } from '@/core/ui/cover-image'
 import { Picture } from '@/core/ui/picture'
 
 import { CloseMark, SideToggle, useSwipe, type ViewerSide } from './sample-viewer-parts'
-import { useBackToClose } from './use-back-to-close'
+import { useBackToClose } from '@/core/ui/use-back-to-close'
 
 export type { ViewerSide } from './sample-viewer-parts'
 
