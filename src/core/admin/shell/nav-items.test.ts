@@ -2,33 +2,42 @@ import { describe, expect, it } from 'vitest'
 
 import { adminNavItems, currentItem, isCurrent } from './nav-items'
 
+const ORDER = [
+  'overview',
+  'analytics',
+  'users',
+  'jobs',
+  'tickets',
+  'suspicious',
+  'orgs',
+  'inquiries',
+  'templates',
+  'home',
+  'generation',
+  'orders',
+  'disputes',
+  'products',
+  'costs',
+  'affiliates',
+  'codes',
+  'requests',
+  'announcements',
+  'blog',
+  'features',
+  'trace',
+  'experiments',
+]
+
 describe('admin nav', () => {
-  it('lists the T23 pages in order and drops the review entry while the wishlist is off', () => {
-    expect(adminNavItems({ wishlist: true }).map((item) => item.key)).toEqual([
-      'overview',
-      'analytics',
-      'experiments',
-      'users',
-      'tickets',
-      'inquiries',
-      'orders',
-      'products',
-      'codes',
-      'affiliates',
-      'orgs',
-      'disputes',
-      'jobs',
-      'trace',
-      'costs',
-      'templates',
-      'home',
-      'generation',
-      'requests',
-      'announcements',
-      'blog',
-      'features',
-    ])
+  it('lists the pages by daily work and drops the review entry while the wishlist is off (Owner 2026-12-03)', () => {
+    expect(adminNavItems({ wishlist: true }).map((item) => item.key)).toEqual(ORDER)
     expect(adminNavItems({ wishlist: false }).map((item) => item.key)).not.toContain('requests')
+  })
+
+  it('gives 可疑注册 its own entry under 用户 (Owner 2026-12-03)', () => {
+    const items = adminNavItems({ wishlist: false })
+    expect(currentItem('/admin/users/suspicious', items)?.key).toBe('suspicious')
+    expect(currentItem('/admin/users', items)?.key).toBe('users')
   })
 
   it('always links to 联盟营销, whose page holds the program switch (Owner 2026-11-27)', () => {
@@ -67,10 +76,11 @@ describe('admin nav', () => {
 })
 
 describe('admin nav counts', () => {
-  it('shows the pending promotion grant sheets on 联盟营销 (ARCHITECTURE §6.5)', () => {
-    const items = adminNavItems({ wishlist: false, affiliate: true }, { affiliates: 2 })
-    expect(items.find((item) => item.key === 'affiliates')?.count).toBe(2)
-    expect(adminNavItems({ wishlist: false, affiliate: true }, { affiliates: 0 }).find((item) => item.key === 'affiliates')?.count).toBeUndefined()
+  it('shows the pending promotion grant sheets on 企业客户, where they are confirmed (Owner 2026-12-03)', () => {
+    const items = adminNavItems({ wishlist: false, affiliate: true }, { orgs: 2 })
+    expect(items.find((item) => item.key === 'orgs')?.count).toBe(2)
+    expect(items.find((item) => item.key === 'affiliates')?.count).toBeUndefined()
+    expect(adminNavItems({ wishlist: false, affiliate: true }, { orgs: 0 }).find((item) => item.key === 'orgs')?.count).toBeUndefined()
   })
 
   it('marks the template module pages under the right entry (Owner 2026-11-27)', () => {

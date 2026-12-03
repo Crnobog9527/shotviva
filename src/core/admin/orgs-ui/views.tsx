@@ -10,8 +10,11 @@ import { ORG_WORKS_COPY } from '../org-works/copy'
 import { orgWorksHref } from '../org-works/filters'
 import { ORGS_COPY as COPY } from '../orgs/copy'
 import { promoPoolState, type OrgSort } from '../orgs/pools'
+import { orgListHref, setupOf } from '../orgs/setup-filter'
 import type { LedgerRow, MemberRow, OrgListItem } from '../orgs/types'
+import type { OrgSetup } from '@/core/org/ui/org-setup'
 import { Card } from './fields'
+import { OrgTypeBadges } from './org-type'
 
 const NUMBER = new Intl.NumberFormat('en-US')
 export const num = (value: number) => NUMBER.format(value)
@@ -22,29 +25,26 @@ export function OrgStatusBadge({ status }: { status: 'active' | 'suspended' }) {
 }
 
 // A plain GET form: ?q= is an enterprise number (exact, any case) or part of an org's name.
-export function OrgSearch({ q }: { q: string }) {
+export function OrgSearch({ q, type = null }: { q: string; type?: OrgSetup | null }) {
   return (
     <form method="get" action="/admin/orgs" role="search" className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-sm">
         <span className="font-medium">{COPY.searchLabel}</span>
         <Input name="q" defaultValue={q} maxLength={120} placeholder={COPY.searchPlaceholder} autoComplete="off" className="w-72 max-w-full" />
       </label>
+      {type ? <input type="hidden" name="type" value={type} /> : null}
       <Button type="submit">{COPY.searchButton}</Button>
-      {q ? <Link href="/admin/orgs" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">{COPY.searchClear}</Link> : null}
+      {q ? <Link href={orgListHref({ type })} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">{COPY.searchClear}</Link> : null}
     </form>
   )
 }
 
 // A balance header that sorts the list by it (most first); clicking the sorted one goes back to newest first.
-function SortHead({ label, sort, current, q }: { label: string; sort: OrgSort; current: OrgSort; q: string }) {
+function SortHead({ label, sort, current, q, type }: { label: string; sort: OrgSort; current: OrgSort; q: string; type: OrgSetup | null }) {
   const next = current === sort ? 'created' : sort
-  const search = new URLSearchParams()
-  if (q) search.set('q', q)
-  if (next !== 'created') search.set('sort', next)
-  const query = search.toString()
   return (
     <TableHead className="text-right" aria-sort={current === sort ? 'descending' : undefined}>
-      <Link href={query ? `/admin/orgs?${query}` : '/admin/orgs'} title={current === sort ? COPY.sortReset : COPY.sortBy(label)} className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap underline-offset-4 hover:underline">
+      <Link href={orgListHref({ q, type, sort: next })} title={current === sort ? COPY.sortReset : COPY.sortBy(label)} className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap underline-offset-4 hover:underline">
         {label}{current === sort ? ' ↓' : ''}
       </Link>
     </TableHead>
@@ -62,18 +62,29 @@ function PromoPoolCell({ org, now }: { org: OrgListItem; now: Date }) {
   )
 }
 
-type TableProps = { orgs: OrgListItem[]; searching?: boolean; sort?: OrgSort; q?: string; now?: Date }
+type TableProps = { orgs: OrgListItem[]; searching?: boolean; sort?: OrgSort; q?: string; type?: OrgSetup | null; now?: Date }
 
-export function OrgTable({ orgs, searching = false, sort = 'created', q = '', now = new Date() }: TableProps) {
-  if (orgs.length === 0 && searching) return <p className="text-sm text-muted-foreground">{COPY.searchNone}</p>
-  if (orgs.length === 0) {
+// Why the table has no rows: a kind with nothing under it, a search with no match, or no org yet.
+function OrgTableEmpty({ searching, q, sort, type }: { searching: boolean; q: string; sort: OrgSort; type: OrgSetup | null }) {
+  if (type) {
     return (
-      <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center">
-        <p className="font-medium">{COPY.empty}</p>
-        <p className="mt-2 text-sm text-muted-foreground">{COPY.emptyHint}</p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        {COPY.typeNone}{' · '}
+        <Link href={orgListHref({ q, sort })} className="text-primary underline-offset-4 hover:underline">{COPY.typeClear}</Link>
+      </p>
     )
   }
+  if (searching) return <p className="text-sm text-muted-foreground">{COPY.searchNone}</p>
+  return (
+    <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center">
+      <p className="font-medium">{COPY.empty}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{COPY.emptyHint}</p>
+    </div>
+  )
+}
+
+export function OrgTable({ orgs, searching = false, sort = 'created', q = '', type = null, now = new Date() }: TableProps) {
+  if (orgs.length === 0) return <OrgTableEmpty searching={searching} q={q} sort={sort} type={type} />
   return (
     <div className="rounded-lg border border-border bg-card">
       <Table>
@@ -82,9 +93,9 @@ export function OrgTable({ orgs, searching = false, sort = 'created', q = '', no
             <TableHead>{COPY.colName}</TableHead>
             <TableHead>{COPY.colNumber}</TableHead>
             <TableHead>{COPY.colOwner}</TableHead>
-            <TableHead>{COPY.colStatus}</TableHead>
-            <SortHead label={COPY.colPaidPool} sort="paid" current={sort} q={q} />
-            <SortHead label={COPY.colPromoPool} sort="promo" current={sort} q={q} />
+            <TableHead>{COPY.colType}</TableHead>
+            <SortHead label={COPY.colPaidPool} sort="paid" current={sort} q={q} type={type} />
+            <SortHead label={COPY.colPromoPool} sort="promo" current={sort} q={q} type={type} />
             <TableHead className="text-right">{COPY.colMembers}</TableHead>
             <TableHead>{COPY.colCreated}</TableHead>
           </TableRow>
@@ -97,7 +108,7 @@ export function OrgTable({ orgs, searching = false, sort = 'created', q = '', no
               </TableCell>
               <TableCell className="font-mono whitespace-nowrap select-all">{org.refCode}</TableCell>
               <TableCell className="[overflow-wrap:anywhere]">{org.ownerAccount ?? '—'}</TableCell>
-              <TableCell><OrgStatusBadge status={org.status} /></TableCell>
+              <TableCell><OrgTypeBadges setup={setupOf(org)} /></TableCell>
               <TableCell className="text-right font-mono tabular-nums">{num(org.poolCredits)}</TableCell>
               <PromoPoolCell org={org} now={now} />
               <TableCell className="text-right font-mono tabular-nums">{org.memberCount}</TableCell>

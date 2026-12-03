@@ -19,7 +19,7 @@ function promoHint(detail: OrgDetail, held: number, now: Date): string {
 }
 
 function PromoMonthCard({ orgName, month }: { orgName: string; month: OrgPromoMonth }) {
-  const href = `/admin/affiliates?${new URLSearchParams({ tab: 'promo', month: month.period, q: orgName })}`
+  const href = `/admin/orgs?${new URLSearchParams({ tab: 'promo', month: month.period, q: orgName })}`
   const status = month.total === null ? null : COPY.promoStatus[month.voided ? 'voided' : month.status] ?? month.status
   return (
     <div className="rounded-lg border border-border bg-card p-4">
