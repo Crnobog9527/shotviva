@@ -101,23 +101,35 @@ it('exports actual paid cents separately from the generated amount and preserves
 // Owner 2026-12-03: statements are listed in two places, enterprise accounts under 企业客户 and
 // personal ones under 联盟营销. An account is an enterprise one when affiliates.org_id is set
 // (admin_org_create with the affiliate switch on makes it, as in affiliate-org-payout-min).
+// The org and its owner stay behind, like every org fixture's: an org cannot be deleted while
+// its member, ledger and account rows exist. Only the two statements of this case are removed.
 it('splits statements into org accounts and personal ones, and narrows org ones by org name', async () => {
   const api = serviceSupabase()
   const orgOwner = await createUser(db)
   const name = 'QA Scope ' + randomUUID().slice(0, 8)
+  // A period no other suite settles, so the three lists below hold exactly this case's rows.
+  const period = '2031-07-15'
+  await db.query('select admin_org_create($1,$2)', [actor, { owner_user_id: orgOwner, name, affiliate_enabled: true }])
+  const org = (await db.query('select id from orgs where owner_user_id=$1', [orgOwner])).rows[0].id as string
+  const made = await db.query(
+    "insert into affiliate_payouts(affiliate_user_id,period,amount,status,payout_snapshot) values ($1,$3,30000,'due','{}'::jsonb),($2,$3,40000,'due','{}'::jsonb) returning id",
+    [orgOwner, owner, period],
+  )
   try {
-    await db.query('select admin_org_create($1,$2)', [actor, { owner_user_id: orgOwner, name, affiliate_enabled: true }])
-    const org = (await db.query('select id from orgs where owner_user_id=$1', [orgOwner])).rows[0].id as string
-    await db.query("insert into affiliate_payouts(affiliate_user_id,period,amount,status,payout_snapshot) values ($1,current_date,30000,'due','{}'::jsonb)", [orgOwner])
-    const ours = (rows: { affiliate_user_id: string }[]) => rows.map((r) => r.affiliate_user_id).filter((id) => id === owner || id === orgOwner)
-    expect(ours((await payouts(api, { tab: 'payouts', scope: 'org', q: name })).items)).toEqual([orgOwner])
-    expect((await payouts(api, { tab: 'payouts', scope: 'org', q: name + '-none' })).items).toEqual([])
-    expect(ours((await payouts(api, { tab: 'payouts', scope: 'personal', affiliate: owner })).items)).toEqual([owner])
-    expect((await payouts(api, { tab: 'payouts', scope: 'personal', affiliate: orgOwner })).items).toEqual([])
-    expect(ours((await payouts(api, { tab: 'payouts', affiliate: orgOwner })).items)).toEqual([orgOwner])
+    const owners = async (f: Parameters<typeof payouts>[1]) => (await payouts(api, f)).items.map((r) => r.affiliate_user_id)
+    expect(await owners({ tab: 'payouts', scope: 'org', q: name })).toEqual([orgOwner])
+    expect(await owners({ tab: 'payouts', scope: 'org', q: name + '-none' })).toEqual([])
+    expect(await owners({ tab: 'payouts', scope: 'personal', affiliate: orgOwner })).toEqual([])
+    expect(await owners({ tab: 'payouts', affiliate: orgOwner })).toEqual([orgOwner])
+    // Every statement of the period is on exactly one of the two lists.
+    const ids = async (scope?: 'org' | 'personal') => (await payouts(api, { tab: 'payouts', period, scope })).items.map((r) => r.id).sort()
+    const [all, orgs, personal] = await Promise.all([ids(), ids('org'), ids('personal')])
+    expect(all).toEqual(made.rows.map((r) => String(r.id)).sort())
+    expect([...orgs, ...personal].sort()).toEqual(all)
+    expect(orgs.filter((id) => personal.includes(id))).toEqual([])
+    expect(orgs).toHaveLength(1)
     expect((await orgAccounts(api, name)).map((a) => [a.userId, a.orgId, a.name])).toEqual([[orgOwner, org, name]])
   } finally {
-    await db.query('delete from orgs where owner_user_id=$1', [orgOwner])
-    await db.query('delete from auth.users where id=$1', [orgOwner])
+    await db.query('delete from affiliate_payouts where id=any($1::bigint[])', [made.rows.map((r) => r.id)])
   }
 })
