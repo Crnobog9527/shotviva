@@ -9,8 +9,8 @@ import { px } from '../platform-specs'
 import type { CostBills } from '@/core/content'
 
 // /hospitality-photography (SEO plan agreed 2026-11-29 after the on-page coach review; keyword
-// "hospitality photography"). English only, like /transparent-background: no Chinese keyword-map
-// row. "hotel photography", "airbnb photography" and "hotel room photography" are H2 topics here,
+// "hospitality photography"). Its /zh twin (2026-12-03) is indexable, hreflang-paired with this
+// page. "hotel photography", "airbnb photography" and "hotel room photography" are H2 topics here,
 // never pages of their own. The pictures are the home hotel block's own four real pairs
 // (home-spaces.ts); nothing new, no customer photos.
 //

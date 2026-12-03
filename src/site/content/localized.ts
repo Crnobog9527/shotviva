@@ -33,7 +33,7 @@ const INNER = {
     // English only (04-P1): no Chinese keyword-map row, so no /zh version.
     [transparentBackground, makeTransparentBackground],
     // Both languages since 2026-12-03 (Owner: every marketing page ships in English and Chinese);
-    // the /zh twin is noindex, with no Chinese keyword-map row (建站规格 §6.1 rule 2).
+    // the /zh twin is indexable with hreflang pairs (Owner 2026-12-03).
     [hospitalityPhotography, makeHospitalityPhotography],
   ],
   zh: [
