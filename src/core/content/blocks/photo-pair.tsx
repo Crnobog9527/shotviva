@@ -5,6 +5,8 @@ import { cn } from '../../ui/cn'
 import { WhiteGroundImage } from '../../ui/white-ground-image'
 import type { ImageRef } from '../page-content'
 import { CoverFill } from './cover-fill'
+import { coverSizes } from './phone-sizes'
+import { ZoomButton } from './zoom-button'
 
 type Props = {
   before: ImageRef
@@ -21,6 +23,8 @@ type Props = {
   className?: string
   decorative?: boolean
   showcase?: boolean
+  // Each plate opens the large view of its photo (case-zoom.tsx); only where the page mounts it.
+  zoom?: boolean
 }
 
 // The side-by-side pair (DESIGN §6.9 item 1): the phone photo on the left, the AI result on the
@@ -38,13 +42,15 @@ const afterLoading = (preload: boolean) => (preload ? ({ loading: 'eager', fetch
 // later, and the full picture covers it as soon as it has loaded (same crop, same filter). A
 // plain <img> with `decoding="sync"`, so the frame is decoded for the very first paint; as a CSS
 // background it was decoded off-thread and appeared a few frames late, behind hydration.
-export function BeforePane({ image, preload, sizes, showcase = false }: { image: ImageRef; preload: boolean; sizes: string; showcase?: boolean }) {
+// `zoom`: the plate's label in the large view, when it opens one.
+export function BeforePane({ image, preload, sizes, showcase = false, zoom }: { image: ImageRef; preload: boolean; sizes: string; showcase?: boolean; zoom?: string }) {
   return (
     <span className="mk-pane">
       {showcase ? <CoverFill /> : null}
       {/* eslint-disable-next-line @next/next/no-img-element -- a data: URI, nothing for next/image to resize */}
       {preload && image.firstFrame ? <img className="mk-ff" src={image.firstFrame} width={image.width} height={image.height} alt="" aria-hidden decoding="sync" /> : null}
-      <Image className="mk-b" src={image.src} alt={image.alt} width={image.width} height={image.height} sizes={sizes} preload={preload} loading={preload ? undefined : 'lazy'} />
+      <Image className="mk-b" src={image.src} alt={image.alt} width={image.width} height={image.height} sizes={coverSizes(sizes, image)} preload={preload} loading={preload ? undefined : 'lazy'} />
+      {zoom ? <ZoomButton image={image} label={zoom} /> : null}
     </span>
   )
 }
@@ -53,7 +59,7 @@ type AfterProps = { after: ImageRef; sizes: string; preload: boolean; showcase: 
 
 // The AI result. In a showcase the plate is fitted to its frame over a blurred fill of itself.
 function AfterImage({ after, sizes, preload, showcase, alt }: AfterProps) {
-  const plate = <WhiteGroundImage className="mk-a" src={after.src} alt={alt} width={after.width} height={after.height} sizes={sizes} fitPlate={showcase || undefined} {...afterLoading(preload)} />
+  const plate = <WhiteGroundImage className="mk-a" src={after.src} alt={alt} width={after.width} height={after.height} sizes={showcase ? sizes : coverSizes(sizes, after)} fitPlate={showcase || undefined} {...afterLoading(preload)} />
   if (!showcase) return plate
   return (
     <span className="mk-result">
@@ -63,17 +69,34 @@ function AfterImage({ after, sizes, preload, showcase, alt }: AfterProps) {
   )
 }
 
-export function PhotoPair({ before, after, size = 'card', preload = false, sizes, className, decorative, showcase = false }: Props) {
-  const t = useTranslations('marketing.home')
+type ResultProps = { before: ImageRef; after: ImageRef; sizes: string; preload: boolean; showcase: boolean; alt: string; zoom: string | undefined }
+
+// The right plate: the phone photo under the result, for the hover wipe.
+function ResultPane({ before, after, sizes, preload, showcase, alt, zoom }: ResultProps) {
   return (
-    <span className={cn('mk-pair', size === 'lg' && 'mk-pair-lg', className)} aria-hidden={decorative || undefined}>
-      <BeforePane image={decorative ? { ...before, alt: '' } : before} preload={preload} sizes={sizes} showcase={showcase} />
-      <span className="mk-pane">
-        {showcase ? <CoverFill /> : null}
-        <Image className="mk-ph" src={before.src} alt="" aria-hidden width={before.width} height={before.height} sizes={sizes} loading="lazy" />
-        <AfterImage after={after} sizes={sizes} preload={preload} showcase={showcase} alt={decorative ? '' : after.alt} />
-        <span className="mk-ws" aria-hidden />
-      </span>
+    <span className="mk-pane">
+      {showcase ? <CoverFill /> : null}
+      <Image className="mk-ph" src={before.src} alt="" aria-hidden width={before.width} height={before.height} sizes={coverSizes(sizes, before)} loading="lazy" />
+      <AfterImage after={after} sizes={sizes} preload={preload} showcase={showcase} alt={alt} />
+      <span className="mk-ws" aria-hidden />
+      {zoom ? <ZoomButton image={after} label={zoom} /> : null}
+    </span>
+  )
+}
+
+// The large view's labels of the two plates, or none: a decorative pair (a template card's) is
+// not a case photo.
+type Translate = ReturnType<typeof useTranslations<'marketing.home'>>
+const NO_ZOOM = { group: undefined, phone: undefined, ai: undefined }
+const pairZoom = (zoom: boolean | undefined, decorative: boolean | undefined, t: Translate) => (zoom && !decorative ? { group: '', phone: t('phone'), ai: t('ai') } : NO_ZOOM)
+
+export function PhotoPair({ before, after, size = 'card', preload = false, sizes, className, decorative, showcase = false, zoom }: Props) {
+  const t = useTranslations('marketing.home')
+  const zooms = pairZoom(zoom, decorative, t)
+  return (
+    <span className={cn('mk-pair', size === 'lg' && 'mk-pair-lg', className)} aria-hidden={decorative || undefined} data-zoom-group={zooms.group}>
+      <BeforePane image={decorative ? { ...before, alt: '' } : before} preload={preload} sizes={sizes} showcase={showcase} zoom={zooms.phone} />
+      <ResultPane before={before} after={after} sizes={sizes} preload={preload} showcase={showcase} alt={decorative ? '' : after.alt} zoom={zooms.ai} />
       <span className="mk-hl" aria-hidden />
       <span className="mk-tag mk-tag-l" aria-hidden>
         {t('phone')}

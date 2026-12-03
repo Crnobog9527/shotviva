@@ -2540,6 +2540,7 @@
     "tryTitle": "换这三个模板试试"
   },
   "marketing": {
+    "zoom": {"open": "查看大图：{label}", "title": "大图", "close": "关闭", "switch": "选择照片", "phone": "手机原图"},
     "templateRequests": {
       "lead": "没有适合你照片的模板？",
       "link": "提交模板需求"

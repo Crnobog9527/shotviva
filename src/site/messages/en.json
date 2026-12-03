@@ -2540,6 +2540,7 @@
     "tryTitle": "Three templates to try instead"
   },
   "marketing": {
+    "zoom": {"open": "View large: {label}", "title": "Large view", "close": "Close", "switch": "Choose a photo", "phone": "Phone photo"},
     "templateRequests": {
       "lead": "Not finding a template for your photo?",
       "link": "Request a custom AI photo template"
