@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 
 import { Button } from '@/core/ui/button'
@@ -23,7 +22,8 @@ export type UserAdminActions = {
 
 type Open = 'adjust' | 'ban' | 'unban' | null
 
-// Dangerous operations open a dialog that asks for the reason and confirms (DESIGN §7).
+// The dialog header's two actions (调整积分, 封禁 / 解封). Dangerous operations open a dialog that
+// asks for the reason and confirms (DESIGN §7). 设为企业主管理员 sits on 渠道与企业.
 type Props = { userId: string; banned: boolean; balances: PoolBalances; actions: UserAdminActions }
 
 export function UserActions({ userId, banned, balances, actions }: Props) {
@@ -55,8 +55,6 @@ export function UserActions({ userId, banned, balances, actions }: Props) {
         <Button variant="outline" onClick={() => show(banned ? 'unban' : 'ban')}>
           {banned ? COPY.unban : COPY.ban}
         </Button>
-        {/* Opens the new-org form on /admin/orgs with this account filled in as the owner. */}
-        {banned ? null : <Button variant="outline" asChild><Link href={`/admin/orgs?owner=${encodeURIComponent(userId)}`}>{COPY.setOrgOwner}</Link></Button>}
       </div>
       {notice ? <p className="text-sm text-success">{notice}</p> : null}
       {open === 'ban' || open === 'unban' ? (
