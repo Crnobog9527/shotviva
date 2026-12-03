@@ -9,13 +9,15 @@ import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { cn } from '@/core/ui/cn'
 
 import { createOrgAction, savePackageAction, savePaymentAccountAction, searchUsersAction } from './actions'
+import { PromoTab } from './promo-tab'
 
 export const instant = false
 export const metadata: Metadata = { title: COPY.title }
 
-const TAB = 'inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium'
+const TAB = 'inline-flex min-h-11 shrink-0 items-center rounded-md px-4 text-sm font-medium whitespace-nowrap'
 const TABS = [
   { key: 'orgs', href: '/admin/orgs', label: COPY.tabOrgs },
+  { key: 'promo', href: '/admin/orgs?tab=promo', label: COPY.tabPromo },
   { key: 'packages', href: '/admin/orgs?tab=packages', label: COPY.tabPackages },
   { key: 'payment', href: '/admin/orgs?tab=payment', label: COPY.tabPayment },
 ] as const
@@ -38,7 +40,8 @@ async function OrgList({ db, owner, q, sort, type }: ListProps) {
   )
 }
 
-async function TabBody({ tab, ...list }: ListProps & { tab: string }) {
+async function TabBody({ tab, search, ...list }: ListProps & { tab: string; search: Record<string, string | string[] | undefined> }) {
+  if (tab === 'promo') return <PromoTab search={search} />
   if (tab === 'payment') return <PaymentAccounts accounts={await listPaymentAccounts(list.db)} save={savePaymentAccountAction} />
   if (tab === 'packages') return <PackageEditor packages={await listPackages(list.db)} save={savePackageAction} />
   return <OrgList {...list} />
@@ -47,16 +50,17 @@ async function TabBody({ tab, ...list }: ListProps & { tab: string }) {
 // 企业客户 (ARCHITECTURE §6.5, card E3): the list and creation, the 「套餐」tab and the 「收款账户」tab.
 export default async function OrgsPage({ searchParams }: PageProps<'/[locale]/admin/orgs'>) {
   await requireAdmin()
-  const { tab, owner, q, sort, type } = await searchParams
+  const search = await searchParams
+  const { tab, owner, q, sort, type } = search
   const current = TABS.find((t) => t.key === tab)?.key ?? 'orgs'
   return (
     <AdminPage title={COPY.title}>
-      <nav className="flex gap-1 border-b border-border" aria-label={COPY.title}>
+      <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label={COPY.title}>
         {TABS.map((t) => (
           <Link key={t.key} href={t.href} aria-current={t.key === current ? 'page' : undefined} className={cn(TAB, t.key === current ? 'bg-accent' : 'text-muted-foreground')}>{t.label}</Link>
         ))}
       </nav>
-      <TabBody tab={current} db={createAdminSupabase()} owner={typeof owner === 'string' ? owner : undefined} q={typeof q === 'string' ? q : ''} sort={parseOrgSort(sort)} type={type} />
+      <TabBody tab={current} search={search} db={createAdminSupabase()} owner={typeof owner === 'string' ? owner : undefined} q={typeof q === 'string' ? q : ''} sort={parseOrgSort(sort)} type={type} />
     </AdminPage>
   )
 }

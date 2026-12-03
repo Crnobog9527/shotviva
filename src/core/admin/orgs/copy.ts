@@ -2,6 +2,9 @@
 export const ORGS_COPY = {
   title: '企业客户',
   tabOrgs: '企业',
+  tabPromo: '月度发放单',
+  promoOff: '联盟营销总开关关着，发放单和渠道商推广积分都停用。',
+  promoOffLink: '去打开总开关',
   tabPackages: '套餐',
   tabPayment: '收款账户',
   back: '返回企业列表',

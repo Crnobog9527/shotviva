@@ -47,13 +47,15 @@ const ITEMS: readonly { key: AdminNavKey; href: `/admin${string}`; covers?: read
   { key: 'features', href: '/admin/features' },
 ]
 
-const COUNTED: ReadonlySet<AdminNavKey> = new Set(['tickets', 'inquiries', 'gallery', 'affiliates'])
+const COUNTED: ReadonlySet<AdminNavKey> = new Set(['tickets', 'inquiries', 'gallery', 'affiliates', 'orgs'])
 
-export type NavCounts = { tickets?: number; inquiries?: number; gallery?: number; affiliates?: number }
+// orgs: promotion grant sheets waiting for a confirm (§6.5 渠道商推广积分), on 企业客户 since the
+// sheets moved there (Owner 2026-12-03). affiliates: the personal program's own to-dos.
+export type NavCounts = { tickets?: number; inquiries?: number; gallery?: number; affiliates?: number; orgs?: number }
 
 // The review entry only exists while the wishlist does (ARCHITECTURE §15.6). 联盟营销 is always
 // listed: its page holds the program's switch (Owner 2026-11-27); `affiliate` only gates its count. Tickets carry the
-// open count (ARCHITECTURE §10 「站内工单」), inquiries the new ones (§10.c), the affiliate program the
+// open count (ARCHITECTURE §10 「站内工单」), inquiries the new ones (§10.c), 企业客户 the
 // promotion grant sheets waiting for a confirm (§6.5 渠道商推广积分).
 export function adminNavItems(
   flags: { wishlist: boolean; affiliate?: boolean; gallery?: boolean },

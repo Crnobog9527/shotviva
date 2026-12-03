@@ -11,6 +11,7 @@ const { addMemberAction, createOrgAction, grantOrgAction, saveOrgAction, savePac
 const ID = '11111111-1111-4111-8111-111111111111'
 const endpoints = [
   () => listPage({ searchParams: Promise.resolve({}), params: Promise.resolve({ locale: 'en' }) } as never),
+  () => listPage({ searchParams: Promise.resolve({ tab: 'promo' }), params: Promise.resolve({ locale: 'en' }) } as never),
   () => detailPage({ params: Promise.resolve({ locale: 'en', id: ID }) } as never),
   () => createOrgAction({}),
   () => saveOrgAction({}),
