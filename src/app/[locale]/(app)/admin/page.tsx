@@ -1,29 +1,34 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 
-import { AdminPage, DASHBOARD_DAYS, loadDashboardStats, loadRevenueStats, loadTodoCounts, OVERVIEW_COPY, OverviewView } from '@/core/admin'
-import { createAdminSupabase, requireAdmin } from '@/core/auth'
+import { AdminPage, BusinessBand, OVERVIEW_COPY, TodayBand } from '@/core/admin'
+import { requireAdmin } from '@/core/auth'
+import { siteHasGallery } from '@/core/gallery'
 import { isWishlistEnabled } from '@/core/wishlist'
 import { GENERATION_COST_USD } from '@/modules/image'
 import { site } from '@/site/site.config'
 
-// /admin overview (ARCHITECTURE §10): the to-do strip (admin_todo_counts, T26) on top, then
-// admin_dashboard_stats and admin_revenue_stats; one call each, in parallel, request-time.
+// /admin workbench (ARCHITECTURE §10): band ① what to do today, then the business numbers. Each
+// band reads inside its own Suspense, so a slow or failing read leaves the other bands up.
 export const instant = false
 
 export const metadata: Metadata = { title: OVERVIEW_COPY.title }
 
+function BandSkeleton({ rows }: { rows: number }) {
+  return <div aria-hidden className="grid animate-pulse gap-3">{Array.from({ length: rows }, (_, i) => <div key={i} className="h-20 rounded-lg bg-muted/50" />)}</div>
+}
+
 export default async function AdminOverviewPage() {
   await requireAdmin()
-  const db = createAdminSupabase()
-  const [stats, revenue, counts, wishlist] = await Promise.all([
-    loadDashboardStats(db),
-    loadRevenueStats(db, DASHBOARD_DAYS),
-    loadTodoCounts(db),
-    isWishlistEnabled(site),
-  ])
+  const flags = { wishlist: await isWishlistEnabled(site), gallery: siteHasGallery(site) }
   return (
     <AdminPage title={OVERVIEW_COPY.title}>
-      <OverviewView stats={stats} revenue={revenue} todo={{ counts, wishlist }} unitCost={GENERATION_COST_USD} />
+      <Suspense fallback={<BandSkeleton rows={1} />}>
+        <TodayBand flags={flags} />
+      </Suspense>
+      <Suspense fallback={<BandSkeleton rows={3} />}>
+        <BusinessBand unitCost={GENERATION_COST_USD} />
+      </Suspense>
     </AdminPage>
   )
 }

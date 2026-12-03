@@ -148,6 +148,8 @@ export function TemplatesEditor({ providers, templates: all, categories, series,
       }} />
       <UnpublishDialog
         template={unpublishing}
+        templates={templates}
+        series={series}
         pending={pending}
         onCancel={() => setUnpublishing(null)}
         onConfirm={(reason) => {

@@ -152,15 +152,23 @@ export {
   type UnitCost,
 } from './jobs'
 export {
+  buildTodayItems,
+  BusinessBand,
   DASHBOARD_DAYS,
   loadDashboardStats,
   loadTodoCounts,
   OVERVIEW_COPY,
   OverviewView,
   successRate,
+  TodayBand,
+  todayCount,
+  todayTotal,
   type DashboardStats,
   type ModelUsage,
   type StatsWindow,
+  type TodayCounts,
+  type TodayItem,
+  type TodayKey,
   type TodoCounts,
 } from './overview'
 export {
