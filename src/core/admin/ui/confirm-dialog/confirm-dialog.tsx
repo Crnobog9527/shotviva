@@ -23,7 +23,8 @@ export type ConfirmDialogProps = {
   notes?: readonly string[]
   /** Whether it can be undone, and how (or what to do instead). Irreversible makes the button red. */
   undo: { possible: boolean; how: string }
-  reason: { required: boolean; presets: readonly string[] }
+  /** Left out when the action has nowhere to keep a reason (the dialog then asks for none). */
+  reason?: { required: boolean; presets: readonly string[] }
   /** The button names the action and the number: 「加 5,000 积分」, never 「确定」. */
   confirmLabel: string
   pending: boolean
@@ -40,26 +41,36 @@ export type ConfirmDialogProps = {
 // only while open so each opening starts with an empty reason.
 export function ConfirmDialog({ open, onCancel, title, impact, notes = [], undo, reason, confirmLabel, pending, blocked = null, error = null, onConfirm }: ConfirmDialogProps) {
   const [text, setText] = useState('')
-  const ready = canConfirm({ reason: text, required: reason.required, pending, blocked: blocked !== null })
+  const ready = canConfirm({ reason: text, required: reason?.required ?? false, pending, blocked: blocked !== null })
   return (
     <ResponsiveSheet open={open} onOpenChange={(next) => !next && !pending && onCancel()} title={title} description={COPY.impact}>
       <div className="mt-3 grid gap-4 text-sm">
         <ImpactList impact={impact} notes={notes} blocked={blocked} />
-        <p className={cn('rounded-md px-3 py-2', undo.possible ? 'bg-foreground/5' : 'bg-destructive/10 text-destructive')}>
-          <span className="font-medium">{undo.possible ? COPY.undoYes : COPY.undoNo}</span>
-          {'：'}{undo.how}
-        </p>
-        <ReasonField value={text} onChange={setText} required={reason.required} presets={reason.presets} />
+        <UndoLine undo={undo} />
+        {reason ? <ReasonField value={text} onChange={setText} required={reason.required} presets={reason.presets} /> : null}
         {error ? <p role="alert" className="text-destructive">{error}</p> : null}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" className="min-h-11 w-full sm:w-auto" disabled={pending} onClick={onCancel}>{COPY.cancel}</Button>
           <Button variant={undo.possible ? 'default' : 'destructive'} className="min-h-11 w-full sm:w-auto" disabled={!ready} onClick={() => onConfirm(cleanReason(text))}>
-            {pending ? COPY.working : confirmLabel}
+            <ButtonLabel pending={pending} label={confirmLabel} />
           </Button>
         </div>
       </div>
     </ResponsiveSheet>
   )
+}
+
+function UndoLine({ undo }: { undo: ConfirmDialogProps['undo'] }) {
+  return (
+    <p className={cn('rounded-md px-3 py-2', undo.possible ? 'bg-foreground/5' : 'bg-destructive/10 text-destructive')}>
+      <span className="font-medium">{undo.possible ? COPY.undoYes : COPY.undoNo}</span>
+      {'：'}{undo.how}
+    </p>
+  )
+}
+
+function ButtonLabel({ pending, label }: { pending: boolean; label: string }) {
+  return <>{pending ? COPY.working : label}</>
 }
 
 function ImpactList({ impact, notes, blocked }: { impact: readonly ConfirmImpact[]; notes: readonly string[]; blocked: string | null }) {

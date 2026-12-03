@@ -9,7 +9,7 @@ import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { cn } from '@/core/ui/cn'
 
 import { createOrgAction, savePackageAction, savePaymentAccountAction, searchUsersAction } from './actions'
-import { PromoTab } from './promo-tab'
+import { PayoutsTab, PromoTab } from './promo-tab'
 
 export const instant = false
 export const metadata: Metadata = { title: COPY.title }
@@ -18,6 +18,7 @@ const TAB = 'inline-flex min-h-11 shrink-0 items-center rounded-md px-4 text-sm 
 const TABS = [
   { key: 'orgs', href: '/admin/orgs', label: COPY.tabOrgs },
   { key: 'promo', href: '/admin/orgs?tab=promo', label: COPY.tabPromo },
+  { key: 'payouts', href: '/admin/orgs?tab=payouts', label: COPY.tabPayouts },
   { key: 'packages', href: '/admin/orgs?tab=packages', label: COPY.tabPackages },
   { key: 'payment', href: '/admin/orgs?tab=payment', label: COPY.tabPayment },
 ] as const
@@ -42,6 +43,7 @@ async function OrgList({ db, owner, q, sort, type }: ListProps) {
 
 async function TabBody({ tab, search, ...list }: ListProps & { tab: string; search: Record<string, string | string[] | undefined> }) {
   if (tab === 'promo') return <PromoTab search={search} />
+  if (tab === 'payouts') return <PayoutsTab search={search} />
   if (tab === 'payment') return <PaymentAccounts accounts={await listPaymentAccounts(list.db)} save={savePaymentAccountAction} />
   if (tab === 'packages') return <PackageEditor packages={await listPackages(list.db)} save={savePackageAction} />
   return <OrgList {...list} />

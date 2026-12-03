@@ -10,6 +10,12 @@ import type { OpenSections } from './open-sections'
 
 const anchor = (id: SectionId) => `tpl-section-${id}`
 
+// Opens a section and scrolls it into view (the section chips and the 缺项清单 buttons).
+export function goToSection(sections: OpenSections, id: SectionId) {
+  sections.set(id, true)
+  requestAnimationFrame(() => document.getElementById(anchor(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+
 // One collapsible group of editor fields. A closed section keeps its fields mounted (a native
 // <details>), so an upload or a loaded history inside it carries on while it is folded.
 export function EditorSection({ id, sections, children }: { id: SectionId; sections: OpenSections; children: ReactNode }) {
@@ -29,10 +35,7 @@ export function EditorSection({ id, sections, children }: { id: SectionId; secti
 // Pinned at the top of the form column: one chip per section (opens it and scrolls to it), and
 // open / close all.
 export function SectionNav({ sections, shown }: { sections: OpenSections; shown: readonly SectionId[] }) {
-  const go = (id: SectionId) => {
-    sections.set(id, true)
-    requestAnimationFrame(() => document.getElementById(anchor(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-  }
+  const go = (id: SectionId) => goToSection(sections, id)
   return (
     <nav aria-label={sectionNavCopy.label} className="bg-background/95 sticky top-0 z-10 -mx-6 flex flex-wrap items-center gap-1.5 border-b px-6 py-2 backdrop-blur">
       {SECTION_IDS.filter(id => shown.includes(id)).map(id => (

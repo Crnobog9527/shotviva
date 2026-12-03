@@ -64,7 +64,7 @@ function candidatePricing(template: BulkEditCandidate, patch: BulkEditPatch, flo
   const previous = providerFloor(floor, template.prompt?.providerId, template.id)
   const unpriced = template.unpricedResolutions ?? RESOLUTIONS.filter(tier => previous.resolutions && !previous.resolutions.includes(tier))
   const kept = unpriced.filter(tier => patch.creditsCost?.[tier] === undefined)
-  return { quality, visibleIn, prices, unpriced: RESOLUTIONS.filter(tier => kept.includes(tier) || patch.closeResolutions?.includes(tier)) }
+  return { quality, visibleIn, prices, before: unpriced, unpriced: RESOLUTIONS.filter(tier => kept.includes(tier) || patch.closeResolutions?.includes(tier)) }
 }
 
 // Each template as it would be after the edit, checked against the floor of its (possibly new)
@@ -104,6 +104,38 @@ export function bulkMarginWarnings(templates: readonly BulkEditCandidate[], patc
       const m = worstMargin(prices, quality, resolution, cost[resolution], slotFloorFactor(template.fields))
       return m?.low && m.margin >= 0 ? [{ id: template.id, name: template.name, resolution, margin: m.margin, target: m.target }] : []
     })
+  })
+}
+
+export type BulkPriceTier = {
+  resolution: Resolution
+  // null: not on offer (before) or stopped by this edit (after).
+  before: number | null
+  after: number | null
+  // Set when the new price is under the floor: how far, by the same floor function that refuses the save.
+  short?: { floor: number; by: number }
+}
+export type BulkPriceRow = { id: string; name: string; tiers: BulkPriceTier[]; changed: boolean }
+
+// The confirm step's before -> after (Owner 2026-12-03): every ticked template's three tier
+// prices now and after the edit, and which new price falls under the floor. Same inputs and the
+// same floor check as bulkEditFailures, so the marks and the refusal can never disagree.
+export function bulkPriceRows(templates: readonly BulkEditCandidate[], patch: BulkEditPatch, floor: ProviderFloors): BulkPriceRow[] {
+  return templates.filter(isBulkEditable).map((template) => {
+    // `before`: the tiers not on sale now, by the same legacy fallback as the after side.
+    const { quality, prices, unpriced, before } = candidatePricing(template, patch, floor)
+    const cost = { ...template.creditsCost, ...patch.creditsCost }
+    const low = creditsBelowFloor(quality, cost, prices, unpriced, slotFloorFactor(template.fields))
+    const tiers = RESOLUTIONS.map((resolution): BulkPriceTier => {
+      const violation = low.find((v) => v.resolution === resolution)
+      return {
+        resolution,
+        before: before.includes(resolution) ? null : template.creditsCost[resolution],
+        after: unpriced.includes(resolution) ? null : cost[resolution],
+        ...(violation && violation.floor !== MISSING_COST ? { short: { floor: violation.floor, by: violation.floor - violation.given } } : {}),
+      }
+    })
+    return { id: template.id, name: template.name, tiers, changed: tiers.some((tier) => tier.before !== tier.after) }
   })
 }
 

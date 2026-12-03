@@ -44,7 +44,7 @@ export function BulkEditDialog({ edit, templates, skipped, floor, providers, cat
         </DialogHeader>
         <SkippedNote skipped={skipped} none={templates.length === 0} />
         {reviewing ? (
-          <BulkEditReview providers={providers} templates={templates} patch={patch} failures={failures} marginWarnings={marginWarnings} categories={categories} />
+          <BulkEditReview providers={providers} templates={templates} patch={patch} failures={failures} marginWarnings={marginWarnings} floor={floor} categories={categories} />
         ) : (
           <BulkEditFields providers={providers} values={edit.values} problems={problems} categories={categories} onChange={edit.setValues} />
         )}

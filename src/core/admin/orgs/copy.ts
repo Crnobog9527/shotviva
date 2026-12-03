@@ -3,7 +3,8 @@ export const ORGS_COPY = {
   title: '企业客户',
   tabOrgs: '企业',
   tabPromo: '月度发放单',
-  promoOff: '联盟营销总开关关着，发放单和渠道商推广积分都停用。',
+  tabPayouts: '企业结算单',
+  promoOff: '联盟营销总开关关着，发放单、渠道商推广积分和结算单都停用。',
   promoOffLink: '去打开总开关',
   tabPackages: '套餐',
   tabPayment: '收款账户',
@@ -219,7 +220,7 @@ export const ORGS_COPY = {
   staffLinkCopyFailed: '复制失败，请选中链接手动复制',
   staffLinkSuspended: '企业已停用，现在打开这条链接加不进来。',
   staffLinkMissing: '这家企业还没有员工链接。',
-  staffLinkReset: '要换链接只能由企业主在工作台里重置。',
+  staffLinkReset: '要换链接：企业主在工作台里重置，或在「设置」页签勾选「重置加入链接」后保存。旧链接会立即失效。',
   // 错误
   notFound: '未找到这个企业',
   noAccount: '未找到这个账号',

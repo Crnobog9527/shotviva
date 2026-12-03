@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Input } from '@/core/ui/input'
 import { Button } from '@/core/ui/button'
 import { COPY, STATUS } from './copy'
-import { href, type Filters } from './query'
+import { adminPath, href, type Filters } from './query'
 
 export function Field({ label, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (
@@ -86,18 +86,18 @@ export function GridTable({ heads, rows }: { heads: string[]; rows: { key: strin
     </div>
   )
 }
-export function NextPage({ filters, cursor }: { filters: Filters; cursor: string | null }) {
+export function NextPage({ filters, cursor, base }: { filters: Filters; cursor: string | null; base?: string }) {
   return (
     cursor && (
-      <Link href={href({ ...filters, cursor })} className="text-sm text-primary hover:underline">
+      <Link href={href({ ...filters, cursor }, base)} className="text-sm text-primary hover:underline">
         {COPY.next}
       </Link>
     )
   )
 }
-export function FiltersForm({ tab, children }: { tab: Filters['tab']; children: ReactNode }) {
+export function FiltersForm({ tab, children, base = adminPath }: { tab: Filters['tab']; children: ReactNode; base?: string }) {
   return (
-    <form action="/admin/affiliates" className="flex flex-wrap items-end gap-3">
+    <form action={base} className="flex flex-wrap items-end gap-3">
       <Hidden name="tab" value={tab} />
       {children}
       <Button type="submit" variant="outline" size="sm">

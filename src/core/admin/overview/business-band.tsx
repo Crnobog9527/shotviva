@@ -4,6 +4,8 @@ import { logger } from '@/core/logger'
 import type { UnitCost } from '../jobs/cost'
 import { loadRevenueStats, type RevenueStats } from '../orders/revenue'
 import { BandError } from './band-error'
+import { buildBusinessWindows } from './business'
+import { BusinessTable, OrgNote } from './business-table'
 import { OVERVIEW_COPY } from './copy'
 import { OverviewView } from './overview-view'
 import { DASHBOARD_DAYS, loadDashboardStats, type DashboardStats } from './stats'
@@ -20,15 +22,21 @@ async function readBusiness(): Promise<{ stats: DashboardStats; revenue: Revenue
   }
 }
 
-// The existing figures, until band ② replaces them. Reads on its own, so a failure here shows a
+// Band ②: the metric table, status items, then the existing trends and cost detail. Reads on its own, so a failure here shows a
 // notice in place and leaves band ① alone.
 export async function BusinessBand({ unitCost }: { unitCost: UnitCost }) {
   const data = await readBusiness()
   if (!data) return <BandError name={OVERVIEW_COPY.band.names.business} />
   return (
-    <div className="grid gap-6">
+    <section className="grid gap-6" aria-label={OVERVIEW_COPY.business.title}>
+      <div className="grid gap-2">
+        <h2 className="text-base font-semibold">{OVERVIEW_COPY.business.title}</h2>
+        <p className="text-xs text-muted-foreground">{OVERVIEW_COPY.timezone}</p>
+        <BusinessTable windows={buildBusinessWindows(data.stats, data.revenue)} days={data.stats.days} />
+      </div>
       <StatusStrip />
+      <OrgNote />
       <OverviewView stats={data.stats} revenue={data.revenue} unitCost={unitCost} />
-    </div>
+    </section>
   )
 }

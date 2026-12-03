@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import type { CreditsFloor } from '@/core/templates/pricing'
+import type { ProviderFloors } from '@/core/templates/provider-pricing'
 
 import { Label } from '@/core/ui/label'
 import { Button } from '@/core/ui/button'
@@ -13,12 +14,14 @@ import type { AdminTemplate, CoverLanguage, TemplateAdminActions } from '../temp
 import { afterCoverSource, type AfterCover } from '../covers/client'
 
 import { CategoryField, type CategoryOption } from './category-field'
+import { ChecklistPanel } from './checklist-panel'
 import { categoryCopy, fallbackPriceCopy } from './copy'
 import { EditorSection, SectionNav } from './editor-sections'
 import type { TemplateFormValues } from './form-state'
 import type { SectionId } from './layout-copy'
 import { useOpenSections, type OpenSections } from './open-sections'
 import { TemplateHistory, type VersionActions } from './prompt-history'
+import { templateChecklist } from './template-checklist'
 import { SaleSwitch } from './sale-switch'
 import { referenceBudget, refUploadId } from './style-ref-state'
 import { StyleRefFields } from './style-ref-fields'
@@ -35,6 +38,8 @@ export type FormColumnProps = {
   existing: AdminTemplate | null
   providers: readonly ImageProviderOption[]
   floor: CreditsFloor
+  // Every provider's floors, for the 缺项清单 (it runs the publish rules, which look the route up).
+  floors: ProviderFloors
   categories: readonly CategoryOption[]
   series: readonly { id: string; nameZh: string; nameEn?: string }[]
   coverLanguages: readonly CoverLanguage[]
@@ -60,6 +65,8 @@ export function FormColumn(props: FormColumnProps) {
       <DialogHeader className="pt-2">
         <DialogTitle>{existing ? `编辑「${existing.name}」` : '新建模板'}</DialogTitle>
       </DialogHeader>
+      <ChecklistPanel items={templateChecklist(existing, props.floors)} sections={sections} disabled={footer.pending || uploading}
+        onSave={footer.onSave} onList={footer.onCancel} />
       <FormSections {...props} sections={sections} uploading={uploading} setUploading={setUploading} budget={budget} />
       {!existing ? <p className="text-muted-foreground text-xs">新模板保存后默认是下架状态，保存后留在这里，右侧就能试跑。</p> : null}
       <FormFooter {...footer} saveDisabled={uploading || (values.module === 'image' && !!budget.problem)} />

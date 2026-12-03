@@ -97,6 +97,32 @@ export async function commissions(db: SupabaseClient, f: Filters) {
   if (f.flag === 'paused') q = q.eq('paused_hold', true)
   return toPage(commission.array().parse(checked(await q)), (r) => r)
 }
+const orgAccount = z.object({ user_id: z.uuid(), org_id: z.uuid() })
+const orgName = z.object({ id: z.uuid(), name: z.string() })
+export type OrgAccount = { userId: string; orgId: string; name: string }
+
+// The affiliate accounts that belong to an org (E2 creates one when the org's affiliate switch is
+// first turned on), with the org's name; `q` narrows by part of the name. Orgs are capped at 500
+// in the admin, and few of them have an account, so this is read whole.
+export async function orgAccounts(db: SupabaseClient, q?: string): Promise<OrgAccount[]> {
+  const accounts = z.array(orgAccount).parse(checked(await db.from('affiliates').select('user_id,org_id').not('org_id', 'is', null).limit(1000)))
+  if (accounts.length === 0) return []
+  let orgs = db.from('orgs').select('id,name').in('id', accounts.map((a) => a.org_id))
+  const part = q?.trim()
+  if (part) orgs = orgs.ilike('name', '%' + part.replace(/[\\%_]/g, (c) => '\\' + c) + '%')
+  const names = new Map(z.array(orgName).parse(checked(await orgs)).map((o) => [o.id, o.name]))
+  return accounts.flatMap((a) => (names.has(a.org_id) ? [{ userId: a.user_id, orgId: a.org_id, name: names.get(a.org_id) ?? '' }] : []))
+}
+
+// scope 'org': only statements of org accounts (optionally of orgs whose name matches f.q);
+// 'personal': every statement but those. The account ids come from orgAccounts, already parsed
+// as uuids, so they are safe inside the filter. Returns null when no row can match.
+async function scopedTo(db: SupabaseClient, q: ReturnType<typeof pageQuery>, f: Filters) {
+  if (!f.scope) return q
+  const ids = (await orgAccounts(db, f.scope === 'org' ? f.q : undefined)).map((a) => a.userId)
+  if (f.scope === 'org') return ids.length ? q.in('affiliate_user_id', ids) : null
+  return ids.length ? q.not('affiliate_user_id', 'in', `(${ids.join(',')})`) : q
+}
 export async function payouts(db: SupabaseClient, f: Filters, includeFlags = false) {
   const cols = 'id,created_at,affiliate_user_id,period,amount,legacy_review_required,payable:affiliate_payout_payable,fees:affiliate_payout_fees,paid_amount,status,payout_snapshot,paid_at,paid_reference,note'
   const fields = cols + ',paid_method,paid_fx_cny_per_usd,paid_amount_cny_fen,account:affiliates(org_id)' + (includeFlags ? ',owner:affiliates(risks:affiliate_commissions(id,flags))' : '')
@@ -107,7 +133,9 @@ export async function payouts(db: SupabaseClient, f: Filters, includeFlags = fal
       .order('id', { referencedTable: 'owner.risks', ascending: false })
       .limit(5, { referencedTable: 'owner.risks' })
   if (f.period) q = q.eq('period', f.period)
-  return toPage(payout.array().parse(checked(await q)), (r) => r)
+  const scoped = await scopedTo(db, q, f)
+  if (!scoped) return toPage([] as Payout[], (r) => r)
+  return toPage(payout.array().parse(checked(await scoped)), (r) => r)
 }
 export async function errors(db: SupabaseClient, f: Filters) {
   const q = pageQuery(db, 'affiliate_recompute_errors', 'id,at,payment_id,error', f.cursor, 'id', 'at').is('resolved_at', null)

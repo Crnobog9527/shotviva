@@ -57,6 +57,15 @@ describe('affiliate admin endpoints', () => {
     await expect(old).rejects.toMatchObject({ digest: expect.stringContaining('/admin/orgs?tab=promo&q=QA&month=all&sheet=pending') })
     expect(spies.db).not.toHaveBeenCalled()
   })
+  it('lists only personal statements on its own 结算单 tab, whatever scope the address asks for (Owner 2026-12-03)', async () => {
+    spies.admin.mockResolvedValue({ id: 'admin' })
+    spies.enabled.mockResolvedValue(true)
+    spies.db.mockReturnValue('db')
+    const element = await page({ searchParams: Promise.resolve({ tab: 'payouts', scope: 'org' }), params: Promise.resolve({ locale: 'en' }) })
+    expect(element.props.filters).toMatchObject({ tab: 'payouts', scope: 'personal' })
+    const other = await page({ searchParams: Promise.resolve({ tab: 'commissions' }), params: Promise.resolve({ locale: 'en' }) })
+    expect(other.props.filters.scope).toBeUndefined()
+  })
   it('lets an admin turn the program back on while it is disabled', async () => {
     spies.admin.mockResolvedValue({ id: 'admin' })
     spies.enabled.mockResolvedValue(false)
