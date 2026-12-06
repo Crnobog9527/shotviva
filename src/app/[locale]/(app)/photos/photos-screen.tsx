@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server'
 import { Suspense, type ReactNode } from 'react'
 import { preconnect } from 'react-dom'
 
-import { AppPage, TabRootHeader } from '@/core/app-shell'
+import { AppPage, TabRootHeader, TabSkeletonBody } from '@/core/app-shell'
 import { createAdminSupabase, requireUser } from '@/core/auth'
 import { decodeOwnJobsCursor, encodeOwnJobsCursor, fileUrlFor, FIRST_SCREEN_THUMBS, firstThumbUrls, listOwnJobs, listOwnPhotoCategories, ownJobsFilterFrom, type OwnJobsFilter, type OwnPhotoCategory } from '@/core/jobs'
 import { currentLocale } from '@/core/i18n/server'
@@ -110,7 +110,15 @@ export function PhotosScreen({ extra, ...asked }: Asked & { extra?: ReactNode })
   if (origin) preconnect(origin)
   return (
     <AppPage wide>
-      <Suspense fallback={<Header />}>
+      {/* The grid's shape while the list is read: the prefetched App Shell shows it at once. */}
+      <Suspense
+        fallback={
+          <>
+            <Header />
+            <TabSkeletonBody icon="photos" />
+          </>
+        }
+      >
         <Photos {...asked} />
       </Suspense>
       {extra}

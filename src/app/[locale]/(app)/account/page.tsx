@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 
 import { enterpriseCustomerLink, hasAffiliateDashboard } from '@/core/affiliate/feature'
-import { AppPage } from '@/core/app-shell'
+import { AppPage, TabSkeletonBody } from '@/core/app-shell'
 import { readInviteSummary } from '@/core/account/codes'
 import { AccountHeader, AccountView, GiftClaimCard, InviteCard, RedeemCard, STRIP_FRAMES } from '@/core/account/ui'
 import { Group, RowsPanel } from '@/core/account/ui/rows'
@@ -164,7 +164,15 @@ const claimActions = { sendCode: claimPhoneSendAction, verifyCode: claimPhoneVer
 export default function AccountPage() {
   return (
     <AppPage wide>
-      <Suspense fallback={<AccountHeader />}>
+      {/* The pass, the credits and the rows' shape while the account is read (in the App Shell). */}
+      <Suspense
+        fallback={
+          <>
+            <AccountHeader />
+            <TabSkeletonBody icon="account" />
+          </>
+        }
+      >
         <Account />
       </Suspense>
     </AppPage>

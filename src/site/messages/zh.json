@@ -698,7 +698,8 @@
       "wishlist": "许愿墙",
       "photos": "作品",
       "account": "我的",
-      "home": "{brand} 首页"
+      "home": "{brand} 首页",
+      "opening": "正在打开{tab}…"
     },
     "sheet": {
       "close": "关闭"
