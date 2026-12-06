@@ -15,8 +15,9 @@ vi.mock('@/core/i18n/server', () => ({ localized: async (path: string) => '/zh' 
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => Object.assign((key: string) => key, { has: () => true }),
 }))
+vi.mock('next-intl', async (original) => ({ ...(await original<object>()), useTranslations: () => (key: string) => key }))
 import { EnrollmentScreen } from './enrollment'
-import { EnterpriseScreen } from './enterprise'
+import { EnterpriseScreen, EnterpriseScreenHeader } from './enterprise'
 import { PartnerScreen, TermsScreen } from './screen'
 import { exportCommissions } from './csv'
 
@@ -134,8 +135,9 @@ it('shows the personal-style dashboard to an org account and keeps the view when
   deps.user.mockResolvedValue({ id: 'owner', verified: true })
   deps.account.mockResolvedValue({ status: 'active', org_id: '00000000-0000-4000-8000-000000000001', slug: 'acme', team_enabled: false })
   const screen = await EnterpriseScreen({ search: Promise.resolve({ view: 'payouts' }) })
-  // Inside the enterprise area's shared frame (Owner 2026-11-22), on its 企业联盟 section.
-  expect(screen.props).toMatchObject({ orgName: 'Acme Studio', current: 'affiliate', affiliate: true })
+  // Inside the enterprise area's shared frame (Owner 2026-11-22), on its 企业联盟 section. The
+  // frame's header is the page's own, in the prerendered shell (EnterpriseScreenHeader).
+  expect(screen.props).toMatchObject({ current: 'affiliate', affiliate: true, headless: true })
   expect(screen.props.children.props.className).toContain('af-embed')
   expect(screen.props.children.props.children.props.query.view).toBe('payouts')
   await expect(PartnerScreen({ search: Promise.resolve({ view: 'payouts', cursor: 'abc' }) })).rejects.toMatchObject({
@@ -143,7 +145,23 @@ it('shows the personal-style dashboard to an org account and keeps the view when
   })
 })
 
-it('starts the enterprise overview reads with the org name, and only for the overview', async () => {
+it('puts the enterprise header in the shell and streams only the org name into it', async () => {
+  deps.enabled.mockResolvedValue(true)
+  deps.user.mockResolvedValue({ id: 'owner', verified: true })
+  deps.account.mockResolvedValue({ status: 'active', org_id: '00000000-0000-4000-8000-000000000001', slug: 'acme', team_enabled: false })
+  const header = EnterpriseScreenHeader()
+  expect(header.props).toMatchObject({ intro: 'affiliateIntro' })
+  // The name sits in its own Suspense hole, a one-line placeholder until it arrives.
+  const hole = header.props.orgName
+  expect(hole.props.fallback).toBe('\u00a0')
+  expect(await hole.props.children.type()).toBe('Acme Studio')
+  // Someone who is not an org account is still sent away from there.
+  deps.account.mockResolvedValue(null)
+  deps.orgMember.mockResolvedValue(false)
+  await expect(hole.props.children.type()).rejects.toMatchObject({ digest: expect.stringContaining('/zh/partners/join;') })
+})
+
+it('starts the enterprise overview reads with the account, and only for the overview', async () => {
   const org = '00000000-0000-4000-8000-000000000001'
   deps.enabled.mockResolvedValue(true)
   deps.user.mockResolvedValue({ id: 'owner', verified: true })

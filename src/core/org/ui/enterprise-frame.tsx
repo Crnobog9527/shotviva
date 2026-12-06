@@ -38,12 +38,15 @@ export function enterpriseHome(affiliate: boolean): string {
 }
 
 type FrameProps = {
-  orgName: string
+  orgName?: string
   current: EnterpriseSection
   affiliate: boolean
   // Whose sections the navigation shows; the owner's unless said otherwise.
   role?: EnterpriseRole
-  intro: string
+  intro?: string
+  // No header in the grid: the page already put one above it, in its prerendered shell
+  // (/partners/enterprise, so its first screen does not wait for the database).
+  headless?: boolean
   // The affiliate dashboard's own views (overview, commissions, …), shown under its section.
   subnav?: ReactNode
   children?: ReactNode
@@ -52,10 +55,10 @@ type FrameProps = {
 // One header and one navigation for all three sections, so switching never leaves the area. On a
 // phone: a compact title, then a sticky segmented control across the top and the section's own
 // views as a chip rail. From lg up: the #825 layout, the navigation in a sticky side column.
-export function EnterpriseFrame({ orgName, current, affiliate, role = 'owner', intro, subnav, children }: FrameProps) {
+export function EnterpriseFrame({ orgName, current, affiliate, role = 'owner', intro = '', headless = false, subnav, children }: FrameProps) {
   return (
     <div className="mx-(--gutter) mt-4 grid gap-4 lg:mt-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-x-10 lg:gap-y-8">
-      <EnterpriseHeader orgName={orgName} intro={intro} className="lg:col-span-2" />
+      {headless ? null : <EnterpriseHeader orgName={orgName ?? ''} intro={intro} className="lg:col-span-2" />}
       <aside className="max-lg:contents lg:sticky lg:top-[80px] lg:self-start">
         {/* One section is no navigation: a member without the affiliate program has 企业作品 only. */}
         {enterpriseSections(affiliate, role).length > 1 ? <SectionNav current={current} affiliate={affiliate} role={role} subnav={subnav} /> : subnav}
@@ -66,8 +69,9 @@ export function EnterpriseFrame({ orgName, current, affiliate, role = 'owner', i
 }
 
 // Back to /account, the org's name and one line on the page. A member's own org page has this
-// header alone: the sections below it are the owner's.
-export function EnterpriseHeader({ orgName, intro, className }: { orgName: string; intro: string; className?: string }) {
+// header alone: the sections below it are the owner's. The name may be a node that streams in
+// later (a Suspense hole), so the rest of the header can paint first.
+export function EnterpriseHeader({ orgName, intro, className }: { orgName: ReactNode; intro: string; className?: string }) {
   const t = useTranslations('app.org')
   return (
     <header className={cn('min-w-0', className)}>
