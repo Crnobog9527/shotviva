@@ -54,11 +54,14 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
   const t = useTranslations("paywall")
   const [open, setOpen] = useState(false)
   const [method, setMethod] = useState<CheckoutMethod | null>(null)
+  // Inside WeChat: the buyer switched the wallet line from Alipay to WeChat Pay alone.
+  const [wechatOnly, setWechatOnly] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
-  const { bar, clearStatus } = usePurchaseCheckout(purchase, method)
+  const { bar, clearStatus } = usePurchaseCheckout(purchase, method, method === "alipay" && wechatOnly)
   const pending = bar.status === "pending"
   const selectMethod = (next: CheckoutMethod | null) => {
     clearStatus()
+    setWechatOnly(false)
     setMethod(next)
   }
   return (
@@ -95,7 +98,10 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
           />
         }
       >
-        <PayMethods method={method} onChange={selectMethod} kind={purchase.resolved.kind} period={purchase.period} cents={purchase.quote.cents} disabled={pending} />
+        <PayMethods
+          method={method} onChange={selectMethod} kind={purchase.resolved.kind} period={purchase.period} cents={purchase.quote.cents} disabled={pending}
+          wechatOnly={wechatOnly} onWechatOnly={() => { clearStatus(); setWechatOnly(true) }}
+        />
       </ResponsiveSheet>
     </>
   )
@@ -103,12 +109,12 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
 
 // Keep the checkout attempt in the paywall when its method picker closes, so retrying
 // the same purchase after an unclear response reuses the existing idempotency key.
-function usePurchaseCheckout({ resolved, period, quote, locked, note }: Purchase, method: CheckoutMethod | null) {
+function usePurchaseCheckout({ resolved, period, quote, locked, note }: Purchase, method: CheckoutMethod | null, wechatOnly: boolean) {
   const t = useTranslations("paywall")
   const checkout = useCheckout()
   const fine = useCheckoutFinePrint(resolved, period, method, quote)
   const onClick = () => {
-    if (method && !locked) void checkout.start(resolved.product.id, method, quote.cents, quote.discount?.offer.code, resolved.product.revision)
+    if (method && !locked) void checkout.start(resolved.product.id, method, quote.cents, quote.discount?.offer.code, resolved.product.revision, wechatOnly ? "wechat_pay" : undefined)
   }
   return {
     clearStatus: checkout.clearStatus,

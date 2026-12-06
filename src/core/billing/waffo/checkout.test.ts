@@ -111,6 +111,7 @@ describe('createWaffoCheckout', () => {
       form: 'subscription',
       channel: 'waffo',
       method: 'card',
+      in_wechat: false,
     }, 'en', expect.any(String))
   })
 
@@ -183,4 +184,25 @@ it('turns off subscription trials explicitly on every new v2 contract', async ()
   const { deps, create } = harness()
   await createWaffoCheckout(deps, { userId: USER, body: body('starter_monthly'), quote: { credits: 1990, cents: 1990, memberTier: null } })
   expect(create.mock.calls[0]?.[0]).toMatchObject({ withTrial: false, includePaymentMethods: ['card', 'applepay', 'googlepay'], orderMerchantExternalId: 'v2_order-ref-1' })
+})
+
+describe('createWaffoCheckout inside WeChat’s browser', () => {
+  it('checkout_start says whether the buyer was inside WeChat’s browser', async () => {
+    const { deps, trackStart } = harness()
+    await createWaffoCheckout(deps, { userId: USER, body: body('pro_monthly', 'alipay'), inWechat: true })
+    expect(trackStart).toHaveBeenCalledWith(USER, expect.objectContaining({ method: 'alipay', in_wechat: true }), 'en', expect.any(String))
+  })
+
+  it('WeChat Pay alone on the wallet row, only while Waffo offers it for the price', async () => {
+    const { deps, create } = harness()
+    const on = { ...deps, wechatPay: true }
+    const only = { ...body('pro_monthly', 'alipay'), wallet: 'wechat_pay' as const }
+    await createWaffoCheckout(on, { userId: USER, body: only })
+    await createWaffoCheckout(on, { userId: USER, body: { ...only, product_id: 'max_yearly' } })
+    await createWaffoCheckout(deps, { userId: USER, body: only })
+    const [under, over, off] = create.mock.calls.map((call) => call[0] as unknown as Record<string, unknown>)
+    expect(under).toMatchObject({ includePaymentMethods: ['wechat'] })
+    expect(over).toMatchObject({ includePaymentMethods: ['alipay'] })
+    expect(off).toMatchObject({ includePaymentMethods: ['alipay'] })
+  })
 })
