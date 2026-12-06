@@ -11,7 +11,7 @@ import { isStaffAccount } from '@/core/analytics'
 import { AnalyticsIdentify } from '@/core/analytics/browser'
 import { WebVitalsSlot } from '@/core/analytics/vitals'
 import { AnnouncementBanner } from '@/core/announcements'
-import { AdminLink, adminEntryFor, AppFrame, BrandProvider, TabBar, TabBarSlot, type TabItem } from '@/core/app-shell'
+import { AdminLink, adminEntryFor, AppFrame, BrandProvider, TabBar, TabBarSlot, TabPendingOutline, type TabItem } from '@/core/app-shell'
 import { getSessionUser } from '@/core/auth'
 import { clientMessages } from '@/core/i18n'
 import { PaywallProvider } from '@/core/billing/paywall'
@@ -162,6 +162,11 @@ export default function AppLayout({ children }: LayoutProps<'/[locale]'>) {
               {/* "Your wish came true", for an account with unread notices (ARCHITECTURE §15.4): at the
                   top of the page, in flow, so a notice that stays until closed never covers a control. */}
               <WishNoticeSlot />
+              {/* A tab tapped in the bar shows its outline here, over the page it leaves, until the new
+                  page arrives (tab-pending.ts). It reads the pathname, hence its own Suspense. */}
+              <Suspense fallback={null}>
+                <TabPendingOutline tabs={tabs.map(({ href, label, icon }) => ({ href, label, icon }))} />
+              </Suspense>
               {children}
             </main>
             <GenerationRunner />

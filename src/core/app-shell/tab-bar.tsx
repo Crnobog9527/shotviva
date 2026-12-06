@@ -1,12 +1,13 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 
 import { usePathname } from '../i18n/navigation'
 import { Link } from '../i18n/ui'
 import { cn } from '../ui/cn'
 import { TabGlyph, type TabIcon } from './tab-icons'
+import { onTab, pendingTab, setTabPending, useTabPending } from './tab-pending'
 import { Wordmark } from './wordmark'
 
 export type TabItem = { href: `/${string}`; label: string; icon: TabIcon; badge?: ReactNode }
@@ -51,6 +52,8 @@ export function TabBar({ items, rootsUnder = [], shellPages = [], admin }: Props
   // /app-shell/generate, the browser hydrates it at /generate (the worker answered there).
   const pathname = usePathname().replace(/^\/app-shell(?=\/)/, '')
   const t = useTranslations('app.tabs')
+  // A tapped tab is marked at once, before the router lands on it (tab-pending.ts).
+  const pending = pendingTab(useTabPending(), pathname)
   const root = isRoot(pathname, items) || shellPages.some((page) => pathname === page || pathname === `${page}/`) || rootsUnder.some((prefix) => pathname.startsWith(prefix))
   if (!root) return null
   return (
@@ -67,7 +70,7 @@ export function TabBar({ items, rootsUnder = [], shellPages = [], admin }: Props
       <div className={cn('grid md:content-column md:flex md:h-full md:items-center md:gap-1 md:px-(--gutter)', items.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
         <Wordmark className="hidden md:mr-4 md:inline-flex" />
         {items.map((item) => (
-          <TabLink key={item.href} item={item} current={pathname.startsWith(item.href)} />
+          <TabLink key={item.href} item={item} current={pending ? item.href === pending.href : pathname.startsWith(item.href)} pending={item.href === pending?.href} landed={onTab(pathname, item.href)} />
         ))}
         {admin}
       </div>
@@ -75,11 +78,23 @@ export function TabBar({ items, rootsUnder = [], shellPages = [], admin }: Props
   )
 }
 
-function TabLink({ item, current }: { item: TabItem; current: boolean }) {
+// A plain click on another tab marks it pending; a modified click (new tab, new window) or a tap
+// on the tab already shown does not.
+const plainClick = (event: MouseEvent) => !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+
+// prefetchWhileHeld: a tab's App Shell (its prerendered outline, ~4 KB) is prefetched even while
+// Create holds the page's own links back for the account's read (prefetch-hold.tsx), so a tab
+// tapped in that window opens on its outline instead of waiting for a full render from sfo1.
+function TabLink({ item, current, pending, landed }: { item: TabItem; current: boolean; pending: boolean; landed: boolean }) {
   return (
     <Link
       href={item.href}
+      prefetchWhileHeld
+      onClick={(event) => {
+        if (plainClick(event)) setTabPending(landed ? null : item.href)
+      }}
       aria-current={current ? 'page' : undefined}
+      data-pending={pending ? '' : undefined}
       className={cn(
         'press relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-center text-caption leading-tight font-medium break-words',
         'md:min-h-10 md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-label md:leading-none',
