@@ -27,9 +27,11 @@ export function openUser(port: HistoryPort, userId: string, jobId: string | null
 }
 
 // Another tab replaces the entry in place (its marker kept), so back still closes the dialog
-// rather than stepping through the tabs.
+// rather than stepping through the tabs. A fresh state, never window.history.state passed back:
+// that carries Next's own __NA mark, and Next then treats the call as its own and leaves
+// useSearchParams on the old tab (the address changed, the dialog stayed on 概览).
 export function selectUserTab(port: HistoryPort, tab: UserTab, jobId: string | null) {
-  port.replace(port.state(), withUserTab(port.href(), tab, jobId))
+  port.replace(ownsEntry(port.state()) ? marked() : null, withUserTab(port.href(), tab, jobId))
 }
 
 export function closeUser(port: HistoryPort) {
