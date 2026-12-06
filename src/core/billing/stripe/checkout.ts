@@ -43,6 +43,9 @@ export const checkoutBodySchema = z.strictObject({
   // Graylum top-up (ARCHITECTURE §14.5): where the success page offers to send the buyer back.
   // Kept only when its host is allowlisted; anything else is dropped, never echoed.
   return_to: z.string().max(2048).optional(),
+  // Inside WeChat's browser Alipay cannot open: the buyer asked for WeChat Pay alone on the wallet
+  // line. Waffo only, and only while Waffo offers WeChat Pay for the price (waffoMethods).
+  wallet: z.literal('wechat_pay').optional(),
 })
 export type CheckoutBody = z.infer<typeof checkoutBodySchema>
 
@@ -201,7 +204,7 @@ export function assertOffered(body: Pick<CheckoutBody, 'method' | 'locale'>, cha
   throw new AppError('INVALID_INPUT', `${body.method} is not offered on ${channel} for locale ${body.locale}`)
 }
 
-type CheckoutInput = { attempt?: Attempt; userId: string; body: CheckoutBody; client?: CheckoutClient; token?: string; quote?: CheckoutPrice; selectedCode?: SelectedCode | null }
+type CheckoutInput = { attempt?: Attempt; userId: string; body: CheckoutBody; client?: CheckoutClient; token?: string; quote?: CheckoutPrice; selectedCode?: SelectedCode | null; inWechat?: boolean }
 type CheckoutResult = { url: string; cancelReceipt?: string }
 
 async function startSession(deps: CheckoutDeps, body: CheckoutBody, user: string, token: string, params: Stripe.Checkout.SessionCreateParams, selectedCode?: SelectedCode | null) {
@@ -255,7 +258,7 @@ export async function createCheckout(deps: CheckoutDeps, input: CheckoutInput): 
   const { result, code } = await openSession(deps, input, route, priceId, token, params)
   ;(deps.trackStart ?? trackCheckoutStart)(input.userId, {
     product_id: product.id, tier: product.tier, interval: product.interval, form: route.form, channel: 'stripe',
-    method: startedMethod(body.method, route), ...(code && { code: code.code, discount_percent: code.percent }),
+    method: startedMethod(body.method, route), ...(code && { code: code.code, discount_percent: code.percent }), in_wechat: input.inWechat === true,
   }, body.locale, token)
   return result
 }

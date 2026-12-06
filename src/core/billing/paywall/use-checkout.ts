@@ -37,9 +37,9 @@ export function useCheckout() {
   // No new-version banner while the buyer is on the way to the hosted checkout (T90).
   useUpdateHold("checkout", status === "pending")
 
-  async function start(productId: ProductId, method: CheckoutMethod, displayedCents: number, expectedCode?: string, revision?: number) {
+  async function start(productId: ProductId, method: CheckoutMethod, displayedCents: number, expectedCode?: string, revision?: number, wallet?: "wechat_pay") {
     setStatus("pending")
-    const body = JSON.stringify({ product_id: productId, method, locale: locale.startsWith("zh") ? "zh" : "en", expected_code: expectedCode, ...displayedQuote(displayedCents, revision), ...partnerReturn() })
+    const body = JSON.stringify({ product_id: productId, method, locale: locale.startsWith("zh") ? "zh" : "en", expected_code: expectedCode, ...displayedQuote(displayedCents, revision), ...partnerReturn(), ...(wallet && { wallet }) })
     const attempt = checkoutAttempt(body, lastAttempt.current)
     lastAttempt.current = attempt
     try {

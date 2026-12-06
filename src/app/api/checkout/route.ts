@@ -25,6 +25,7 @@ import { assertCanBuy } from '@/core/billing/subscription'
 import { assertNotOrgMember } from '@/core/billing/org-member-guard'
 import { buyerBillingDetail, createWaffoCheckout, paymentChannel, waffoClient, waffoConfig, waffoWechatPayEnabled } from '@/core/billing/waffo'
 import { AppError } from '@/core/errors'
+import { isWechatBrowser } from '@/core/billing/wechat-browser'
 import { requestOrigin } from '@/core/request-origin'
 import { site } from '@/site/site.config'
 import { assertRevision, type Attempt } from '@/core/billing/catalog-attempt'
@@ -55,8 +56,10 @@ export async function POST(request: NextRequest) {
     const quote = version && await buyerQuote(admin, user.id, product, body, channel)
     await bindReferral(user.id, request.cookies.get('sv_ref')?.value, 'first_checkout')
     const attempt = quote && !legacyPreview ? {...id,revision,body:body,quote} : undefined
-    if (channel === 'waffo') return jsonResponse(await startWaffo(requestOrigin(request), products, user.id, body, quote, attempt))
-    return await stripeResponse(request, products, user, body, quote, attempt)
+    // Only an analytics flag (checkout_start.in_wechat): nothing about the purchase depends on it.
+    const inWechat = isWechatBrowser(request.headers.get('user-agent'))
+    if (channel === 'waffo') return jsonResponse(await startWaffo(requestOrigin(request), products, user.id, body, quote, attempt, inWechat))
+    return await stripeResponse(request, products, user, body, quote, attempt, inWechat)
   } catch (error) {
     return errorResponse(error, 'checkout')
   }
@@ -70,10 +73,10 @@ async function parseBody(request: NextRequest) {
 
 type Buyer = { id: string; email: string | null }
 
-async function stripeResponse(request: NextRequest, products: SiteProduct[], user: Buyer, body: CheckoutBody, quote?: BuyerQuote, attempt?: Attempt) {
+async function stripeResponse(request: NextRequest, products: SiteProduct[], user: Buyer, body: CheckoutBody, quote?: BuyerQuote, attempt?: Attempt, inWechat = false) {
   const client = { ip: clientIp(request.headers), userAgent: request.headers.get('user-agent') }
   const token = attempt?.token ?? checkoutToken(user.id, body, request.headers.get('idempotency-key'), products, quote)
-  return checkoutResponse(await startStripe(requestOrigin(request), products, user, body, client, token, quote, attempt))
+  return checkoutResponse(await startStripe(requestOrigin(request), products, user, body, client, token, quote, attempt, inWechat))
 }
 
 async function offeredProduct(admin: ReturnType<typeof createAdminSupabase>, version: ReturnType<typeof configuredPricing>, body: CheckoutBody) {
@@ -91,17 +94,17 @@ async function offeredProduct(admin: ReturnType<typeof createAdminSupabase>, ver
 // Success and cancel pages return to the host the buyer is signed in on (core/request-origin).
 const returnToHosts = site.partners.graylum.returnToHosts
 
-function startStripe(origin: string, products: SiteProduct[], user: Buyer, body: CheckoutBody, client: CheckoutClient, token: string, quote?: BuyerQuote, attempt?: Attempt) {
+function startStripe(origin: string, products: SiteProduct[], user: Buyer, body: CheckoutBody, client: CheckoutClient, token: string, quote?: BuyerQuote, attempt?: Attempt, inWechat = false) {
   const deps = { origin, returnToHosts, products, stripe: stripeClient(), codes: createAdminSupabase(), managedPayments: managedPaymentsEnabled(), wechatPay: wechatPayEnabled(), termsConsent: termsConsentEnabled(), qaCustomer: qaCustomerFor(user) }
-  return createCheckout(deps, { attempt, userId: user.id, body, client, token, quote: quote?.price, selectedCode: quote?.selectedCode })
+  return createCheckout(deps, { attempt, userId: user.id, body, client, token, quote: quote?.price, selectedCode: quote?.selectedCode, inWechat })
 }
 
 // An org's primary admin gets the org's 开票信息 on the Waffo invoice (billing-detail.ts); Stripe never does.
-async function startWaffo(origin: string, products: SiteProduct[], userId: string, body: CheckoutBody, quote?: BuyerQuote, attempt?: Attempt) {
+async function startWaffo(origin: string, products: SiteProduct[], userId: string, body: CheckoutBody, quote?: BuyerQuote, attempt?: Attempt, inWechat = false) {
   if (body.expected_code) throw new AppError('CODE_CHECKOUT_OFFER_CHANGED', 'Discount is unavailable on this payment channel')
   const config = waffoConfig()
   const db = createAdminSupabase()
   const deps = { origin, returnToHosts, products, waffo: waffoClient(), productIds: config.productIds, subscriptionProductIds: config.subscriptionProductIds, wechatPay: waffoWechatPayEnabled() }
   const billing = await buyerBillingDetail(db, userId)
-  return createWaffoCheckout(deps, { bound:attempt ? {attempt,db,store:config} : undefined, userId, body, quote: quote?.price, billing })
+  return createWaffoCheckout(deps, { bound:attempt ? {attempt,db,store:config} : undefined, userId, body, quote: quote?.price, billing, inWechat })
 }

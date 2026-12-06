@@ -45,7 +45,7 @@ const valid: { [E in EventName]: unknown } = {
   work_report: { reason: 'privacy' },
   contact_sales_click: { page: '/zh/pricing' },
   business_inquiry_submit: { volume: '500_2000', uses: ['ecommerce', 'social'] },
-  checkout_start: { ...checkout, code: 'SPRING20', discount_percent: 20 },
+  checkout_start: { ...checkout, code: 'SPRING20', discount_percent: 20, in_wechat: true },
   purchase: { ...checkout, product_id: 'pack_s', tier: 'pack', interval: null, form: 'one_time', amount_usd: pack.priceUsd, credits: pack.credits, code: 'SPRING20', amount_discount_usd: pack.priceUsd / 5 },
   template_view: { template_id: 'ramen-studio', category: 'food', surface: 'workspace' },
   template_favorite: { template_id: 'ramen-studio', category: 'food-drink', action: 'add', surface: 'create_card' },
