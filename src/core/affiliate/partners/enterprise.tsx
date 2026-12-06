@@ -1,11 +1,13 @@
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
+import { cache, Suspense } from 'react'
+import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import { getSessionUser } from '@/core/auth'
 import { localized } from '@/core/i18n/server'
 import { Link } from '@/core/i18n/ui'
 // Straight from the file: the org ui index carries client panels that public /partners pages must not reach.
-import { EnterpriseFrame } from '@/core/org/ui/enterprise-frame'
+import { EnterpriseFrame, EnterpriseHeader } from '@/core/org/ui/enterprise-frame'
 import { cn } from '@/core/ui/cn'
 import { isAffiliateEnabled } from '../feature'
 import { dashboardViews, searchSchema, type Account, type SearchParams, type View } from './models'
@@ -23,18 +25,11 @@ import { Dashboard } from './screen'
 export async function EnterpriseScreen({ search }: { search: Promise<SearchParams> }) {
   const [{ user, account, orgId }, raw] = await Promise.all([orgAccount(), search])
   const query = { ...searchSchema.parse(raw), base: '/partners/enterprise' as const }
-  // The overview's own reads start now, beside the org name, instead of one after another once the
+  // The overview's own reads start now, beside the frame, instead of one after another once the
   // frame and the terms check have rendered: from sfo1 each read is a round trip to the database.
   if (query.view === 'overview') prefetch(readSummary(user.id), readFees(user.id), readPromoMonth(orgId))
-  const [t, orgName] = await Promise.all([getTranslations('app.org.area'), readOrgName(orgId)])
   return (
-    <EnterpriseFrame
-      orgName={orgName ?? ''}
-      current="affiliate"
-      affiliate
-      intro={t('affiliateIntro')}
-      subnav={<DashboardNav view={query.view} account={account} />}
-    >
+    <EnterpriseFrame current="affiliate" affiliate headless subnav={<DashboardNav view={query.view} account={account} />}>
       <div className="af-embed af-dash-body">
         <Dashboard user={user.id} account={account} query={query} />
       </div>
@@ -42,13 +37,39 @@ export async function EnterpriseScreen({ search }: { search: Promise<SearchParam
   )
 }
 
+// The area's header, outside the screen's Suspense so it is part of the prerendered shell: the
+// back link and the intro line paint with the first bytes instead of after the session and the
+// database reads (real-user LCP here was that intro line, 7.0 s p75 in mainland China). Only the
+// org's name streams in, into a line kept one line tall meanwhile. Same spacing as inside the
+// frame's grid: mt-4 / lg:mt-8 here and on the grid below equal its gap-4 / lg:gap-y-8.
+export function EnterpriseScreenHeader() {
+  const t = useTranslations('app.org.area')
+  return (
+    <EnterpriseHeader
+      className="mx-(--gutter) mt-4 lg:mt-8"
+      intro={t('affiliateIntro')}
+      orgName={
+        <Suspense fallback={'\u00a0'}>
+          <OrgName />
+        </Suspense>
+      }
+    />
+  )
+}
+
+async function OrgName() {
+  const { orgId } = await orgAccount()
+  return (await readOrgName(orgId)) ?? ''
+}
+
 // The signed-in org account, or the way out for everyone else (404 while the program is off).
-async function orgAccount() {
+// Once per request: the header's name and the screen both ask.
+const orgAccount = cache(async () => {
   const user = await openProgramSession()
   const account = user?.verified ? await readAccount(user.id) : null
   if (!user?.verified || !account?.org_id) redirect(await localized(await elsewhere(user?.verified ? user.id : null)))
   return { user, account, orgId: account.org_id }
-}
+})
 
 // The switch, the session and the program settings (every view's terms check) at once. A closed
 // program still answers 404 before anything else, even when the session check failed.

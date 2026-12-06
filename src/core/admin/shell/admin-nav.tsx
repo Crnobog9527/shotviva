@@ -13,7 +13,7 @@ function Count({ value }: { value: number }) {
   return <span className="ml-auto rounded-full bg-primary px-2 font-mono text-xs leading-5 text-primary-foreground">{value}</span>
 }
 
-function NavLinks({ items, active }: { items: readonly AdminNavItem[]; active: AdminNavItem | undefined }) {
+function NavLinks({ items, active, indent }: { items: readonly AdminNavItem[]; active: AdminNavItem | undefined; indent: boolean }) {
   return (
     <ul className="grid gap-1">
       {items.map((item) => {
@@ -24,7 +24,8 @@ function NavLinks({ items, active }: { items: readonly AdminNavItem[]; active: A
               href={item.href}
               aria-current={current ? 'page' : undefined}
               className={cn(
-                'flex min-h-10 items-center rounded-md px-3 text-sm font-medium transition-colors',
+                'flex min-h-10 items-center rounded-md pr-3 text-sm font-medium transition-colors',
+                indent ? 'pl-5' : 'pl-3',
                 current ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
@@ -38,26 +39,31 @@ function NavLinks({ items, active }: { items: readonly AdminNavItem[]; active: A
   )
 }
 
-const HEADING = 'flex min-h-9 items-center px-3 text-xs font-medium text-muted-foreground'
+// A heading is never smaller or dimmer than the items under it (Owner 2026-12-04).
+const HEADING = 'flex min-h-10 items-center px-3 text-sm font-semibold text-foreground'
+// Every group after the first block is cut off by a hairline and some air.
+const SEPARATED = 'mt-3 border-t border-border pt-3'
 
-type GroupProps = { group: AdminNavGroup; active: AdminNavItem | undefined; open: boolean; onToggle: (open: boolean) => void }
+type GroupProps = { group: AdminNavGroup; first: boolean; active: AdminNavItem | undefined; open: boolean; onToggle: (open: boolean) => void }
 
 // A daily group is a plain labelled list, and so is the group of the page on screen: it cannot be
 // folded away from under the admin. Any other folding group is a <details>, so it opens without
 // JavaScript too; its heading carries the group's to-dos while it is closed.
-function NavGroup({ group, active, open, onToggle }: GroupProps) {
-  const links = <NavLinks items={group.items} active={active} />
+function NavGroup({ group, first, active, open, onToggle }: GroupProps) {
+  const headed = group.key !== 'workbench'
+  const links = <NavLinks items={group.items} active={active} indent={headed} />
+  const gap = first ? undefined : SEPARATED
   if (!group.folds || group.current) {
     return (
-      <section aria-label={group.label}>
-        {group.key === 'workbench' ? null : <h2 className={HEADING}>{group.label}</h2>}
+      <section aria-label={group.label} className={gap}>
+        {headed ? <h2 className={HEADING}>{group.label}</h2> : null}
         {links}
       </section>
     )
   }
   return (
-    <details open={open} onToggle={(event) => onToggle(event.currentTarget.open)} className="group/nav">
-      <summary className={cn(HEADING, 'cursor-pointer list-none rounded-md hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden')}>
+    <details open={open} onToggle={(event) => onToggle(event.currentTarget.open)} className={cn('group/nav', gap)}>
+      <summary className={cn(HEADING, 'cursor-pointer list-none rounded-md hover:bg-muted [&::-webkit-details-marker]:hidden')}>
         {group.label}
         {!open && group.count ? <Count value={group.count} /> : null}
         <span aria-hidden className={cn('transition-transform group-open/nav:rotate-90', !open && group.count ? 'ml-2' : 'ml-auto')}>
@@ -73,10 +79,11 @@ function NavGroups({ items, pathname }: { items: readonly AdminNavItem[]; pathna
   const { open, setOpen } = useOpenGroups()
   const active = currentItem(pathname, items)
   return (
-    <div className="grid gap-3">
-      {navGroups(items, pathname).map((group) => (
+    <div>
+      {navGroups(items, pathname).map((group, index) => (
         <NavGroup
           key={group.key}
+          first={index === 0}
           group={group}
           active={active}
           open={open.has(group.key)}
