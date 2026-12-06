@@ -25,6 +25,7 @@ import { assertCanBuy } from '@/core/billing/subscription'
 import { assertNotOrgMember } from '@/core/billing/org-member-guard'
 import { buyerBillingDetail, createWaffoCheckout, paymentChannel, waffoClient, waffoConfig, waffoWechatPayEnabled } from '@/core/billing/waffo'
 import { AppError } from '@/core/errors'
+import { inWechatBrowser } from '@/core/billing/wechat-browser'
 import { requestOrigin } from '@/core/request-origin'
 import { site } from '@/site/site.config'
 import { assertRevision, type Attempt } from '@/core/billing/catalog-attempt'
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
     const quote = version && await buyerQuote(admin, user.id, product, body, channel)
     await bindReferral(user.id, request.cookies.get('sv_ref')?.value, 'first_checkout')
     const attempt = quote && !legacyPreview ? {...id,revision,body:body,quote} : undefined
-    if (channel === 'waffo') return jsonResponse(await startWaffo(requestOrigin(request), products, user.id, body, quote, attempt))
+    if (channel === 'waffo') return jsonResponse(await startWaffo(requestOrigin(request), products, user.id, body, quote, attempt, inWechatBrowser(request.headers.get('user-agent'))))
     return await stripeResponse(request, products, user, body, quote, attempt)
   } catch (error) {
     return errorResponse(error, 'checkout')
@@ -97,11 +98,11 @@ function startStripe(origin: string, products: SiteProduct[], user: Buyer, body:
 }
 
 // An org's primary admin gets the org's 开票信息 on the Waffo invoice (billing-detail.ts); Stripe never does.
-async function startWaffo(origin: string, products: SiteProduct[], userId: string, body: CheckoutBody, quote?: BuyerQuote, attempt?: Attempt) {
+async function startWaffo(origin: string, products: SiteProduct[], userId: string, body: CheckoutBody, quote?: BuyerQuote, attempt?: Attempt, inWechat?: boolean) {
   if (body.expected_code) throw new AppError('CODE_CHECKOUT_OFFER_CHANGED', 'Discount is unavailable on this payment channel')
   const config = waffoConfig()
   const db = createAdminSupabase()
   const deps = { origin, returnToHosts, products, waffo: waffoClient(), productIds: config.productIds, subscriptionProductIds: config.subscriptionProductIds, wechatPay: waffoWechatPayEnabled() }
   const billing = await buyerBillingDetail(db, userId)
-  return createWaffoCheckout(deps, { bound:attempt ? {attempt,db,store:config} : undefined, userId, body, quote: quote?.price, billing })
+  return createWaffoCheckout(deps, { bound:attempt ? {attempt,db,store:config} : undefined, userId, body, quote: quote?.price, billing, inWechat })
 }

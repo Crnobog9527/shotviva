@@ -1,5 +1,6 @@
 import type Stripe from 'stripe'
 
+import { inWechatBrowser, wechatMetadata } from '../wechat-browser'
 import type { CheckoutRoute } from './catalog'
 import type { CheckoutClient } from './checkout'
 
@@ -12,7 +13,8 @@ export function buyerMetadata(client: CheckoutClient): Record<string, string> {
   const meta: Record<string, string> = {}
   if (client.ip) meta[BUYER_META.ip] = client.ip
   if (client.userAgent) meta[BUYER_META.userAgent] = client.userAgent.slice(0, 500)
-  return meta
+  // buyer_ip / buyer_ua are dropped from the saved attempt once the session exists; this stays.
+  return { ...meta, ...wechatMetadata(inWechatBrowser(client.userAgent)) }
 }
 
 type EvidenceParams = Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text' | 'payment_method_options'>

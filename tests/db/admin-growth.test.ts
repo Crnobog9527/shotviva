@@ -115,6 +115,13 @@ async function writeFixture() {
   // New this week, only a failed image: signs up, never reaches the first image.
   const failedOnly = await user('failedOnly', '2021-03-09T05:00:00Z')
   await job(failedOnly, 'failed', '2021-03-09T06:00:00Z')
+  // …and opened a Waffo checkout it never paid: 发起支付 (2054) counts it, 付款成功 does not.
+  await db.query(
+    `insert into admin.catalog_checkout_attempts(token,user_id,product_id,revision,channel,request_hash,price_id,unit_cents,
+       net_cents,credits,method,form,expires_at,params,created_at)
+     values($1,$2,'pack_s',2,'waffo','growth','price_Growth',990,990,990,'alipay','one_time',$3,'{}',$4)`,
+    [randomUUID(), failedOnly, at('2021-03-09T07:30:00Z'), at('2021-03-09T07:00:00Z')],
+  )
 
   // New this week through a promoter link, buys a plan on Waffo (tax on top).
   const affiliate = await promoter(db)
@@ -197,8 +204,8 @@ describe('admin_growth_stats: people', () => {
   })
 
   it('follows new users to their first successful image and their first payment', () => {
-    expect(stats.periods.current.new_users).toEqual({ first_image: 2, paid: 2 })
-    expect(stats.periods.previous.new_users).toEqual({ first_image: 1, paid: 1 })
+    expect(stats.periods.current.new_users).toEqual({ first_image: 2, checkout: 1, paid: 2 })
+    expect(stats.periods.previous.new_users).toEqual({ first_image: 1, checkout: 0, paid: 1 })
   })
 
   it('counts returning users who came back for an image or paid', () => {

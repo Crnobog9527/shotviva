@@ -8828,6 +8828,44 @@ end $_$;
 ALTER FUNCTION "public"."admin_catalog_waffo_seeded"("p_actor" "uuid", "p_product" "text", "p_revision" integer, "p_store" "text", "p_mode" "text", "p_once" "text", "p_recurring" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_checkout_attempts"("p_unfinished" boolean DEFAULT true, "p_before" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_before_token" "uuid" DEFAULT NULL::"uuid", "p_limit" integer DEFAULT 30) RETURNS "jsonb"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'token', a.token,
+      'created_at', a.created_at,
+      'user_id', a.user_id,
+      'signed_up_at', a.signed_up_at,
+      'product_id', a.product_id,
+      'unit_cents', a.unit_cents,
+      'net_cents', a.net_cents,
+      'channel', a.channel,
+      'method', a.method,
+      'form', a.form,
+      'locale', a.params #>> '{metadata,locale}',
+      'in_wechat', coalesce(a.params #>> '{metadata,in_wechat}' = 'true', false),
+      'session_id', a.session_id,
+      'expires_at', a.expires_at,
+      'settled_at', a.settled_at,
+      'status', case when a.settled_at is not null then 'paid' when a.expires_at > now() then 'open' else 'expired' end,
+      'later_paid', exists (select from public.payments pm where pm.user_id = a.user_id and pm.created_at >= a.created_at),
+      'images', (select count(*) from public.generation_jobs g where g.user_id = a.user_id and g.status = 'succeeded')
+    ) order by a.created_at desc, a.token desc), '[]'::jsonb)
+    from (
+      select x.*, xp.created_at as signed_up_at from admin.catalog_checkout_attempts x
+        join public.profiles xp on xp.id = x.user_id and xp.role <> 'admin'
+       where (not p_unfinished or x.settled_at is null)
+         and (p_before is null or (x.created_at, x.token) < (p_before, p_before_token))
+       order by x.created_at desc, x.token desc
+       limit least(greatest(coalesce(p_limit, 30), 1), 100)
+    ) a
+$$;
+
+
+ALTER FUNCTION "public"."admin_checkout_attempts"("p_unfinished" boolean, "p_before" timestamp with time zone, "p_before_token" "uuid", "p_limit" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."admin_claim_prompt_lab_run"("p_actor" "uuid", "p_run_id" "uuid") RETURNS boolean
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -10048,7 +10086,9 @@ begin
                          where g.user_id = pe.id and g.status = 'succeeded'
                            and g.created_at >= pe.created_at and g.created_at < p.until) as imaged,
                 exists (select from public.payments pm
-                         where pm.user_id = pe.id and pm.created_at >= pe.created_at and pm.created_at < p.until) as paid
+                         where pm.user_id = pe.id and pm.created_at >= pe.created_at and pm.created_at < p.until) as paid,
+                exists (select from admin.catalog_checkout_attempts ca
+                         where ca.user_id = pe.id and ca.created_at >= pe.created_at and ca.created_at < p.until) as checkout
            from people pe
           where pe.created_at >= p.since and pe.created_at < p.until
        ),
@@ -10066,6 +10106,7 @@ begin
          'until', p.until,
          'signups', (select count(*) from cohort),
          'new_users', (select jsonb_build_object('first_image', count(*) filter (where c.imaged),
+                                                 'checkout', count(*) filter (where c.checkout),
                                                  'paid', count(*) filter (where c.paid)) from cohort c),
          'returning', jsonb_build_object(
            'active', (select count(distinct g.user_id)
@@ -23031,6 +23072,7 @@ CREATE TABLE IF NOT EXISTS "admin"."catalog_checkout_attempts" (
     "session_id" "text",
     "session_url" "text",
     "settled_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     CONSTRAINT "catalog_checkout_attempts_channel_check" CHECK (("channel" = ANY (ARRAY['stripe'::"text", 'waffo'::"text"])))
 );
 
@@ -26357,6 +26399,10 @@ ALTER TABLE ONLY "public"."work_reports"
 
 ALTER TABLE ONLY "public"."work_shares"
     ADD CONSTRAINT "work_shares_pkey" PRIMARY KEY ("id");
+
+
+
+CREATE INDEX "catalog_attempt_created" ON "admin"."catalog_checkout_attempts" USING "btree" ("created_at" DESC, "token" DESC);
 
 
 
@@ -30715,6 +30761,11 @@ GRANT ALL ON FUNCTION "public"."admin_catalog_waffo"("p_actor" "uuid", "p_id" "u
 
 REVOKE ALL ON FUNCTION "public"."admin_catalog_waffo_seeded"("p_actor" "uuid", "p_product" "text", "p_revision" integer, "p_store" "text", "p_mode" "text", "p_once" "text", "p_recurring" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_catalog_waffo_seeded"("p_actor" "uuid", "p_product" "text", "p_revision" integer, "p_store" "text", "p_mode" "text", "p_once" "text", "p_recurring" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_checkout_attempts"("p_unfinished" boolean, "p_before" timestamp with time zone, "p_before_token" "uuid", "p_limit" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_checkout_attempts"("p_unfinished" boolean, "p_before" timestamp with time zone, "p_before_token" "uuid", "p_limit" integer) TO "service_role";
 
 
 

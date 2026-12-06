@@ -8,7 +8,7 @@ export const PERIOD: GrowthPeriod = {
   since: '2026-11-04T16:00:00.000Z',
   until: '2026-11-11T08:00:00.000Z',
   signups: 18,
-  new_users: { first_image: 11, paid: 2 },
+  new_users: { first_image: 11, checkout: 4, paid: 2 },
   returning: { active: 4, paid: 1 },
   payers: 3,
   orders: { total: 4, first: 2, repeat: 1, renewal: 1, non_usd: 1 },

@@ -22,7 +22,8 @@ const periodSchema = z.object({
   since: z.string(),
   until: z.string(),
   signups: count,
-  new_users: z.object({ first_image: count, paid: count }),
+  // checkout: opened a Stripe or Waffo checkout by the period's end (2054, catalog attempts).
+  new_users: z.object({ first_image: count, checkout: count, paid: count }),
   returning: z.object({ active: count, paid: count }),
   payers: count,
   orders: z.object({ total: count, first: count, repeat: count, renewal: count, non_usd: count }),

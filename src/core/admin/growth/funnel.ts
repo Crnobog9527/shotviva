@@ -11,14 +11,16 @@ export type NewUserStep = (typeof NEW_USER_STEPS)[number]
 
 export type StepCount = { key: NewUserStep; count: number | null }
 
-// People counts are null when PostHog could not be read; the database steps always have a value.
+// People counts are null when PostHog could not be read; the database steps (sign-up, image,
+// checkout, paid) always have a value.
 export function newUserSteps(db: GrowthPeriod, people: PeopleStats | null): StepCount[] {
   const values: Record<NewUserStep, number | null> = {
     signup: db.signups,
     upload: people?.uploaded ?? null,
     image: db.new_users.first_image,
     paywall: people?.paywall ?? null,
-    checkout: people?.checkout ?? null,
+    // From the database (2054), so it no longer depends on PostHog being read.
+    checkout: db.new_users.checkout,
     paid: db.new_users.paid,
   }
   return NEW_USER_STEPS.map((key) => ({ key, count: values[key] }))

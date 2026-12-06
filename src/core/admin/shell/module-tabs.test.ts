@@ -20,6 +20,8 @@ describe('module tabs', () => {
     expect(at('/admin/home/zh')).toEqual(['首页展示', '中文站'])
     expect(at('/admin/home/en')).toEqual(['首页展示', '英文站'])
     expect(at('/admin/home/bundles')).toEqual(['首页展示', '组合库'])
+    expect(at('/admin/orders')).toEqual(['订单与收入', '付款与订阅'])
+    expect(at('/admin/orders/unfinished')).toEqual(['订单与收入', '发起支付未完成'])
   })
 
   it('shows no tabs elsewhere', () => {

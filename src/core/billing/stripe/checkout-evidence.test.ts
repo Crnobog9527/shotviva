@@ -26,12 +26,22 @@ describe('checkout evidence params', () => {
     expect(params?.subscription_data?.metadata).not.toHaveProperty('buyer_ip')
   })
 
+  it('marks a checkout opened in WeChat’s browser on the session only', async () => {
+    const { stripe: s, create } = stripe()
+    const wechat = { ip: null, userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit MicroMessenger/8.0.50(0x1800322d) NetType/WIFI' }
+    await createCheckout(deps(s), { userId: USER, body: { product_id: 'pro_monthly', method: 'card', locale: 'zh' }, client: wechat })
+    const params = sent(create)
+    expect(params?.metadata).toMatchObject({ in_wechat: 'true' })
+    expect(params?.subscription_data?.metadata).not.toHaveProperty('in_wechat')
+  })
+
   it('cuts a long user agent to Stripe’s 500 characters and leaves out what is unknown', async () => {
     const { stripe: s, create } = stripe()
     await createCheckout(deps(s), { userId: USER, body: { product_id: 'pack_s', method: 'card', locale: 'en' }, client: { ip: null, userAgent: 'x'.repeat(900) } })
     const meta = sent(create)?.metadata as Record<string, string>
     expect(meta.buyer_ua).toHaveLength(500)
     expect(meta).not.toHaveProperty('buyer_ip')
+    expect(meta).not.toHaveProperty('in_wechat')
   })
 
   it('asks no consent while the switch is off, and no 3DS outside 中国银行卡', async () => {

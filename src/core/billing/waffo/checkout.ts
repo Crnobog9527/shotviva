@@ -14,6 +14,7 @@ import type { RpcClient } from '../rpc'
 import { quoteMetadata, type CheckoutPrice } from '../checkout-price'
 import { CHECKOUT_RETURN, successPath, type CheckoutBody } from '../stripe/checkout'
 import { overWechatLimit } from '../wechat-limit'
+import { wechatMetadata } from '../wechat-browser'
 import { createWithBillingDetail, withoutBillingDetail } from './billing-detail'
 import type { WaffoApi, WaffoBillingDetail, WaffoSessionRequest } from './client'
 
@@ -77,7 +78,7 @@ export function waffoMethods(method: CheckoutBody['method'], wechat: boolean): r
 
 export function waffoSessionRequest(
   deps: Pick<WaffoCheckoutDeps, 'productIds' | 'subscriptionProductIds' | 'origin' | 'returnToHosts' | 'wechatPay'>,
-  input: { userId: string; product: SiteProduct; body: CheckoutBody; orderRef: string; quote?: CheckoutPrice; billing?: WaffoBillingDetail },
+  input: { userId: string; product: SiteProduct; body: CheckoutBody; orderRef: string; quote?: CheckoutPrice; billing?: WaffoBillingDetail; inWechat?: boolean },
 ): WaffoSessionRequest {
   const { product, body } = input
   const recurring = isRecurring(product, body.method)
@@ -92,7 +93,7 @@ export function waffoSessionRequest(
     // Back to the return page in the language the buyer checked out in.
     successUrl: `${deps.origin}${localizePath(successPath(CHECKOUT_RETURN.waffo(product.id), body.return_to, deps.returnToHosts), body.locale)}`,
     expiresInSeconds: WAFFO_SESSION_TTL_SECONDS,
-    metadata: { user_id: input.userId, product_id: product.id, method: body.method, locale: body.locale, ...quoteMetadata(input.quote) },
+    metadata: { user_id: input.userId, product_id: product.id, method: body.method, locale: body.locale, ...quoteMetadata(input.quote), ...wechatMetadata(input.inWechat) },
     orderMerchantExternalId: input.quote ? `v2_${input.orderRef}` : input.orderRef,
     language: body.locale === 'zh' ? 'zh-Hans' : 'en',
     includePaymentMethods: waffoMethods(body.method, deps.wechatPay === true && !overWechatLimit(cents)),
@@ -114,7 +115,7 @@ type BoundCheckout = { attempt: Attempt; db: RpcClient; store: { storeId: string
 
 export async function createWaffoCheckout(
   deps: WaffoCheckoutDeps,
-  input: { userId: string; body: CheckoutBody; quote?: CheckoutPrice; bound?: BoundCheckout; billing?: WaffoBillingDetail },
+  input: { userId: string; body: CheckoutBody; quote?: CheckoutPrice; bound?: BoundCheckout; billing?: WaffoBillingDetail; inWechat?: boolean },
 ): Promise<{ url: string }> {
   const product = deps.products.find((p) => p.id === input.body.product_id)
   if (!product || product.priceUsd <= 0) throw new AppError('NOT_FOUND', 'Unknown product')
@@ -126,6 +127,7 @@ export async function createWaffoCheckout(
     quote: input.quote,
     orderRef,
     billing: input.billing,
+    inWechat: input.inWechat,
   })
   const url = input.bound ? await openBound(deps.waffo, input.userId, input.bound, request, isRecurring(product, input.body.method))
     : checkoutUrl(await createWithBillingDetail(deps.waffo, request, request.billingDetail))

@@ -120,11 +120,12 @@ describe('overview panel with PostHog off and PVUV.ai read instead', () => {
 
   it('moves the PostHog-only steps to 「漏斗」 and keeps the database steps', () => {
     const html = render(off, stats(), pvuvOk)
-    expect(html).toContain('现在改看 PVUV.ai 自己的漏斗')
+    expect(html).toContain('PVUV.ai 不统计，这两步改看 PVUV.ai 自己的漏斗')
     expect(html).toContain('去「漏斗」页')
     expect(html).not.toMatch(/上传照片 \?/)
     expect(html).not.toMatch(/看到付费墙 \?/)
-    expect(html).not.toMatch(/开始结账 \?/)
+    // 发起支付 is a database count (2054): it stays when PVUV stands in for PostHog.
+    expect(html).toMatch(/发起支付 \? 发起支付 .* 4 占注册/)
     expect(html).toMatch(/出第一张图 .* 11/)
     expect(html).toMatch(/付款成功 .* 2/)
   })

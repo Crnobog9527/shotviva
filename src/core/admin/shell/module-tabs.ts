@@ -35,6 +35,14 @@ export const ADMIN_MODULES: readonly AdminModule[] = [
       { href: '/admin/templates/edit', label: TABS.edit },
     ],
   },
+  {
+    // 「发起支付未完成」 sits beside the payments it did not become (Owner 2026-12-07).
+    label: SHELL_COPY.nav.orders,
+    tabs: [
+      { href: '/admin/orders', label: TABS.orders },
+      { href: '/admin/orders/unfinished', label: TABS.unfinishedCheckouts },
+    ],
+  },
 ]
 
 // The page's module and tab: the tab whose address matches the path most closely, so
