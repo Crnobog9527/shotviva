@@ -144,6 +144,12 @@ export async function createWaffoCheckout(
   return { url }
 }
 
+// A wallet row narrowed to WeChat Pay alone (waffoMethods' wechatOnly) is a WeChat Pay checkout,
+// although the body still says 'alipay'; any other row keeps the method the buyer picked.
+export function startedMethod(method: CheckoutBody['method'], offered: readonly string[] = []): string {
+  return method === 'alipay' && offered.length === 1 && offered[0] === 'wechat' ? 'wechat_pay' : method
+}
+
 async function openBound(waffo: WaffoCheckoutDeps['waffo'], user: string, bound: BoundCheckout, request: WaffoSessionRequest, recurring: boolean) {
   const { db, attempt, store } = bound
   const key = recurring ? 'subscription' : 'one_time'
@@ -154,6 +160,7 @@ async function openBound(waffo: WaffoCheckoutDeps['waffo'], user: string, bound:
   // The company title is not saved with the attempt: it is added when the session is created
   // (billing-detail.ts), so a title Waffo refuses can be dropped without touching the saved terms.
   const params = withoutBillingDetail(request)
-  const saved = await lockAttempt(db, user, attempt, { channel: 'waffo', key, price: request.productId, recurring, params, store })
+  const method = startedMethod(attempt.body.method, request.includePaymentMethods)
+  const saved = await lockAttempt(db, user, attempt, { channel: 'waffo', key, price: request.productId, recurring, params, store, method })
   return (await finishWaffo(db, waffo, user, attempt.token, saved, request.billingDetail)).url
 }
