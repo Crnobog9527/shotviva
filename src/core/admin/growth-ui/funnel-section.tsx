@@ -12,8 +12,10 @@ import { Section } from './section'
 
 type Props = { range: Range; db: GrowthPeriod; state: PeopleState; pvuv?: PvuvOverviewState | null }
 
-// Only PostHog saw these steps; with PostHog off they move to PVUV's own funnels on 「漏斗」.
-const POSTHOG_ONLY: ReadonlySet<NewUserStep> = new Set(['upload', 'paywall', 'checkout'])
+// Browser events on signed-in pages, which PVUV never sees by design (PRIVATE_ROOTS in
+// browser/pvuv.ts): with PostHog off they move to PVUV's own funnels on 「漏斗」. 发起支付 is a
+// database count (2054) and always shows.
+const POSTHOG_ONLY: ReadonlySet<NewUserStep> = new Set(['upload', 'paywall'])
 
 // Visitors on top, then one row per step for the people who signed up in the period; each bar is
 // that step's share of sign-ups. Returning users get two numbers of their own underneath.

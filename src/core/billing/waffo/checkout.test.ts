@@ -187,6 +187,15 @@ it('turns off subscription trials explicitly on every new v2 contract', async ()
 })
 
 describe('createWaffoCheckout inside WeChat’s browser', () => {
+  // 「发起支付未完成」 shows whether the buyer was inside WeChat; the flag rides on the saved metadata.
+  it('marks a checkout opened in WeChat’s browser, and adds nothing otherwise', async () => {
+    const { deps, create } = harness()
+    await createWaffoCheckout(deps, { userId: USER, body: body('pro_monthly', 'alipay'), inWechat: true })
+    await createWaffoCheckout(deps, { userId: USER, body: body('pro_monthly', 'alipay') })
+    expect(create.mock.calls[0]?.[0].metadata).toMatchObject({ in_wechat: 'true' })
+    expect(create.mock.calls[1]?.[0].metadata).not.toHaveProperty('in_wechat')
+  })
+
   it('checkout_start says whether the buyer was inside WeChat’s browser', async () => {
     const { deps, trackStart } = harness()
     await createWaffoCheckout(deps, { userId: USER, body: body('pro_monthly', 'alipay'), inWechat: true })

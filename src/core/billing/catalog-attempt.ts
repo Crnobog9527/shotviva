@@ -77,6 +77,9 @@ type ProviderTerms = {
   recurring: boolean
   params: object
   store?: { storeId: string; mode: string }
+  // The method the provider page actually offers, when it differs from the one the buyer picked
+  // (Waffo's WeChat-Pay-only wallet row keeps body.method 'alipay'). Shown in 发起支付未完成.
+  method?: string
 }
 
 export function lockAttempt(db: RpcClient, user: string, a: Attempt, terms: ProviderTerms) {
@@ -95,7 +98,7 @@ export function lockAttempt(db: RpcClient, user: string, a: Attempt, terms: Prov
       p_unit: a.quote.price.cents,
       p_net: a.body.expected_price_cents,
       p_percent: a.quote.selectedCode?.percent ?? null,
-      p_method: a.body.method,
+      p_method: terms.method ?? a.body.method,
       p_form: terms.recurring ? 'subscription' : 'one_time',
       p_params: terms.params,
       p_store: terms.store?.storeId ?? null,

@@ -4,12 +4,12 @@ import { averageOrder, biggestDrop, newUserSteps } from './funnel'
 import { PEOPLE, PERIOD } from './test-fixtures'
 
 describe('new-user funnel', () => {
-  it('takes sign-ups, images and payments from the database and the rest from PostHog', () => {
-    expect(newUserSteps(PERIOD, PEOPLE).map((s) => s.count)).toEqual([18, 14, 11, 5, 3, 2])
+  it('takes sign-ups, images, checkouts and payments from the database and the rest from PostHog', () => {
+    expect(newUserSteps(PERIOD, PEOPLE).map((s) => s.count)).toEqual([18, 14, 11, 5, 4, 2])
   })
 
   it('leaves the PostHog steps empty when PostHog could not be read', () => {
-    expect(newUserSteps(PERIOD, null).map((s) => s.count)).toEqual([18, null, 11, null, null, 2])
+    expect(newUserSteps(PERIOD, null).map((s) => s.count)).toEqual([18, null, 11, null, 4, 2])
   })
 
   it('names the step where most new users stopped', () => {
@@ -17,7 +17,7 @@ describe('new-user funnel', () => {
   })
 
   it('compares across a missing step instead of skipping the drop', () => {
-    expect(biggestDrop(newUserSteps(PERIOD, null))).toEqual({ from: 'image', to: 'paid', lost: 9 })
+    expect(biggestDrop(newUserSteps(PERIOD, null))).toEqual({ from: 'signup', to: 'image', lost: 7 })
   })
 
   it('ignores a step that holds more people than the one before it', () => {

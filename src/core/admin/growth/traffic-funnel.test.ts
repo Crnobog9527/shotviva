@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { funnelIsEmpty, trafficFunnel } from './traffic-funnel'
 
-const db = (signups: number, firstImage: number, paid: number) => ({ signups, new_users: { first_image: firstImage, paid } })
+const db = (signups: number, firstImage: number, paid: number) => ({ signups, new_users: { first_image: firstImage, checkout: 0, paid } })
 
 describe('trafficFunnel', () => {
   it('counts each step and what was lost since the one before', () => {

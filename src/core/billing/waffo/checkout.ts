@@ -14,6 +14,7 @@ import type { RpcClient } from '../rpc'
 import { quoteMetadata, type CheckoutPrice } from '../checkout-price'
 import { CHECKOUT_RETURN, successPath, type CheckoutBody } from '../stripe/checkout'
 import { overWechatLimit } from '../wechat-limit'
+import { wechatMetadata } from '../wechat-browser'
 import { createWithBillingDetail, withoutBillingDetail } from './billing-detail'
 import type { WaffoApi, WaffoBillingDetail, WaffoSessionRequest } from './client'
 
@@ -78,7 +79,7 @@ export function waffoMethods(method: CheckoutBody['method'], wechat: boolean, we
 
 export function waffoSessionRequest(
   deps: Pick<WaffoCheckoutDeps, 'productIds' | 'subscriptionProductIds' | 'origin' | 'returnToHosts' | 'wechatPay'>,
-  input: { userId: string; product: SiteProduct; body: CheckoutBody; orderRef: string; quote?: CheckoutPrice; billing?: WaffoBillingDetail },
+  input: { userId: string; product: SiteProduct; body: CheckoutBody; orderRef: string; quote?: CheckoutPrice; billing?: WaffoBillingDetail; inWechat?: boolean },
 ): WaffoSessionRequest {
   const { product, body } = input
   const recurring = isRecurring(product, body.method)
@@ -93,7 +94,7 @@ export function waffoSessionRequest(
     // Back to the return page in the language the buyer checked out in.
     successUrl: `${deps.origin}${localizePath(successPath(CHECKOUT_RETURN.waffo(product.id), body.return_to, deps.returnToHosts), body.locale)}`,
     expiresInSeconds: WAFFO_SESSION_TTL_SECONDS,
-    metadata: { user_id: input.userId, product_id: product.id, method: body.method, locale: body.locale, ...quoteMetadata(input.quote) },
+    metadata: { user_id: input.userId, product_id: product.id, method: body.method, locale: body.locale, ...quoteMetadata(input.quote), ...wechatMetadata(input.inWechat) },
     orderMerchantExternalId: input.quote ? `v2_${input.orderRef}` : input.orderRef,
     language: body.locale === 'zh' ? 'zh-Hans' : 'en',
     includePaymentMethods: waffoMethods(body.method, deps.wechatPay === true && !overWechatLimit(cents), body.wallet === 'wechat_pay'),
@@ -127,6 +128,7 @@ export async function createWaffoCheckout(
     quote: input.quote,
     orderRef,
     billing: input.billing,
+    inWechat: input.inWechat,
   })
   const url = input.bound ? await openBound(deps.waffo, input.userId, input.bound, request, isRecurring(product, input.body.method))
     : checkoutUrl(await createWithBillingDetail(deps.waffo, request, request.billingDetail))
@@ -142,6 +144,12 @@ export async function createWaffoCheckout(
   return { url }
 }
 
+// A wallet row narrowed to WeChat Pay alone (waffoMethods' wechatOnly) is a WeChat Pay checkout,
+// although the body still says 'alipay'; any other row keeps the method the buyer picked.
+export function startedMethod(method: CheckoutBody['method'], offered: readonly string[] = []): string {
+  return method === 'alipay' && offered.length === 1 && offered[0] === 'wechat' ? 'wechat_pay' : method
+}
+
 async function openBound(waffo: WaffoCheckoutDeps['waffo'], user: string, bound: BoundCheckout, request: WaffoSessionRequest, recurring: boolean) {
   const { db, attempt, store } = bound
   const key = recurring ? 'subscription' : 'one_time'
@@ -152,6 +160,7 @@ async function openBound(waffo: WaffoCheckoutDeps['waffo'], user: string, bound:
   // The company title is not saved with the attempt: it is added when the session is created
   // (billing-detail.ts), so a title Waffo refuses can be dropped without touching the saved terms.
   const params = withoutBillingDetail(request)
-  const saved = await lockAttempt(db, user, attempt, { channel: 'waffo', key, price: request.productId, recurring, params, store })
+  const method = startedMethod(attempt.body.method, request.includePaymentMethods)
+  const saved = await lockAttempt(db, user, attempt, { channel: 'waffo', key, price: request.productId, recurring, params, store, method })
   return (await finishWaffo(db, waffo, user, attempt.token, saved, request.billingDetail)).url
 }

@@ -5,3 +5,11 @@
 export function isWechatBrowser(userAgent: string | null | undefined): boolean {
   return /MicroMessenger/i.test(userAgent ?? '')
 }
+
+// The same flag kept on the provider session's metadata (in_wechat) and so on the saved checkout
+// attempt: 「发起支付未完成」 shows it. Only this flag is kept, never the user agent itself.
+export const IN_WECHAT_META = 'in_wechat'
+
+export function wechatMetadata(inWechat: boolean | undefined): Record<string, string> {
+  return inWechat ? { [IN_WECHAT_META]: 'true' } : {}
+}
