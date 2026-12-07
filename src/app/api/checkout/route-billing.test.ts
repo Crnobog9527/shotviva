@@ -95,4 +95,16 @@ describe('POST /api/checkout and the org billing detail', () => {
     expect(mocks.billing).not.toHaveBeenCalled()
     expect(JSON.stringify(mocks.createCheckout.mock.calls)).not.toMatch(/Acme|billingDetail/)
   })
+
+  // checkout_start.in_wechat comes from the User-Agent (core/billing/wechat-browser).
+  it.each([['stripe'], ['waffo']])('%s: tells the session whether the buyer is inside WeChat', async channel => {
+    mocks.channel.mockReturnValue(channel)
+    const start = channel === 'stripe' ? mocks.createCheckout : mocks.createWaffoCheckout
+    start.mockResolvedValue({ url: 'https://pay.test/x' })
+    const wechat = request('pack_m')
+    wechat.headers.set('user-agent', 'Mozilla/5.0 (iPhone) Mobile/15E148 MicroMessenger/8.0.50 NetType/WIFI')
+    await POST(wechat)
+    await POST(request('pack_m'))
+    expect(start.mock.calls.map(call => call[1].inWechat)).toEqual([true, false])
+  })
 })

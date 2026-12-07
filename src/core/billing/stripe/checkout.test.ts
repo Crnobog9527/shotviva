@@ -51,6 +51,7 @@ describe('createCheckout routing', () => {
       form: 'subscription',
       channel: 'stripe',
       method: 'card',
+      in_wechat: false,
     }, 'zh', expect.any(String))
   })
 

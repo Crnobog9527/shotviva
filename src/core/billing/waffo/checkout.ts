@@ -71,8 +71,9 @@ export function isRecurring(product: SiteProduct, method: CheckoutBody['method']
 // row is Alipay, plus WeChat Pay while the store offers it (WAFFO_WECHAT_PAY) and the price is
 // under the cap (wechat-limit.ts); those two are one-time only on Waffo, so a wallet row never
 // starts a subscription (isRecurring). The card row's wording names the card wallets (paywall/copy.ts).
-export function waffoMethods(method: CheckoutBody['method'], wechat: boolean): readonly string[] {
+export function waffoMethods(method: CheckoutBody['method'], wechat: boolean, wechatOnly = false): readonly string[] {
   if (method !== 'alipay') return ['card', 'applepay', 'googlepay']
+  if (wechat && wechatOnly) return ['wechat']
   return wechat ? ['alipay', 'wechat'] : ['alipay']
 }
 
@@ -96,7 +97,7 @@ export function waffoSessionRequest(
     metadata: { user_id: input.userId, product_id: product.id, method: body.method, locale: body.locale, ...quoteMetadata(input.quote), ...wechatMetadata(input.inWechat) },
     orderMerchantExternalId: input.quote ? `v2_${input.orderRef}` : input.orderRef,
     language: body.locale === 'zh' ? 'zh-Hans' : 'en',
-    includePaymentMethods: waffoMethods(body.method, deps.wechatPay === true && !overWechatLimit(cents)),
+    includePaymentMethods: waffoMethods(body.method, deps.wechatPay === true && !overWechatLimit(cents), body.wallet === 'wechat_pay'),
     ...sessionOptions(Boolean(input.quote), recurring, input.billing),
   }
 }
@@ -138,6 +139,7 @@ export async function createWaffoCheckout(
     form: isRecurring(product, input.body.method) ? 'subscription' : 'one_time',
     channel: 'waffo',
     method: input.body.method,
+    in_wechat: input.inWechat === true,
   }, input.body.locale, orderRef)
   return { url }
 }

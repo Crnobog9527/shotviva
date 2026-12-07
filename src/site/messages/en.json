@@ -698,7 +698,8 @@
       "wishlist": "Wishlist",
       "photos": "Photos",
       "account": "Account",
-      "home": "{brand} home page"
+      "home": "{brand} home page",
+      "opening": "Opening {tab}…"
     },
     "sheet": {
       "close": "Close"
@@ -2434,6 +2435,10 @@
     "wallet": "Alipay / WeChat Pay",
     "wechatCap": "WeChat Pay takes up to ¥1,000 per payment and per month. Above that, use Alipay (no limit) or a card.",
     "wechatCapOver": "This purchase is over WeChat Pay's ¥1,000 limit. Pay with Alipay or a card.",
+    "wechatAlipayBlocked": "Alipay can't open inside WeChat. Tap “…” at the top right and choose “Open in Browser”, or pay with WeChat Pay instead.",
+    "wechatAlipayBlockedCard": "Alipay can't open inside WeChat. Tap “…” at the top right and choose “Open in Browser”, or pay by card instead.",
+    "useWechatPay": "Use WeChat Pay",
+    "wechatOnlyChosen": "Paying with WeChat Pay. Tap “Go to payment” to continue.",
     "cnCard": "China-issued card",
     "cardWallets": "Card · Apple Pay · Google Pay",
     "cardRenews": "Renews automatically, cancel anytime",

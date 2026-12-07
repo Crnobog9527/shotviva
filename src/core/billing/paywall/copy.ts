@@ -32,6 +32,19 @@ export function wechatCapNote(channel: PaymentChannel, wechatPay: boolean, cents
   return { key: over ? "wechatCapOver" : "wechatCap", over }
 }
 
+// Inside WeChat's in-app browser Alipay cannot open (its redirect is blocked), so the wallet line
+// gets a notice before the buyer leaves. It offers a one-tap switch to WeChat Pay alone only where
+// Waffo takes it for this price (the same cap rule as wechatCapNote); on Stripe, whose page lists
+// both wallets, the line only points at WeChat Pay; with no WeChat Pay it points at a card.
+export function wechatAlipayNotice(
+  channel: PaymentChannel, wechatPay: boolean, cents: number | null,
+): { key: string; canSwitch: boolean } {
+  if (!wechatPay) return { key: "wechatAlipayBlockedCard", canSwitch: false }
+  const waffoFits = channel === "waffo" && (cents === null || !overWechatLimit(cents))
+  if (channel === "waffo" && !waffoFits) return { key: "wechatAlipayBlockedCard", canSwitch: false }
+  return { key: "wechatAlipayBlocked", canSwitch: waffoFits }
+}
+
 export function methodNote(
   _channel: PaymentChannel,
   input: { kind: "plan" | "pack"; method: CheckoutMethod; period: Period },

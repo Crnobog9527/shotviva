@@ -81,6 +81,39 @@ describe('user dialog history', () => {
     expect(calls).toEqual([`push /admin/users?user=${ID}`, `replace /admin/users?user=${ID}&utab=ledger`, 'back'])
   })
 
+  // Next's patched history (app-router.js): a state carrying its own __NA mark is taken for one of
+  // its own calls, so useSearchParams keeps the old address. Every entry it stores gets the mark.
+  function nextHistory(href: string) {
+    const seen = { href: new URL(href, 'https://shotviva.com').href }
+    let current = { href: seen.href, state: { __NA: true } as unknown }
+    const write = (next: unknown, url: string) => {
+      const own = typeof next === 'object' && next !== null && ('__NA' in next || '_N' in next)
+      current = { href: new URL(url, current.href).href, state: own ? next : { ...(next as object | null), __NA: true } }
+      if (!own) seen.href = current.href
+    }
+    const port: HistoryPort = { href: () => current.href, state: () => current.state, push: write, replace: write, back: () => {} }
+    return { port, searchParams: () => new URL(seen.href).searchParams, state: () => current.state }
+  }
+
+  it('moves useSearchParams to the clicked tab on every page that opens the dialog', () => {
+    for (const page of ['/admin/gallery', '/admin/users?tier=max', '/admin/jobs?status=failed']) {
+      const { port, searchParams, state } = nextHistory(page)
+      openUser(port, ID, JOB)
+      for (const tab of ['ledger', 'payments', 'channels', 'other', 'jobs', 'overview'] as const) {
+        selectUserTab(port, tab, JOB)
+        expect(userTabFrom(searchParams().get('utab'), searchParams().get('userJob'))).toBe(tab)
+        expect(ownsEntry(state())).toBe(true)
+      }
+    }
+  })
+
+  it('moves useSearchParams on a deep link too (an entry the dialog did not push)', () => {
+    const { port, searchParams, state } = nextHistory(`/admin/users?user=${ID}`)
+    selectUserTab(port, 'ledger', null)
+    expect(searchParams().get('utab')).toBe('ledger')
+    expect(ownsEntry(state())).toBe(false)
+  })
+
   it('reads the real browser history', () => {
     expect(typeof browserHistory.back).toBe('function')
   })

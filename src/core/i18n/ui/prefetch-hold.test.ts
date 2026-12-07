@@ -26,8 +26,10 @@ describe('link prefetch hold', () => {
     expect(linkPrefetchHeld()).toBe(false)
   })
 
-  it('a held link is not prefetched, even one that asks for it', () => {
-    expect(read('src/core/i18n/ui/localized-link.tsx')).toMatch(/const linkPrefetch = held \? false : \(prefetch \?\? \(prefetchOff \? false : undefined\)\)/)
+  it('a held link is not prefetched, even one that asks for it, unless it is a tab-bar link', () => {
+    const link = read('src/core/i18n/ui/localized-link.tsx')
+    expect(link).toMatch(/const held = useLinkPrefetchHeld\(\) && !whileHeld\n\s*if \(held\) return false\n\s*return prefetch \?\? \(prefetchOff \? false : undefined\)/)
+    expect(link).toMatch(/prefetchWhileHeld = false/)
   })
 
   it('Create holds until the account lands, and its app shell until it is replaced', () => {

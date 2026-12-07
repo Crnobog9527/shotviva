@@ -130,8 +130,10 @@ export const eventSchemas = {
     volume: z.enum(MONTHLY_VOLUMES),
     uses: z.array(z.enum(INQUIRY_USES)).min(1).max(INQUIRY_USES.length),
   }),
+  // `in_wechat`: the request came from WeChat's in-app browser (User-Agent MicroMessenger), where
+  // Alipay cannot open; unset on events from before the flag.
   checkout_start: z.strictObject({ ...checkoutProps, method: z.enum(CHECKOUT_START_METHODS),
-    code: campaignCode.optional(), discount_percent: z.number().int().min(1).max(90).optional() }),
+    code: campaignCode.optional(), discount_percent: z.number().int().min(1).max(90).optional(), in_wechat: z.boolean().optional() }),
   // T74: the template workspace opened, or a template picked in the home generator's picker.
   template_view: z.strictObject({ template_id: slug, category: slug, surface: z.enum(TEMPLATE_VIEW_SURFACES) }),
   // Create's All (Owner 2026-11-12): 「查看全部」 on a category section, by root category key.
