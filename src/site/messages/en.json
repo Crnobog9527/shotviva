@@ -698,7 +698,8 @@
       "wishlist": "Wishlist",
       "photos": "Photos",
       "account": "Account",
-      "home": "{brand} home page"
+      "home": "{brand} home page",
+      "opening": "Opening {tab}…"
     },
     "sheet": {
       "close": "Close"
