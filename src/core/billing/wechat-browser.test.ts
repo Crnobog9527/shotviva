@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isWechatBrowser } from './wechat-browser'
+import { isWechatBrowser, wechatMetadata } from './wechat-browser'
 
 describe('isWechatBrowser', () => {
   it('spots WeChat’s in-app browser by MicroMessenger', () => {
@@ -14,5 +14,13 @@ describe('isWechatBrowser', () => {
     expect(isWechatBrowser('')).toBe(false)
     expect(isWechatBrowser(null)).toBe(false)
     expect(isWechatBrowser(undefined)).toBe(false)
+  })
+})
+
+describe('wechatMetadata', () => {
+  it('adds the metadata key only when true', () => {
+    expect(wechatMetadata(true)).toEqual({ in_wechat: 'true' })
+    expect(wechatMetadata(false)).toEqual({})
+    expect(wechatMetadata(undefined)).toEqual({})
   })
 })

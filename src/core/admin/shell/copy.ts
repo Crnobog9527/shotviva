@@ -71,6 +71,8 @@ export const SHELL_COPY = {
     profiles: '模板出图配置',
     dishware: '器皿图库',
     edit: '作品编辑规则',
+    orders: '付款与订阅',
+    unfinishedCheckouts: '发起支付未完成',
   },
 } as const
 

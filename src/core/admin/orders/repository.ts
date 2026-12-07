@@ -84,7 +84,7 @@ export type AdminPurchase = PurchaseSource & {
 
 // Who paid, named live from Auth (one call per distinct user on the page, ≤ 30, never copied):
 // the email, else the phone (phone sign-ups have no email; Auth returns "" then), else null.
-async function emailsFor(db: SupabaseClient, ids: string[]): Promise<Map<string, string | null>> {
+export async function emailsFor(db: SupabaseClient, ids: string[]): Promise<Map<string, string | null>> {
   const unique = [...new Set(ids)]
   const found = await Promise.all(
     unique.map(async (id) => {
