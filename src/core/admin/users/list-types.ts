@@ -1,3 +1,7 @@
+import type { AdminUserIdentity } from '../user-identity/types'
+
+export type { UserIdentity, UserReferrer } from '../user-identity/types'
+
 // The /admin/users list (ARCHITECTURE §10.a, T77): one row per account from admin_list_users
 // (0620). credits = paid pool, freeCredits = free pool.
 
@@ -18,15 +22,12 @@ export const USERS_PAGE_SIZE = 50
 // Batch actions take at most one page of users (ARCHITECTURE §10.a).
 export const BATCH_MAX = USERS_PAGE_SIZE
 
-export type UserListRow = {
-  id: string
-  email: string | null
-  // auth.users.phone, E.164 digits without '+' (T63).
-  phone: string | null
+// A list row is an account's shared admin identity (user-identity) plus the list's own columns, so
+// the shared identity cell renders it as it is.
+export type UserListRow = AdminUserIdentity & {
   createdAt: string
   // The sign-up method from auth app_metadata; null or another value for odd accounts.
   provider: string | null
-  role: 'user' | 'admin'
   credits: number
   freeCredits: number
   paidUntil: string | null
@@ -34,42 +35,10 @@ export type UserListRow = {
   // Monthly or yearly plan; null when free.
   interval: 'month' | 'year' | null
   lastGenerationAt: string | null
-  bannedAt: string | null
   // Face-swap refusals in the last 24 hours (ARCHITECTURE §5.1a, T81); `refusalFlag` at three or
   // more, shown red. Banning stays the Owner's call.
   refusals24h: number
   refusalFlag: boolean
-  // Who the account is (Owner 2026-11-23); null when it could not be read.
-  identity: UserIdentity | null
-  // The affiliate partner who brought the account in (联盟营销 上家); null when nobody did.
-  referrer: UserReferrer | null
-}
-
-// referred_source (0900, 1640, 1680): signup / first_checkout / admin for a personal partner's
-// link; org_l1 / org_l2 for an enterprise account's level one or two customer. memberId is the
-// staff member who invited an org customer, viaId the level-one customer a level-two came through.
-// The three contact fields are filled on the detail only (Auth reads), null on the list.
-export type UserReferrer = {
-  partnerId: string
-  name: string
-  slug: string
-  status: string
-  enterprise: boolean
-  source: string | null
-  at: string | null
-  memberId: string | null
-  viaId: string | null
-  partnerContact?: string | null
-  memberContact?: string | null
-  viaContact?: string | null
-}
-
-// The admin's tag for the account (an affiliate's admin_label, else admin_user_labels), its
-// affiliate status and admin note, and its org seat.
-export type UserIdentity = {
-  label: string | null
-  affiliate: { status: string; note: string | null } | null
-  org: { id: string; role: 'owner' | 'member'; name: string | null } | null
 }
 
 // unavailable: the database has no admin_list_users yet (this code deployed before migration

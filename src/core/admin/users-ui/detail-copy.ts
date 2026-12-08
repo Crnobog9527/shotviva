@@ -17,8 +17,6 @@ export const DETAIL_COPY = {
     flags: '待处理',
     note: '后台备注',
     noNote: '没有备注。',
-    noteHint: '在用户列表这一行里改备注。',
-    affiliateNote: '联盟备注',
     noteUnavailable: '备注没读到，刷新再看。',
     recentJobs: (n: number) => `最近 ${n} 次出图`,
     allJobs: '全部出图记录 →',

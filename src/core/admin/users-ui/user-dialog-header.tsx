@@ -9,14 +9,17 @@ import type { UserDetailData } from '../users/detail-types'
 import { USER_TIERS, type UserTier } from '../users/list-types'
 import { RefusalFlag, TierBadge, UserStatus } from './badges'
 import { USERS_COPY } from './copy'
+import { detailIdentity } from './detail-identity'
+import { IdentityTags } from './user-identity'
 
 const COPY = USERS_COPY.dialog
 
 const asTier = (tier: string | null): UserTier => USER_TIERS.find((known) => known === tier) ?? 'free'
 
 // Who this is, in full (email, phone, id: only admins open this), with the plan and the status
-// beside the name, and the most used actions under it. Stays put while the body scrolls; the
-// referrer and the refusal counts moved to 渠道与企业 and 其他.
+// beside the name, then who the account is (referrer, enterprise seat, affiliate status: the shared
+// identity tags every admin table shows) and the most used actions. Stays put while the body
+// scrolls, so the referrer and enterprise stay in view on every tab.
 export function UserDialogHeader({ userId, data, actions }: { userId: string; data: UserDetailData | undefined; actions?: ReactNode }) {
   const user = data?.user
   return (
@@ -35,6 +38,7 @@ export function UserDialogHeader({ userId, data, actions }: { userId: string; da
             <Fact term={COPY.id} value={userId} />
           </dl>
         </DialogPrimitive.Description>
+        <HeaderIdentity data={data} />
         {actions ? <div className="pt-1.5">{actions}</div> : null}
       </div>
       <DialogPrimitive.Close aria-label={COPY.close} className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
@@ -42,6 +46,10 @@ export function UserDialogHeader({ userId, data, actions }: { userId: string; da
       </DialogPrimitive.Close>
     </header>
   )
+}
+
+function HeaderIdentity({ data }: { data: UserDetailData | undefined }) {
+  return data ? <IdentityTags user={detailIdentity(data)} /> : null
 }
 
 function Fact({ term, value }: { term: string; value: string }) {
