@@ -2,6 +2,9 @@
 -- only; the app hashes the reference (sha256 hex) before any call, so the reference itself never
 -- reaches the database.
 --
+-- mint and peek read auth.users, which service_role cannot: they are security definer (like
+-- session_identity), with an empty search_path and execute for service_role only.
+--
 -- Who can hand off: a verified phone account (the other browser signs in with an SMS code to that
 -- number), not an admin (Owner 2026-12-08: paid checkout only), not banned (profile or Auth).
 
@@ -11,6 +14,7 @@
 create function public.login_handoff_mint(p_user_id uuid, p_token_hash text)
 returns text
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
@@ -54,6 +58,7 @@ create function public.login_handoff_peek(p_token_hash text)
 returns table (user_id uuid, phone text, consented boolean)
 language sql
 stable
+security definer
 set search_path = ''
 as $$
   select u.id, u.phone, coalesce(u.raw_user_meta_data ? 'phone_consent_at', false)
