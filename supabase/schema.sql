@@ -11365,6 +11365,7 @@ begin
   return query
     select o.id, o.name, o.status, o.promo_pool_credits::bigint, o.promo_expires_at, r.user_id, r.held, r.free, r.back
       from public.orgs o cross join lateral public._org_promo_held_rows(o.id) r
+     where o.status = 'active'
      order by o.name, o.id, r.user_id;
 end;
 $$;
@@ -11393,6 +11394,9 @@ begin
     return jsonb_build_object('applied', false, 'reason', 'already',
       'total', coalesce((select sum(g.delta) from public.org_credit_ledger g
                           where g.org_id = o.id and g.kind = 'promo_reclaim' and starts_with(g.request_id, 'promo_return_held:')), 0));
+  end if;
+  if o.status <> 'active' then
+    return jsonb_build_object('applied', false, 'reason', 'skipped', 'status', o.status);
   end if;
   perform public._org_promo_expire_due(o.id);
   perform public._org_settle_returns(o.id);

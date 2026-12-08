@@ -38,9 +38,10 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public._org_promo_held_rows(uuid) from public, anon, authenticated, service_role;
 
--- Every org with members still holding promotion credits, per member, for the dry run. Read only;
--- an expiry that is due is not run here, so a past month's credits show until the apply expires
--- them (the apply then answers 'changed').
+-- Every active org with members still holding promotion credits, per member, for the dry run.
+-- Suspended orgs are left out: their members keep what they hold (a suspended org has no usable
+-- shared pool), as the apply below does. Read only; an expiry that is due is not run here, so a
+-- past month's credits show until the apply expires them (the apply then answers 'changed').
 create function public.admin_org_promo_held(p_actor uuid)
 returns table (org_id uuid, org_name text, org_status text, promo_pool_credits bigint, promo_expires_at timestamptz,
                user_id uuid, held integer, free integer, back integer)
@@ -50,6 +51,7 @@ begin
   return query
     select o.id, o.name, o.status, o.promo_pool_credits::bigint, o.promo_expires_at, r.user_id, r.held, r.free, r.back
       from public.orgs o cross join lateral public._org_promo_held_rows(o.id) r
+     where o.status = 'active'
      order by o.name, o.id, r.user_id;
 end;
 $$;
@@ -58,6 +60,8 @@ grant execute on function public.admin_org_promo_held(uuid) to service_role;
 
 -- One org's return. p_expected: the org total the admin reviewed (sum of back). Answers
 --   {applied: false, reason: 'already', ...}  this org was done before (audit row), nothing written;
+--   {applied: false, reason: 'skipped', status} the org is not active (suspended): its members
+--                                               keep their shares, nothing written;
 --   {applied: false, reason: 'changed', total} the total is not p_expected now, nothing written;
 --   {applied: true, total, members: [{user_id, credits}], promo_pool_credits}.
 -- Idempotent per org: one audit row per org marks it done, and the per-member ledger keys are
@@ -82,6 +86,9 @@ begin
     return jsonb_build_object('applied', false, 'reason', 'already',
       'total', coalesce((select sum(g.delta) from public.org_credit_ledger g
                           where g.org_id = o.id and g.kind = 'promo_reclaim' and starts_with(g.request_id, 'promo_return_held:')), 0));
+  end if;
+  if o.status <> 'active' then
+    return jsonb_build_object('applied', false, 'reason', 'skipped', 'status', o.status);
   end if;
   perform public._org_promo_expire_due(o.id);
   perform public._org_settle_returns(o.id);

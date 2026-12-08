@@ -8,7 +8,8 @@
  *
  * <total> is the org total the dry run printed and the control window / Owner approved: if a member
  * spent or got credits since, that org answers 'changed' and nothing is written (run the dry run
- * again). Safe to rerun: a done org answers 'already'.
+ * again). Safe to rerun: a done org answers 'already'. Only active orgs are listed and returned: a
+ * suspended org answers 'skipped' and its members keep what they hold.
  *
  * Needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SHOTVIVA_IMPORT_ADMIN_ID (an admin's
  * profile id; pass it on the command line, do not store it). Production: only the control window

@@ -90,6 +90,17 @@ describe('returning held promotion credits to the shared pool', () => {
     expect(await giveBack(orgId, 0)).toMatchObject({ applied: true, total: 0, members: [] })
   })
 
+  it('leaves a suspended org alone: not listed, skipped, members keep their shares', async () => {
+    const { orgId, ann } = await heldOrg()
+    await db.query("update orgs set status='suspended' where id=$1", [orgId])
+    expect(await preview(orgId)).toEqual([])
+    expect(await giveBack(orgId, 350)).toEqual({ applied: false, reason: 'skipped', status: 'suspended' })
+    expect(await pool(orgId)).toBe(650)
+    expect((await seat(orgId, ann)).held).toBe(300)
+    expect(await row(db, "select count(*)::int n from org_credit_ledger where org_id=$1 and kind='promo_reclaim'", [orgId])).toEqual({ n: 0 })
+    expect(await row(db, "select count(*)::int n from admin_audit_log where action='org_promo_return_held' and target_id=$1", [orgId])).toEqual({ n: 0 })
+  })
+
   it('is for admins only, through the service role', async () => {
     const { orgId, owner } = await heldOrg()
     await refused(db, () => giveBack(orgId, 350, owner), 'NOT_ADMIN')
