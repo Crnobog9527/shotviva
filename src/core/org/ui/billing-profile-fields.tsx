@@ -1,6 +1,6 @@
 'use client'
 
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 
 import { FIELD } from './parts'
 
@@ -11,16 +11,10 @@ export type BillingDraft = { legalName: string; taxId: string; country: string; 
 
 // Mainland China first (most enterprise customers), then the places they most often bill from.
 // Same list as the server's (core/org/billing/profile.ts BILLING_COUNTRIES and the SQL function).
-const COUNTRIES = ['CN', 'HK', 'MO', 'TW', 'SG', 'MY', 'JP', 'KR', 'US', 'GB', 'AU', 'CA', 'DE', 'FR'] as const
+// Names come from the message files (app.org.billing.regions), never Intl.DisplayNames: Node and
+// the browser ship different region data (中国香港特别行政区 vs 香港), which broke hydration (#418).
+export const COUNTRIES = ['CN', 'HK', 'MO', 'TW', 'SG', 'MY', 'JP', 'KR', 'US', 'GB', 'AU', 'CA', 'DE', 'FR'] as const
 const STATE_CODE = ['US', 'CA', 'AU']
-
-function regionName(locale: string, code: string) {
-  try {
-    return new Intl.DisplayNames([locale === 'zh' ? 'zh-Hans' : locale], { type: 'region' }).of(code) ?? code
-  } catch {
-    return code
-  }
-}
 
 type FieldProps = { label: string; hint?: string; value: string; onChange: (value: string) => void; maxLength: number; autoComplete?: string; type?: string; inputMode?: 'email' | 'text' }
 
@@ -36,7 +30,6 @@ function Field({ label, hint, value, onChange, maxLength, autoComplete, type = '
 
 export function BillingFields({ draft, set }: { draft: BillingDraft; set: (patch: Partial<BillingDraft>) => void }) {
   const t = useTranslations('app.org.billing')
-  const locale = useLocale()
   const cn = draft.country === 'CN'
   const stateCode = STATE_CODE.includes(draft.country)
   return (
@@ -47,7 +40,7 @@ export function BillingFields({ draft, set }: { draft: BillingDraft; set: (patch
       <label className="grid gap-1 text-label">
         <span className="font-medium">{t('country')}</span>
         <select className={FIELD} value={draft.country} autoComplete="country" onChange={(e) => set({ country: e.target.value })}>
-          {COUNTRIES.map((code) => <option key={code} value={code}>{regionName(locale, code)}</option>)}
+          {COUNTRIES.map((code) => <option key={code} value={code}>{t(`regions.${code}`)}</option>)}
         </select>
       </label>
       <Field label={t(cn ? 'taxIdCn' : 'taxId')} hint={t(cn ? 'taxIdCnHint' : 'taxIdHint')} value={draft.taxId} maxLength={40} onChange={(taxId) => set({ taxId: taxId.toUpperCase() })} />
