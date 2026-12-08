@@ -37,9 +37,12 @@ const balances = (user: string) => row(db, 'select credits, free_credits from pr
 const jobs = async (user: string) => Number((await row(db, 'select count(*) n from generation_jobs where user_id=$1', [user])).n)
 
 // A partner org with both pools filled and one member holding `paid` and `promo` org credits.
-async function member(paid: number, promo: number, own: { credits?: number; free?: number } = {}) {
+// `promoPool`: what stays in the org's shared promotion pool (2056) after the member's hand-out.
+async function member(paid: number, promo: number, own: { credits?: number; free?: number } = {}, promoPool = 5000) {
   const { orgId, owner } = await partner(db, actor)
-  await db.query('select admin_partner_promo_topup($1,$2)', [actor, { org_id: orgId, recipient: owner, period: m.current, credits: 5000, reason: 't', request_key: randomUUID() }])
+  if (promoPool + promo > 0) {
+    await db.query('select admin_partner_promo_topup($1,$2)', [actor, { org_id: orgId, recipient: owner, period: m.current, credits: promoPool + promo, reason: 't', request_key: randomUUID() }])
+  }
   await db.query('select admin_org_grant($1,$2)', [actor, { org_id: orgId, kind: 'bank_grant', credits: 5000, request_id: 'bank:' + randomUUID() }])
   const staff = await createUser(db, { credits: own.credits ?? 0, freeCredits: own.free ?? 0 })
   await db.query('select org_join($1,(select invite_token from orgs where id=$2))', [staff, orgId])
@@ -91,7 +94,8 @@ it('pays an active member’s chosen pool from the org’s share at any tier, as
 })
 
 it('refuses a member’s choice when that share is short, never the other share or their own credits', async () => {
-  const { orgId, staff } = await member(500, 5, { credits: 500, free: 500 })
+  // An empty shared promotion pool (2056): only the 5 held count.
+  const { orgId, staff } = await member(500, 5, { credits: 500, free: 500 }, 0)
   await refused(db, () => generate(staff, '2k', 'free'), 'ORG_CREDITS_INSUFFICIENT')
   const promoOnly = await member(0, 500, { credits: 500 })
   await refused(db, () => generate(promoOnly.staff, '1k', 'paid'), 'ORG_CREDITS_INSUFFICIENT')
@@ -159,7 +163,7 @@ it('keeps a seat’s batch without a choice on the tier rule, as old pages expec
 // An org member's batch may use the promotion share at any tier (Owner 2026-12-01 「企业用户支持使用
 // 推广积分或者他们的付费积分来使用批量创作功能。」), one pool per batch.
 it('pays a seat’s batch from the org’s promotion share at any tier, as org works, one pool per batch', async () => {
-  const { orgId, staff } = await member(100, 100)
+  const { orgId, staff } = await member(100, 100, {}, 0) // nothing else in the shared pool (2056)
   const batch = randomUUID()
   expect(await batchCell(staff, '4k', 'promo', batch, 1)).toEqual({ credit_pool: 'free', org_id: orgId })
   expect(await batchCell(staff, '1k', 'free', batch, 2)).toEqual({ credit_pool: 'free', org_id: orgId })

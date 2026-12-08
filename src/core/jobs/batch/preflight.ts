@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { MAX_BATCH_SIZE, readBalance } from '../../billing'
 import type { CreditPool } from '../../billing/pools'
 import { accountLimits } from '../account-limits'
-import { AppError } from '../../errors'
+import { AppError, OrgPromoLimitError } from '../../errors'
 import { isOwnInputKey } from '../../storage'
 import { allowedWebAspects, assertPricedTier, hasSlots, assertTemplateQuote, loadGenerationTemplate, validateGenerationInputs, type Template } from '../../templates'
 import { generateBodySchema, toGenerationRequest } from '../generation-request'
@@ -58,6 +58,8 @@ export function assertCovered(cells: { pool: CreditPool; credits: number }[], sp
   if (cells.some(c => c.pool === 'free') && !spend.member) throw new AppError('INVALID_INPUT', 'A batch is paid credits only')
   const need = { paid: 0, free: 0 }
   for (const c of cells) need[c.pool] += c.credits
+  // Short only because of the member's monthly promotion cap (2056): say how much is left of it.
+  if (need.free > spend.balance.free && spend.cap && need.free <= spend.cap.available) throw new OrgPromoLimitError(spend.cap.left)
   if (need.paid > spend.balance.paid || need.free > spend.balance.free) throw new AppError('CREDITS_INSUFFICIENT', 'Credits do not cover this batch')
 }
 

@@ -26,9 +26,10 @@ afterEach(async () => { await db.query('rollback') })
 afterAll(async () => { await db.end() })
 
 // A partner org with both pools filled and one member holding `paid` and `promo` org credits.
-async function member(paid: number, promo: number, own: { credits?: number; free?: number } = {}) {
+// `promoPool`: what stays in the shared promotion pool (2056) after that hand-out.
+async function member(paid: number, promo: number, own: { credits?: number; free?: number } = {}, promoPool = 5000) {
   const { orgId, owner } = await partner(db, actor)
-  await db.query('select admin_partner_promo_topup($1,$2)', [actor, { org_id: orgId, recipient: owner, period: m.current, credits: 5000, reason: 't', request_key: randomUUID() }])
+  if (promoPool + promo > 0) await topup(orgId, owner, promoPool + promo)
   await db.query('select admin_org_grant($1,$2)', [actor, { org_id: orgId, kind: 'bank_grant', credits: 5000, request_id: 'bank:' + randomUUID() }])
   const staff = await createUser(db, { credits: own.credits ?? 0, freeCredits: own.free ?? 0 })
   await db.query('select org_join($1,(select invite_token from orgs where id=$2))', [staff, orgId])
@@ -46,13 +47,16 @@ async function generate(user: string, choice?: string, source = 'web', visibilit
   return row(db, "select credit_pool, visibility, gallery_excluded, org_id from reserve_credits($1,$2,'image',$3,$4,$5,$6,null,null,$7)",
     [randomUUID(), user, template, PRICE[tier], source, inputs, visibility]) as Promise<{ credit_pool: string; visibility: string; gallery_excluded: boolean; org_id: string | null }>
 }
+const topup = (orgId: string, owner: string, credits: number) =>
+  db.query('select admin_partner_promo_topup($1,$2)', [actor, { org_id: orgId, recipient: owner, period: m.current, credits, reason: 't', request_key: randomUUID() }])
 const balances = (user: string) => row(db, 'select credits, free_credits, org_pool_choice from profiles where id=$1', [user])
 
 it('never charges an active member’s own credits: refuses when the org shares cannot cover the job', async () => {
   await seed()
-  const { staff } = await member(0, 0, { credits: 500, free: 500 })
+  // An empty shared promotion pool (2056), so only what the member holds counts.
+  const { staff } = await member(0, 0, { credits: 500, free: 500 }, 0)
   await refused(db, () => generate(staff), 'ORG_CREDITS_INSUFFICIENT')
-  const small = await member(5, 5, { credits: 500, free: 500 })
+  const small = await member(5, 5, { credits: 500, free: 500 }, 0)
   await refused(db, () => generate(small.staff), 'ORG_CREDITS_INSUFFICIENT') // no mix of org and own either
   expect(await balances(staff)).toMatchObject({ credits: 500, free_credits: 500 })
   expect(await balances(small.staff)).toMatchObject({ credits: 505, free_credits: 505 })
@@ -64,17 +68,19 @@ it('never charges an active member’s own credits: refuses when the org shares 
 
 it('holds the org owner to the same rule: org shares only, own credits frozen', async () => {
   await seed()
-  const { owner } = await member(0, 0)
+  const { orgId, owner } = await member(0, 0, {}, 0)
   await db.query('update profiles set credits=100, free_credits=100 where id=$1', [owner])
   await refused(db, () => generate(owner), 'ORG_CREDITS_INSUFFICIENT')
-  await db.query("select org_allocate_promo($1,$1,40,'self-promo')", [owner])
+  // 2056: the owner spends the shared promotion pool like any member; their own credits stay frozen.
+  await topup(orgId, owner, 40)
   expect(await generate(owner)).toMatchObject({ credit_pool: 'free' })
-  expect((await db.query('select credits, free_credits from profiles where id=$1', [owner])).rows[0]).toEqual({ credits: 100, free_credits: 130 })
+  expect((await db.query('select credits, free_credits from profiles where id=$1', [owner])).rows[0]).toEqual({ credits: 100, free_credits: 100 })
+  expect((await row(db, 'select promo_pool_credits::int n from orgs where id=$1', [orgId])).n).toBe(30)
 })
 
 it('lets the owner deposit their own (frozen) paid credits into the pool, then use them as an org share', async () => {
   await seed()
-  const { orgId, owner } = await member(0, 0)
+  const { orgId, owner } = await member(0, 0, {}, 0)
   await db.query('update profiles set credits=300 where id=$1', [owner]) // bought on their own account
   await refused(db, () => generate(owner), 'ORG_CREDITS_INSUFFICIENT')
   const pool = Number((await row(db, 'select pool_credits from orgs where id=$1', [orgId])).pool_credits)

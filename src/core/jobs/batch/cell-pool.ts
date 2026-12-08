@@ -3,8 +3,8 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { readBalance } from '../../billing'
-import { AppError } from '../../errors'
-import { readBatchBalance } from '@/core/org/pool-choice'
+import { AppError, OrgPromoLimitError } from '../../errors'
+import { readBatchBalance, type BatchBalance } from '@/core/org/pool-choice'
 import type { GenerationRequest } from '../generation-request'
 
 // A web batch cell: reserved through reserve_batch_cell (settlement.ts), a preflighted batch or a
@@ -36,10 +36,16 @@ export async function withBatchCellPool(db: SupabaseClient, req: GenerationReque
   const old = req.poolChoice ? {} : { poolFromOldPage: true }
   if (pool === 'paid') return { ...req, ...old, poolChoice: 'paid' }
   if (!spend.member) throw new AppError('INVALID_INPUT', 'A batch is paid credits only')
-  if (req.expectedCredits === undefined || spend.balance.free < req.expectedCredits) {
-    throw new AppError('CREDITS_INSUFFICIENT', 'Promotion credits do not cover this cell')
-  }
+  assertPromoCovers(spend, req.expectedCredits)
   return { ...req, ...old, poolChoice: pool }
+}
+
+// The member's promotion share must cover the cell; short only because of their monthly
+// promotion cap (2056) is told apart, with how much of the cap is left.
+function assertPromoCovers(spend: BatchBalance, expected: number | undefined) {
+  if (expected !== undefined && spend.balance.free >= expected) return
+  if (expected !== undefined && spend.cap && expected <= spend.cap.available) throw new OrgPromoLimitError(spend.cap.left)
+  throw new AppError('CREDITS_INSUFFICIENT', 'Promotion credits do not cover this cell')
 }
 
 // The pool a page from before 2051 showed for a cell it sent without a choice (1996, 2036).

@@ -10,9 +10,9 @@ import { readOwnerReport, type StaffCard } from '@/core/org/console'
 import { BillingProfilePanel, EnterpriseFrame, MemberOrgView, OwnerConsoleView, type OwnerActions } from '@/core/org/ui'
 
 import {
-  allocateAction, allocatePromoAction, bulkGrantAction, bulkSetAllowanceAction, depositAction, poolsAction,
+  allocateAction, bulkGrantAction, bulkSetAllowanceAction, depositAction, poolsAction,
   removeMemberAction, resetInviteAction, setAllowanceAction,
-  setDefaultsAction, setPromoAllowanceAction,
+  setDefaultPromoLimitAction, setDefaultsAction, setPromoLimitAction,
 } from '../org-actions'
 import { billingActions, readBilling } from './billing'
 import { readEnterpriseArea } from './owner-area'
@@ -29,8 +29,8 @@ const actions: OwnerActions = {
   deposit: depositAction,
   allocate: allocateAction,
   setAllowance: setAllowanceAction,
-  allocatePromo: allocatePromoAction,
-  setPromoAllowance: setPromoAllowanceAction,
+  setPromoLimit: setPromoLimitAction,
+  setDefaultPromoLimit: setDefaultPromoLimitAction,
   setDefaults: setDefaultsAction,
   bulkSetAllowance: bulkSetAllowanceAction,
   bulkGrant: bulkGrantAction,
