@@ -79,6 +79,9 @@ export const ERROR_CODES = [
   // A refund request for a purchase whose credits went to an org pool (2033, Owner 2026-11-28): no
   // self-service refund; the buyer contacts support and the admin handles it by hand.
   'ORG_POOL_REFUND',
+  // An org member's monthly cap on the shared promotion pool would be passed (2056, Owner
+  // 2026-12-08); nothing was charged. The body names `remaining`, the credits left this month.
+  'ORG_PROMO_LIMIT',
   // Auth or the database could not say who is signed in (an outage, not a sign-out); retry
   // (ARCHITECTURE §7「会话校验」).
   'AUTH_UNAVAILABLE',
@@ -140,6 +143,7 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   TEST_BUDGET_EXCEEDED: 429,
   TICKET_CLOSED: 409,
   ORG_POOL_REFUND: 409,
+  ORG_PROMO_LIMIT: 402,
   AUTH_UNAVAILABLE: 503,
   INTERNAL: 500,
 }
@@ -174,6 +178,19 @@ export class TierRequiredError extends AppError {
 
   override toBody(): ErrorBody & { required_tier: MembershipTier; requiredTier: MembershipTier } {
     return { ...super.toBody(), requiredTier: this.requiredTier, required_tier: this.requiredTier }
+  }
+}
+
+export class OrgPromoLimitError extends AppError {
+  readonly remaining: number
+
+  constructor(remaining: number) {
+    super('ORG_PROMO_LIMIT', 'ORG_PROMO_LIMIT')
+    this.remaining = remaining
+  }
+
+  override toBody(): ErrorBody & { remaining: number } {
+    return { ...super.toBody(), remaining: this.remaining }
   }
 }
 

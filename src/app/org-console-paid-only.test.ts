@@ -29,11 +29,11 @@ const MEMBER = '00000000-0000-4000-8000-0000000000b2'
 const owner = (over: Partial<OwnerConsole['org']> = {}, extra: Partial<OwnerConsole> = {}): OwnerConsole => ({
   kind: 'owner',
   org: { id: '11111111-1111-4111-8111-111111111111', name: 'Acme Studio', refCode: 'SV-K7M2PX', status: 'active', poolCredits: 120000, affiliateEnabled: true, affiliateLevels: 1,
-    promoPoolCredits: 4321, promoExpiresAt: '2026-12-01T00:00:00Z', defaultPaidAllowance: 200, defaultPromoAllowance: 500, ...over },
+    promoPoolCredits: 4321, promoExpiresAt: '2026-12-01T00:00:00Z', defaultPaidAllowance: 200, defaultPromoLimit: null, ...over },
   inviteToken: 'a'.repeat(32),
   members: [
-    { userId: '00000000-0000-4000-8000-0000000000a1', account: 'owner@acme.test', role: 'owner', monthlyAllowance: 0, heldCredits: 0, promoAllowance: 500, heldPromoCredits: 0, paidFollowsDefault: true, promoFollowsDefault: true, paidUnset: true, promoUnset: true, customers: 0, joinedAt: '2026-11-01T00:00:00Z' },
-    { userId: MEMBER, account: 'ann@acme.test', role: 'member', monthlyAllowance: 500, heldCredits: 320, promoAllowance: 2000, heldPromoCredits: 1750, paidFollowsDefault: false, promoFollowsDefault: false, paidUnset: false, promoUnset: false, customers: 3, joinedAt: '2026-11-02T00:00:00Z' },
+    { userId: '00000000-0000-4000-8000-0000000000a1', account: 'owner@acme.test', role: 'owner', monthlyAllowance: 0, heldCredits: 0, paidFollowsDefault: true, paidUnset: true, promoLimit: null, promoLimitCustom: false, promoUsed: 0, customers: 0, joinedAt: '2026-11-01T00:00:00Z' },
+    { userId: MEMBER, account: 'ann@acme.test', role: 'member', monthlyAllowance: 500, heldCredits: 320, paidFollowsDefault: false, paidUnset: false, promoLimit: null, promoLimitCustom: false, promoUsed: 1750, customers: 3, joinedAt: '2026-11-02T00:00:00Z' },
   ],
   memberTotal: 2,
   packages: [],
@@ -58,7 +58,7 @@ const noAffiliate = (memberPromo = 0) => {
   const data = owner({ affiliateEnabled: false, promoPoolCredits: 0, promoExpiresAt: null }, {
     poolMonth: { period: '2026-11', paid: { in: 5000, allocated: 600, reclaimed: 0, clawedBack: 0, restored: 0 }, promo: { granted: 10000, allocated: 2000, reclaimed: 0, expired: 0, held: memberPromo } },
   })
-  return { ...data, members: data.members.map((m) => ({ ...m, heldPromoCredits: m.role === 'member' ? memberPromo : 0, customers: 0 })) }
+  return { ...data, members: data.members.map((m) => ({ ...m, promoUsed: m.role === 'member' ? memberPromo : 0, customers: 0 })) }
 }
 
 describe.each(['en', 'zh'] as const)('owner console without the affiliate program (%s)', (locale) => {
@@ -80,13 +80,15 @@ describe.each(['en', 'zh'] as const)('owner console without the affiliate progra
     expect(open.html.match(/<input/g)?.length).toBe(1 + 2 + 2) // search + joined-from, then the paid default; the editor's paid allowance and top-up
   })
 
-  it('keeps the promotion line and forms of a member who still holds some after the org left the program', () => {
+  it('keeps the promotion line and cap of a member who spent some this month after the org left the program', () => {
     const data = noAffiliate(1750)
     const open = render(locale, createElement(MembersPanel, { data, actions: ownerActions, initialOpen: MEMBER }))
     expect(open.errors).toEqual([])
-    expect(open.text).toContain(locale === 'en' ? '1,750 promotion credits left' : '推广积分剩 1,750')
+    expect(open.text).toContain(locale === 'en' ? 'Promotion used 1,750 (no limit)' : '推广本月已用 1,750（不限）')
     expect(open.html.match(/<fieldset/g)).toHaveLength(2)
-    expect(open.text).toContain(locale === 'en' ? 'Top up promotion credits manually' : '手动补充推广积分')
+    expect(open.text).toContain(locale === 'en' ? 'Monthly promotion limit' : '每月推广积分上限')
+    // Promotion credits are a shared pool: nothing to hand out by hand.
+    expect(open.text).not.toContain(locale === 'en' ? 'Top up promotion credits manually' : '手动补充推广积分')
     // The month table keeps its promotion column while members hold some.
     const page = render(locale, createElement(OwnerConsoleView, { data, actions: ownerActions, report: null, affiliate: false }))
     expect(page.text).toContain('10,000')
@@ -95,7 +97,7 @@ describe.each(['en', 'zh'] as const)('owner console without the affiliate progra
   it('keeps every promotion control while the org pool still has promotion credits after leaving', () => {
     const data = owner({ affiliateEnabled: false, promoPoolCredits: 300 })
     const open = render(locale, createElement(MembersPanel, { data, actions: ownerActions, initialOpen: MEMBER }))
-    expect(open.text).toContain(locale === 'en' ? 'Monthly promotion allowance' : '推广月额度')
+    expect(open.text).toContain(locale === 'en' ? 'Monthly promotion limit' : '每月推广积分上限')
     expect(open.html.match(/<fieldset/g)).toHaveLength(2)
   })
 })
@@ -116,10 +118,10 @@ describe.each(['en', 'zh'] as const)('bulk sheet without the affiliate program (
     expect(given.text).toContain('120,000') // from the paid pool
   })
 
-  it('offers both kinds in an affiliate org, and while promotion credits are left after leaving', () => {
+  it('offers the promotion cap in an affiliate org, and while promotion credits are left after leaving; grants stay paid only', () => {
     for (const data of [owner(), owner({ affiliateEnabled: false, promoPoolCredits: 300 })]) {
       expect(render(locale, sheet(data)).text).toMatch(promo)
-      expect(render(locale, grant(data)).text).toMatch(promo)
+      expect(render(locale, grant(data)).text).not.toMatch(promo)
     }
   })
 })

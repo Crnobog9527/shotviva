@@ -47,14 +47,13 @@ it('applies the org defaults to every member without a personal setting, new joi
   const { orgId, owner, members: [a, b] } = await org(2)
   await db.query('select org_set_promo_allowance($1,$2,100)', [owner, b]) // b's own setting
   expect(await call('org_set_default_allowances', owner, { paid: 200, promo: 500 })).toMatchObject({ applied: true, default_paid_allowance: 200, default_promo_allowance: 500 })
+  // 2056: promotion credits are a shared pool; the promotion allowance no longer hands anything out.
   await topup(orgId, owner, 5000)
-  expect((await seat(orgId, a!)).held_promo_credits).toBe(500)
-  expect((await seat(orgId, b!)).held_promo_credits).toBe(100) // personal overrides the default
+  expect((await seat(orgId, a!)).held_promo_credits).toBe(0)
+  expect((await seat(orgId, b!)).held_promo_credits).toBe(0)
+  expect((await pools(orgId)).promo).toBe(5000)
   const late = await createUser(db)
   await db.query('select org_join($1,(select invite_token from orgs where id=$2))', [late, orgId])
-  await db.query('select org_set_default_allowances($1,$2,$3)', [owner, { promo: 600 }, 'form:' + randomUUID()]) // the next hand-out run
-  expect((await seat(orgId, late)).held_promo_credits).toBe(600)
-  expect((await seat(orgId, a!)).held_promo_credits).toBe(600)
   // The paid default: the monthly top-up tops a + the owner + late up to 200 (b's paid is 0, so default too).
   await bank(orgId, 10000)
   const r = (await row(db, 'select org_monthly_topup($1) r', [m.current])).r

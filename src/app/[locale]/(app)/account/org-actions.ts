@@ -35,12 +35,12 @@ export async function setAllowanceAction(input: unknown) {
   return applied(await orgCommands.setAllowance(await deps(), input))
 }
 
-export async function allocatePromoAction(input: unknown) {
-  return orgCommands.allocatePromo(await deps(), input)
+export async function setPromoLimitAction(input: unknown) {
+  return applied(await orgCommands.setPromoLimit(await deps(), input))
 }
 
-export async function setPromoAllowanceAction(input: unknown) {
-  return applied(await orgCommands.setPromoAllowance(await deps(), input))
+export async function setDefaultPromoLimitAction(input: unknown) {
+  return applied(await orgCommands.setDefaultPromoLimit(await deps(), input))
 }
 
 export async function setDefaultsAction(input: unknown) {

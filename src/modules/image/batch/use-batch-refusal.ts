@@ -23,7 +23,7 @@ export function useBatchRefusal() {
 
   const message = (error: PreflightError | null): string | null => {
     if (!error || PAYWALL_CODES.has(error.code)) return null
-    return errors.has(error.code) ? errors(error.code, { tier: tiers(error.required_tier ?? 'pro') }) : errors('fallback')
+    return errors.has(error.code) ? errors(error.code, { tier: tiers(error.required_tier ?? 'pro'), remaining: String(error.remaining ?? 0) }) : errors('fallback')
   }
 
   return { handle, message }

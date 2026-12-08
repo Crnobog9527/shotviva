@@ -4,31 +4,13 @@ import { z } from 'zod'
 
 import { callRpc, type RpcClient } from '../billing/rpc'
 
-// The org's promotion pool (ARCHITECTURE §6.5 企业推广积分池, migrations 1890–1893): the channel
-// partner grants land here, the owner hands them to members' free pools, and they expire at the
+// The org's promotion pool (ARCHITECTURE §6.5 企业推广积分池, migrations 1890–1893, 2056): the channel
+// partner grants land here, members spend it directly (shared since 2056), and it expires at the
 // end of the UTC month. As in ./actions, `owner` / `caller` is the signed-in account from the
-// server session and requestId is the idempotency key.
+// server session.
 
 const uuid = z.uuid()
-// System keys (monthly top-ups, returns, promotion top-ups and expiries, partner grants) are reserved; the SQL refuses them too.
-const requestId = z.string().trim().min(1).max(200).refine((id) => !/^(org_(topup|return|promo_)|partner_promo)/.test(id))
-const amount = z.number().int().positive().max(1_000_000_000)
 const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-const promoMoved = z.object({ applied: z.boolean(), promo_pool_credits: z.number().int(), held_promo_credits: z.number().int().optional() })
-
-export type PromoMove = z.infer<typeof promoMoved>
-
-// A one-off grant of promotion credits from the promo pool to a member's free pool.
-export async function allocateOrgPromoCredits(client: RpcClient, owner: string, member: string, credits: number, id: string): Promise<PromoMove> {
-  const args = { p_owner: uuid.parse(owner), p_member: uuid.parse(member), p_amount: amount.parse(credits), p_request_id: requestId.parse(id) }
-  return callRpc(client, 'org_allocate_promo', args, promoMoved)
-}
-
-// A member's monthly promotion allowance; what this month still lacks is given at once.
-export async function setOrgPromoAllowance(client: RpcClient, owner: string, member: string, allowance: number): Promise<number> {
-  const args = { p_owner: uuid.parse(owner), p_member: uuid.parse(member), p_allowance: z.number().int().min(0).max(1_000_000_000).parse(allowance) }
-  return callRpc(client, 'org_set_promo_allowance', args, z.number().int())
-}
 
 const num = z.coerce.number()
 const poolMonth = z.object({

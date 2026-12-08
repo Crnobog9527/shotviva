@@ -7,6 +7,7 @@ import { AppError } from '@/core/errors'
 import { PAYMENT_KINDS, type PaymentKind } from '@/core/org'
 import { parseRefCode } from '@/core/org/ref-code'
 
+import { promoPeriod, readPromoUse } from './promo-use'
 import type { PaymentAccountRow, LedgerRow, LimitCaps, MemberRow, OrgAffiliate, OrgCustomer, OrgCustomerBonus, OrgCustomerCounts, OrgCustomerPage, OrgDetail, OrgListItem, OrgPackage, OrgRow } from './types'
 
 // Read side of the enterprise admin (ARCHITECTURE §6.5). The org tables have no client grant and
@@ -69,6 +70,8 @@ const memberSchema = z.object({
   monthly_allowance: z.number(),
   held_credits: z.number(),
   held_promo_credits: z.number(),
+  promo_limit: z.number().nullable().default(null),
+  promo_limit_custom: z.boolean().default(false),
   status: z.enum(['active', 'removed']),
   joined_at: z.string(),
 })
@@ -176,16 +179,17 @@ export async function loadOrgDetail(db: SupabaseClient, id: string): Promise<Org
   const found = ok(await db.from('orgs').select(ORG_FIELDS).eq('id', id).maybeSingle(), 'org')
   if (!found) return null
   const org = toOrg(orgSchema.parse(found))
-  const [ledgerRows, memberRows, memberCount, packages, caps, affiliate, bonusCount] = await Promise.all([
+  const [ledgerRows, memberRows, memberCount, packages, caps, affiliate, bonusCount, promoUse] = await Promise.all([
     db.from('org_credit_ledger').select('id,kind,delta,pool_after,member_user_id,package_id,amount_cny_fen,reference,note,actor,created_at')
       .eq('org_id', id).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(LEDGER_LIMIT),
-    db.from('org_members').select('user_id,role,monthly_allowance,held_credits,held_promo_credits,status,joined_at')
+    db.from('org_members').select('user_id,role,monthly_allowance,held_credits,held_promo_credits,promo_limit,promo_limit_custom,status,joined_at')
       .eq('org_id', id).order('status').order('joined_at').order('user_id').limit(MEMBER_LIMIT),
     db.from('org_members').select('user_id', { count: 'exact' }).eq('org_id', id).limit(1),
     listPackages(db),
     loadLimitCaps(db),
     loadOrgAffiliate(db, id),
     db.from('org_signup_bonuses').select('user_id', { count: 'exact' }).eq('org_id', id).limit(1),
+    readPromoUse(db, id, promoPeriod(org.promoExpiresAt, new Date())),
   ])
   const ledger = z.array(ledgerSchema).parse(ok(ledgerRows, 'ledger'))
   const members = z.array(memberSchema).parse(ok(memberRows, 'members'))
@@ -193,12 +197,16 @@ export async function loadOrgDetail(db: SupabaseClient, id: string): Promise<Org
   ok(bonusCount, 'signup bonuses')
   const accounts = await accountLabels(db, [org.ownerUserId, ...members.map((m) => m.user_id), ...ledger.flatMap((l) => [l.member_user_id, l.actor].filter((u): u is string => u !== null))])
   const packageNames = new Map(packages.map((p) => [p.id, p.name]))
+  const promoDefault = z.object({ default_promo_limit: z.number().nullable().default(null) }).nullable()
+    .parse(ok(await db.from('orgs').select('default_promo_limit').eq('id', id).maybeSingle(), 'promo default'))?.default_promo_limit ?? null
   return {
     org,
     ownerAccount: accounts.get(org.ownerUserId) ?? null,
     members: members.map((m): MemberRow => ({
       userId: m.user_id, account: accounts.get(m.user_id) ?? null, role: m.role, monthlyAllowance: m.monthly_allowance,
       heldCredits: m.held_credits, heldPromoCredits: m.held_promo_credits, status: m.status, joinedAt: m.joined_at,
+      promoLimit: m.promo_limit_custom ? m.promo_limit : promoDefault, promoLimitCustom: m.promo_limit_custom,
+      promoUsed: promoUse ? promoUse.get(m.user_id) ?? 0 : null,
     })),
     memberTotal: total,
     ledger: ledger.map((l): LedgerRow => ({

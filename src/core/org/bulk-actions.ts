@@ -15,11 +15,12 @@ const allowance = z.number().int().min(0).max(1_000_000_000)
 const allowanceValue = z.union([allowance, z.literal('default')]).optional()
 const members = z.array(uuid).min(1).max(200)
 
-export const bulkSetSchema = z.object({ members, paid: allowanceValue, promo: allowanceValue })
-  .refine((v) => v.paid !== undefined || v.promo !== undefined, { message: 'Nothing to set' })
-export const bulkGrantSchema = z.object({ members, kind: z.enum(['paid', 'promo']), each: z.number().int().positive().max(1_000_000_000) })
-export const defaultsSchema = z.object({ paid: allowance.optional(), promo: allowance.optional() })
-  .refine((v) => v.paid !== undefined || v.promo !== undefined, { message: 'Nothing to set' })
+// Paid only: promotion credits are a shared pool with a per-member cap since 2056 (promo-limit.ts),
+// so the promotion allowance, promotion grants and the promotion default are no longer sent.
+export const bulkSetSchema = z.object({ members, paid: allowanceValue })
+  .refine((v) => v.paid !== undefined, { message: 'Nothing to set' })
+export const bulkGrantSchema = z.object({ members, kind: z.literal('paid'), each: z.number().int().positive().max(1_000_000_000) })
+export const defaultsSchema = z.object({ paid: allowance })
 
 const defaults = z.object({ applied: z.boolean(), default_paid_allowance: z.number().int(), default_promo_allowance: z.number().int() })
 const bulkSet = z.object({ applied: z.boolean(), members: z.number().int() })

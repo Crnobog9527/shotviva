@@ -10,7 +10,8 @@ import type { JobBody } from './job-api'
 // leave the workspace, the job keeps going and lands in Photos). A batch (ARCHITECTURE §6.2
 // "批量上传的语义") is N of these, each its own job: 'queued' waits in this tab until the
 // scheduler has a free slot under the account's concurrency, then it is 'running'.
-export type JobFailure = { code: string; message: string; refunded: boolean | null; requiredTier?: MembershipTier }
+// remaining: ORG_PROMO_LIMIT's credits left this month of the member's promotion cap (2056).
+export type JobFailure = { code: string; message: string; refunded: boolean | null; requiredTier?: MembershipTier; remaining?: number }
 
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed'
 
@@ -54,7 +55,7 @@ export type TrackedJob = {
   previewUrl?: string
 }
 
-export type ErrorBodyLike = { code?: string; message?: string; refunded?: boolean; required_tier?: MembershipTier }
+export type ErrorBodyLike = { code?: string; message?: string; refunded?: boolean; required_tier?: MembershipTier; remaining?: number }
 
 const settled = (now: number) => ({ retryAt: undefined, settledAt: now })
 
@@ -67,6 +68,7 @@ export function applyView(job: TrackedJob, view: JobView, now = Date.now()): Tra
 export function applyError(job: TrackedJob, body: ErrorBodyLike, now = Date.now()): TrackedJob {
   const failure: JobFailure = { code: body.code ?? 'INTERNAL', message: body.message ?? '', refunded: body.refunded ?? null }
   if (body.required_tier) failure.requiredTier = body.required_tier
+  if (typeof body.remaining === 'number') failure.remaining = body.remaining
   return { ...job, ...settled(now), status: 'failed', failure }
 }
 
