@@ -32,6 +32,20 @@ export function wechatCapNote(channel: PaymentChannel, wechatPay: boolean, cents
   return { key: over ? "wechatCapOver" : "wechatCap", over }
 }
 
+// The order the method picker lists the page's methods in, and the one it opens on. zh pages lead
+// with the wallet line (支付宝 / 微信支付) and open on it (Owner 2026-12-08): mainland buyers who
+// tapped through the picker paid with the card listed first, which often failed. English pages keep
+// the catalog's order and open with nothing picked. The set itself stays catalog offeredMethods,
+// which checkout enforces; only the order and the starting pick change.
+export function listedMethods(methods: readonly CheckoutMethod[], locale: string): CheckoutMethod[] {
+  if (!locale.startsWith("zh")) return [...methods]
+  return [...methods.filter((m) => m === "alipay"), ...methods.filter((m) => m !== "alipay")]
+}
+
+export function preselectedMethod(methods: readonly CheckoutMethod[], locale: string): CheckoutMethod | null {
+  return locale.startsWith("zh") && methods.includes("alipay") ? "alipay" : null
+}
+
 // Inside WeChat's in-app browser no payment starts, whatever the method: Alipay's redirect is
 // blocked there, Waffo's cashier asks for another browser for WeChat Pay and cards alike (behind a
 // modal that cannot be closed), Stripe's WeChat Pay is a QR code the same phone cannot scan, and
