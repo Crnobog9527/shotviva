@@ -115,7 +115,7 @@ export async function listCheckoutAttempts(
 
 // One person's checkouts in the user dialog (2061, Owner 2026-12-08): the same rows and statuses as
 // the list above, newest first, admin accounts included, plus the 概览 summary. The dialog is about
-// that one person, so rows carry no identity read.
+// that one person, so rows carry no identity read, and Waffo is not asked for its orders (null).
 export const USER_CHECKOUT_ROWS = 20
 
 const userSchema = z.object({

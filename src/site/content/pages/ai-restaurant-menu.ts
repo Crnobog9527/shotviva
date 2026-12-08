@@ -60,7 +60,7 @@ function menuBills({ planFrom }: OfferFacts): CostBills {
 // The hero (Owner 2026-11-25: Western dishes on the English pages): the Rustic Board template's
 // own cover pair, a sirloin plate shot on the kitchen pass and the same plate on a wooden board.
 const steakPhone = caseImage('menu-steak-phone', 'Real phone photo: sliced sirloin steak with fries and asparagus on a white plate on a steel kitchen pass, plate stacks and squeeze bottles behind')
-const steakBoard = caseImage('menu-steak-board', 'Real example: the same sliced sirloin, fries and asparagus on the same white plate on a dark wooden board, warm side light, herbs and a fork beside it')
+const steakBoard = caseImage('menu-steak-board-v2', 'Real example: the same sliced sirloin, fries and asparagus on the same white plate on a dark wooden board, warm side light, herbs and a fork beside it')
 
 // One dish through three looks (Owner 2026-11-25: a three-star wagyu course on the English page).
 // The plate stays as served; the surface, the light and the service change.
