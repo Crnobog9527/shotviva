@@ -106,10 +106,13 @@ it('pays an org member’s promo cells from the promotion share at 1K and 2K, wh
   expect(await cell(staff, '1k', 'promo')).toMatchObject({ credit_pool: 'free', credits_cost: PRICE['1k'], org_id: orgId })
   expect(await cell(staff, '2k', 'free')).toMatchObject({ credit_pool: 'free', credits_cost: PRICE['2k'], org_id: orgId })
   expect(await seat(orgId, staff)).toMatchObject({ held_credits: 100, held_promo_credits: 70 })
-  // The share short: refused, never the paid share or the member's own 500 free credits.
+  // Since 2056 the share is the org's shared promotion pool; a monthly cap of 100 stops it here:
+  // refused, never the paid share or the member's own 500 free credits.
+  const owner = (await db.query('select owner_user_id from orgs where id=$1', [orgId])).rows[0].owner_user_id
+  await db.query('select org_set_promo_limit($1,$2,$3)', [owner, { members: [staff], limit: 100 }, randomUUID()])
   for (let i = 0; i < 3; i += 1) await cell(staff, '2k', 'promo')
   expect(await cell(staff, '1k', 'promo')).toMatchObject({ credit_pool: 'free' })
-  await refused(db, () => cell(staff, '1k', 'promo'), 'ORG_CREDITS_INSUFFICIENT')
+  await refused(db, () => cell(staff, '1k', 'promo'), 'ORG_PROMO_LIMIT')
   expect(await seat(orgId, staff)).toMatchObject({ held_credits: 100, held_promo_credits: 0 })
 })
 

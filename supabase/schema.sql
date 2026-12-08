@@ -4421,12 +4421,14 @@ CREATE TABLE IF NOT EXISTS "public"."orgs" (
     "promo_expires_at" timestamp with time zone,
     "default_paid_allowance" integer DEFAULT 0 NOT NULL,
     "default_promo_allowance" integer DEFAULT 0 NOT NULL,
+    "default_promo_limit" integer,
     CONSTRAINT "orgs_admin_note_check" CHECK (("length"("admin_note") <= 2000)),
     CONSTRAINT "orgs_affiliate_levels_check" CHECK (("affiliate_levels" = ANY (ARRAY[1, 2]))),
     CONSTRAINT "orgs_batch_max_check" CHECK (("batch_max" >= 1)),
     CONSTRAINT "orgs_concurrency_check" CHECK (("concurrency" >= 1)),
     CONSTRAINT "orgs_default_paid_allowance_check" CHECK ((("default_paid_allowance" >= 0) AND ("default_paid_allowance" <= 1000000000))),
     CONSTRAINT "orgs_default_promo_allowance_check" CHECK ((("default_promo_allowance" >= 0) AND ("default_promo_allowance" <= 1000000000))),
+    CONSTRAINT "orgs_default_promo_limit_check" CHECK ((("default_promo_limit" >= 0) AND ("default_promo_limit" <= 1000000000))),
     CONSTRAINT "orgs_invite_token_check" CHECK (("invite_token" ~ '^[0-9a-f]{32}$'::"text")),
     CONSTRAINT "orgs_multi_template_max_check" CHECK (("multi_template_max" >= 0)),
     CONSTRAINT "orgs_name_check" CHECK ((("length"(TRIM(BOTH FROM "name")) >= 1) AND ("length"(TRIM(BOTH FROM "name")) <= 120))),
@@ -4789,6 +4791,24 @@ $$;
 ALTER FUNCTION "public"."_org_lock_owned"("p_owner" "uuid", "p_allow_suspended" boolean) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."_org_lock_seat"("p_user" "uuid") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare v_org uuid;
+begin
+  select m.org_id into v_org from public.org_members m where m.user_id = p_user and m.status = 'active';
+  if v_org is null then return null; end if;
+  perform 1 from public.orgs where id = v_org for no key update;
+  perform public._org_settle_returns(v_org);
+  return v_org;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."_org_lock_seat"("p_user" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."_org_member_rejoin_reset"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -4799,6 +4819,8 @@ begin
     new.held_promo_credits := 0;
     new.paid_allowance_custom := null;
     new.promo_allowance_custom := null;
+    new.promo_limit := null;
+    new.promo_limit_custom := false;
   end if;
   return new;
 end;
@@ -4876,6 +4898,57 @@ $$;
 
 
 ALTER FUNCTION "public"."_org_payment_request"("p_prefix" "text", "p_ref" "text") OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."profiles" (
+    "id" "uuid" NOT NULL,
+    "role" "text" DEFAULT 'user'::"text" NOT NULL,
+    "credits" integer DEFAULT 0 NOT NULL,
+    "paid_until" timestamp with time zone,
+    "signup_ip" "inet",
+    "banned_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "free_credits" integer DEFAULT 0 NOT NULL,
+    "code_redeem_attempts" timestamp with time zone[] DEFAULT '{}'::timestamp with time zone[] NOT NULL,
+    "referred_by" "uuid",
+    "referred_at" timestamp with time zone,
+    "referred_source" "text",
+    "signup_gift_refusal" "text",
+    "referred_member" "uuid",
+    "referred_via" "uuid",
+    "org_pool_choice" "text",
+    CONSTRAINT "profiles_credits_check" CHECK (("credits" >= 0)),
+    CONSTRAINT "profiles_free_credits_check" CHECK (("free_credits" >= 0)),
+    CONSTRAINT "profiles_org_pool_choice_check" CHECK (("org_pool_choice" = ANY (ARRAY['paid'::"text", 'promo'::"text"]))),
+    CONSTRAINT "profiles_referred_source_check" CHECK (("referred_source" = ANY (ARRAY['signup'::"text", 'first_checkout'::"text", 'admin'::"text", 'org_l1'::"text", 'org_l2'::"text"]))),
+    CONSTRAINT "profiles_role_check" CHECK (("role" = ANY (ARRAY['user'::"text", 'admin'::"text"]))),
+    CONSTRAINT "profiles_signup_gift_refusal_check" CHECK (("signup_gift_refusal" = ANY (ARRAY['same_ip'::"text", 'same_ip_pending'::"text", 'daily_cap'::"text", 'paused'::"text", 'staff'::"text"])))
+);
+
+
+ALTER TABLE "public"."profiles" OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_org_promo_cover"("p_profile" "public"."profiles", "p_cost" integer, "p_debit_key" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare r record;
+begin
+  select * into r from public._org_seat_promo(p_profile);
+  if not found then return; end if;
+  -- Normally already held since _org_lock_seat; taken here too for a seat that joined meanwhile.
+  perform 1 from public.orgs where id = r.org_id for no key update;
+  select * into r from public._org_seat_promo(p_profile);
+  if r.usable < p_cost then perform public._org_promo_short(r.whole, r.cap_left, p_cost); end if;
+  if r.share < p_cost then
+    perform public._org_allocate_promo(r.org_id, p_profile.id, (p_cost - r.share)::integer, 'org_promo_draw:' || p_debit_key, null);
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."_org_promo_cover"("p_profile" "public"."profiles", "p_cost" integer, "p_debit_key" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."_org_promo_expire_due"("p_org" "uuid") RETURNS bigint
@@ -4956,16 +5029,18 @@ begin
      where debit_key = regexp_replace(new.idempotency_key, ':[^:]+$', ':reserve') and user_id = new.user_id for update;
     if not found or d.restored >= d.drawn then return new; end if;
     back := least(new.delta, d.drawn - d.restored);
+    -- The member's month usage comes back whatever happens to the credits (the cap, 2056).
     update public.org_promo_draws set restored = restored + back where debit_key = d.debit_key;
     -- Only while that month is still the org's live promotion month; otherwise it has expired.
-    if d.period is distinct from (select case when o2.promo_expires_at > now() then public._utc_period(o2.promo_expires_at - interval '1 second') end
-                                    from public.orgs o2 where o2.id = d.org_id) then
+    select * into o from public.orgs where id = d.org_id;
+    if d.period is distinct from (case when o.promo_expires_at > now() then public._utc_period(o.promo_expires_at - interval '1 second') end) then
       perform public._apply_credit_change(new.user_id, 'free', 'org_promo_expire', -back,
         'org promotion credits expired ' || d.period, 'org_promo_return:' || new.idempotency_key);
       return new;
     end if;
     select * into m from public.org_members where org_id = d.org_id and user_id = d.user_id and status = 'active' for update;
-    if not found then
+    -- The member left, or (2056) the pool is shared: back to the org's promotion pool.
+    if not found or o.status = 'active' then
       perform public._apply_credit_change(new.user_id, 'free', 'org_promo_reclaim', -back, 'org:' || d.org_id::text,
         'org_promo_return:' || new.idempotency_key);
       insert into public.org_pool_returns(refund_key, org_id, user_id, credits, pool, period)
@@ -5005,43 +5080,48 @@ $$;
 ALTER FUNCTION "public"."_org_promo_grant"("p_org" "uuid", "p_credits" integer, "p_expires" timestamp with time zone, "p_request" "text", "p_note" "text", "p_actor" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."_org_promo_limit_input"("p_input" "jsonb", "p_allow_default" boolean) RETURNS "jsonb"
+    LANGUAGE "plpgsql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $_$
+declare v jsonb;
+begin
+  if jsonb_typeof(p_input) is distinct from 'object' or not p_input ? 'limit' then raise exception 'INVALID_INPUT'; end if;
+  v := p_input->'limit';
+  if v = 'null'::jsonb or (p_allow_default and v = '"default"'::jsonb) then return v; end if;
+  if jsonb_typeof(v) <> 'number' or (v #>> '{}') !~ '^[0-9]{1,10}$' or (v #>> '{}')::bigint > 1000000000 then
+    raise exception 'INVALID_INPUT';
+  end if;
+  return v;
+end;
+$_$;
+
+
+ALTER FUNCTION "public"."_org_promo_limit_input"("p_input" "jsonb", "p_allow_default" boolean) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_org_promo_short"("p_whole" bigint, "p_cap_left" bigint, "p_cost" integer) RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  if p_whole >= p_cost and p_cap_left is not null then
+    raise exception 'ORG_PROMO_LIMIT' using detail = p_cap_left::text;
+  end if;
+  raise exception 'ORG_CREDITS_INSUFFICIENT';
+end;
+$$;
+
+
+ALTER FUNCTION "public"."_org_promo_short"("p_whole" bigint, "p_cap_left" bigint, "p_cost" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."_org_promo_topup"("p_org" "uuid") RETURNS bigint
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
-declare
-  o public.orgs;
-  m record;
-  v_period text := public._utc_period(now());
-  v_give integer;
-  v_total bigint := 0;
 begin
-  select * into o from public.orgs where id = p_org;
-  if o.status <> 'active' or o.promo_expires_at is null or o.promo_expires_at <= now() then return 0; end if;
-  for m in
-    select x.user_id, x.allowance, x.granted from (
-      select mm.user_id, mm.joined_at, coalesce(t.granted, 0) as granted,
-             public._org_allowance(mm.promo_allowance_custom, mm.promo_allowance, o.default_promo_allowance) as allowance
-        from public.org_members mm
-        left join public.org_member_promo_topups t on t.org_id = mm.org_id and t.user_id = mm.user_id and t.period = v_period
-       where mm.org_id = o.id and mm.status = 'active'
-    ) x
-     where x.allowance > x.granted
-     order by x.joined_at, x.user_id
-  loop
-    select promo_pool_credits into o.promo_pool_credits from public.orgs where id = o.id;
-    v_give := least(m.allowance - m.granted, o.promo_pool_credits)::integer;
-    if v_give > 0 then
-      perform public._org_allocate_promo(o.id, m.user_id, v_give,
-        'org_promo_topup:' || v_period || ':' || o.id::text || ':' || m.user_id::text || ':' || m.granted, null);
-      v_total := v_total + v_give;
-    end if;
-    insert into public.org_member_promo_topups as t(org_id, user_id, period, granted, short)
-      values (o.id, m.user_id, v_period, m.granted + v_give, m.allowance - m.granted - v_give)
-    on conflict (org_id, user_id, period) do update
-      set granted = t.granted + v_give, short = greatest(0, m.allowance - t.granted - v_give), updated_at = now();
-  end loop;
-  return v_total;
+  return 0;
 end;
 $$;
 
@@ -5200,33 +5280,30 @@ $$;
 ALTER FUNCTION "public"."_org_require_admin"("p_actor" "uuid") OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."profiles" (
-    "id" "uuid" NOT NULL,
-    "role" "text" DEFAULT 'user'::"text" NOT NULL,
-    "credits" integer DEFAULT 0 NOT NULL,
-    "paid_until" timestamp with time zone,
-    "signup_ip" "inet",
-    "banned_at" timestamp with time zone,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "free_credits" integer DEFAULT 0 NOT NULL,
-    "code_redeem_attempts" timestamp with time zone[] DEFAULT '{}'::timestamp with time zone[] NOT NULL,
-    "referred_by" "uuid",
-    "referred_at" timestamp with time zone,
-    "referred_source" "text",
-    "signup_gift_refusal" "text",
-    "referred_member" "uuid",
-    "referred_via" "uuid",
-    "org_pool_choice" "text",
-    CONSTRAINT "profiles_credits_check" CHECK (("credits" >= 0)),
-    CONSTRAINT "profiles_free_credits_check" CHECK (("free_credits" >= 0)),
-    CONSTRAINT "profiles_org_pool_choice_check" CHECK (("org_pool_choice" = ANY (ARRAY['paid'::"text", 'promo'::"text"]))),
-    CONSTRAINT "profiles_referred_source_check" CHECK (("referred_source" = ANY (ARRAY['signup'::"text", 'first_checkout'::"text", 'admin'::"text", 'org_l1'::"text", 'org_l2'::"text"]))),
-    CONSTRAINT "profiles_role_check" CHECK (("role" = ANY (ARRAY['user'::"text", 'admin'::"text"]))),
-    CONSTRAINT "profiles_signup_gift_refusal_check" CHECK (("signup_gift_refusal" = ANY (ARRAY['same_ip'::"text", 'same_ip_pending'::"text", 'daily_cap'::"text", 'paused'::"text", 'staff'::"text"])))
-);
+CREATE OR REPLACE FUNCTION "public"."_org_seat_promo"("p_profile" "public"."profiles") RETURNS TABLE("org_id" "uuid", "share" bigint, "pool" bigint, "whole" bigint, "cap_left" bigint, "usable" bigint, "cap" integer, "used" bigint)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select x.org_id, x.share, x.pool, x.share + x.pool,
+         case when x.cap is null then null else greatest(x.cap - x.used, 0) end,
+         case when x.cap is null then x.share + x.pool else least(x.share + x.pool, greatest(x.cap - x.used, 0)) end,
+         x.cap, x.used
+    from (
+      select o.id as org_id,
+             case when o.promo_expires_at > now() then least(m.held_promo_credits, p_profile.free_credits) else 0 end::bigint as share,
+             case when o.promo_expires_at > now() then o.promo_pool_credits else 0 end::bigint as pool,
+             case when m.promo_limit_custom then m.promo_limit else o.default_promo_limit end as cap,
+             -- The promotion month the draws are recorded under (_org_promo_follows_ledger).
+             coalesce((select sum(d.drawn - d.restored) from public.org_promo_draws d
+                        where d.org_id = o.id and d.user_id = m.user_id
+                          and d.period = public._utc_period(coalesce(o.promo_expires_at - interval '1 second', now()))), 0)::bigint as used
+        from public.org_members m join public.orgs o on o.id = m.org_id
+       where m.user_id = p_profile.id and m.status = 'active' and o.status = 'active'
+    ) x
+$$;
 
 
-ALTER TABLE "public"."profiles" OWNER TO "postgres";
+ALTER FUNCTION "public"."_org_seat_promo"("p_profile" "public"."profiles") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."_org_seat_shares"("p_profile" "public"."profiles") RETURNS TABLE("active_org" boolean, "org_paid" integer, "org_promo" integer, "own_paid" integer, "own_free" integer)
@@ -5286,7 +5363,9 @@ begin
       update public.orgs set promo_pool_credits = promo_pool_credits + r.credits, updated_at = now() where id = p_org
       returning promo_pool_credits into v_after;
       insert into public.org_credit_ledger(org_id, kind, delta, pool_after, member_user_id, request_id, note)
-        values (p_org, 'promo_reclaim', r.credits, v_after, r.user_id, 'org_return:' || r.refund_key, 'refunded after the member left');
+        values (p_org, 'promo_reclaim', r.credits, v_after, r.user_id, 'org_return:' || r.refund_key,
+          case when exists (select from public.org_members m where m.org_id = p_org and m.user_id = r.user_id and m.status = 'active')
+            then 'refunded generation back to the shared pool' else 'refunded after the member left' end);
     else
       update public.orgs set pool_credits = pool_credits + r.credits, updated_at = now() where id = p_org returning pool_credits into v_after;
       insert into public.org_credit_ledger(org_id, kind, delta, pool_after, member_user_id, request_id, note)
@@ -6468,6 +6547,7 @@ CREATE OR REPLACE FUNCTION "public"."_reserve_pool"("p_profile" "public"."profil
     AS $$
 declare
   s record;
+  r record;
   v_pool text;
 begin
   if p_choice is not null and p_choice not in ('paid', 'promo') then
@@ -6488,9 +6568,10 @@ begin
     if s.own_free >= p_cost then return 'free'; end if;
     raise exception 'CREDITS_INSUFFICIENT';
   end if;
-  if p_choice is not null and p_source = 'web' and s.org_paid > 0 and s.org_promo > 0 then
+  select * into r from public._org_seat_promo(p_profile);
+  if p_choice is not null and p_source = 'web' and s.org_paid > 0 and r.usable > 0 then
     v_pool := case p_choice when 'paid' then 'paid' else 'free' end;
-    if (case when v_pool = 'paid' then s.org_paid else s.org_promo end) < p_cost then
+    if (case when v_pool = 'paid' then s.org_paid else r.usable end) < p_cost then
       raise exception 'POOL_CHOICE_INSUFFICIENT';
     end if;
     if p_profile.org_pool_choice is distinct from p_choice then
@@ -6499,8 +6580,8 @@ begin
     return v_pool;
   end if;
   if s.org_paid >= p_cost then return 'paid'; end if;
-  if s.org_promo >= p_cost then return 'free'; end if;
-  raise exception 'ORG_CREDITS_INSUFFICIENT';
+  if r.usable >= p_cost then return 'free'; end if;
+  perform public._org_promo_short(r.whole, r.cap_left, p_cost);
 end;
 $$;
 
@@ -6515,6 +6596,7 @@ CREATE OR REPLACE FUNCTION "public"."_reserve_pool_for_tier"("p_profile" "public
 declare
   v_pool text;
   s record;
+  r record;
 begin
   if p_source <> 'web' then
     return public._reserve_pool(p_profile, p_cost, p_source, p_choice);
@@ -6537,8 +6619,13 @@ begin
     if (case when v_pool = 'paid' then greatest(s.org_paid, s.own_paid) else greatest(s.org_promo, s.own_free) end) >= p_cost then return v_pool; end if;
     raise exception 'CREDITS_INSUFFICIENT';
   end if;
-  if (case when v_pool = 'paid' then s.org_paid else s.org_promo end) >= p_cost then return v_pool; end if;
-  raise exception 'ORG_CREDITS_INSUFFICIENT';
+  if v_pool = 'paid' then
+    if s.org_paid >= p_cost then return v_pool; end if;
+    raise exception 'ORG_CREDITS_INSUFFICIENT';
+  end if;
+  select * into r from public._org_seat_promo(p_profile);
+  if r.usable >= p_cost then return v_pool; end if;
+  perform public._org_promo_short(r.whole, r.cap_left, p_cost);
 end;
 $$;
 
@@ -18166,6 +18253,37 @@ $_$;
 ALTER FUNCTION "public"."org_member_promo_stats"("p_caller" "uuid", "p_org_id" "uuid", "p_period" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."org_member_promo_usage"("p_caller" "uuid", "p_org_id" "uuid") RETURNS TABLE("member_user_id" "uuid", "promo_limit" integer, "is_custom" boolean, "used" bigint)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  o public.orgs;
+  v_period text;
+begin
+  select * into o from public.orgs where id = p_org_id;
+  if not found then raise exception 'NOT_ORG_MEMBER'; end if;
+  if o.owner_user_id is distinct from p_caller and not exists(
+    select from public.org_members m where m.org_id = p_org_id and m.user_id = p_caller and m.status = 'active'
+  ) then raise exception 'NOT_ORG_MEMBER'; end if;
+  v_period := public._utc_period(coalesce(case when o.promo_expires_at > now() then o.promo_expires_at - interval '1 second' end, now()));
+  return query
+  select m.user_id,
+         case when m.promo_limit_custom then m.promo_limit else o.default_promo_limit end,
+         m.promo_limit_custom,
+         coalesce((select sum(d.drawn - d.restored) from public.org_promo_draws d
+                    where d.org_id = p_org_id and d.user_id = m.user_id and d.period = v_period), 0)::bigint
+    from public.org_members m
+   where m.org_id = p_org_id and m.status = 'active' and (o.owner_user_id = p_caller or m.user_id = p_caller)
+   order by m.joined_at, m.user_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."org_member_promo_usage"("p_caller" "uuid", "p_org_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."org_member_stats"("p_caller" "uuid", "p_org_id" "uuid", "p_period" "text") RETURNS TABLE("member_user_id" "uuid", "member_role" "text", "member_status" "text", "allocated" bigint, "used" bigint, "l1_signups" integer, "l1_paying" integer, "l1_paid_cents" bigint, "l2_signups" integer, "l2_paying" integer, "l2_paid_cents" bigint)
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -18722,6 +18840,19 @@ $$;
 ALTER FUNCTION "public"."org_rotate_invite"("p_owner" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."org_seat_promo"("p_user" "uuid") RETURNS TABLE("usable" bigint, "available" bigint, "promo_limit" integer, "cap_left" bigint, "used" bigint)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select r.usable, r.whole, r.cap, r.cap_left, r.used
+    from public.profiles p cross join lateral public._org_seat_promo(p) r
+   where p.id = p_user
+$$;
+
+
+ALTER FUNCTION "public"."org_seat_promo"("p_user" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."org_set_allowance"("p_owner" "uuid", "p_member" "uuid", "p_allowance" integer) RETURNS integer
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -18772,6 +18903,31 @@ $$;
 ALTER FUNCTION "public"."org_set_default_allowances"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."org_set_default_promo_limit"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  o public.orgs;
+  v_limit jsonb;
+begin
+  v_limit := public._org_promo_limit_input(p_input, false);
+  o := public._org_lock_owned(p_owner, false);
+  if public._org_bulk_replayed(p_request_id, o.id, 'set_default_promo_limit') then
+    return jsonb_build_object('applied', false, 'default_promo_limit', o.default_promo_limit);
+  end if;
+  update public.orgs set default_promo_limit = (v_limit #>> '{}')::integer, updated_at = now()
+   where id = o.id returning * into o;
+  insert into public.org_bulk_actions(request_id, org_id, actor, action, members, payload)
+    values (p_request_id, o.id, p_owner, 'set_default_promo_limit', 0, jsonb_build_object('limit', v_limit));
+  return jsonb_build_object('applied', true, 'default_promo_limit', o.default_promo_limit);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."org_set_default_promo_limit"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."org_set_promo_allowance"("p_owner" "uuid", "p_member" "uuid", "p_allowance" integer) RETURNS integer
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -18792,6 +18948,36 @@ $$;
 
 
 ALTER FUNCTION "public"."org_set_promo_allowance"("p_owner" "uuid", "p_member" "uuid", "p_allowance" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."org_set_promo_limit"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  o public.orgs;
+  v_limit jsonb;
+  v_ids uuid[];
+begin
+  v_limit := public._org_promo_limit_input(p_input, true);
+  o := public._org_lock_owned(p_owner, false);
+  if public._org_bulk_replayed(p_request_id, o.id, 'set_promo_limit') then
+    return jsonb_build_object('applied', false, 'members', 0);
+  end if;
+  v_ids := public._org_bulk_members(o.id, p_input->'members');
+  update public.org_members m set
+      promo_limit = case when v_limit = '"default"'::jsonb or v_limit = 'null'::jsonb then null else (v_limit #>> '{}')::integer end,
+      promo_limit_custom = v_limit <> '"default"'::jsonb
+   where m.org_id = o.id and m.user_id = any(v_ids);
+  insert into public.org_bulk_actions(request_id, org_id, actor, action, members, payload)
+    values (p_request_id, o.id, p_owner, 'set_promo_limit', cardinality(v_ids),
+      jsonb_build_object('members', to_jsonb(v_ids), 'limit', v_limit));
+  return jsonb_build_object('applied', true, 'members', cardinality(v_ids));
+end;
+$$;
+
+
+ALTER FUNCTION "public"."org_set_promo_limit"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."own_photo_categories"("p_user" "uuid") RETURNS TABLE("category_key" "text", "name_en" "text", "name_zh" "text", "sort_order" integer, "is_system" boolean, "works" integer, "watermarked" integer)
@@ -20706,6 +20892,9 @@ begin
     raise exception 'INVALID_INPUT' using detail = 'an edit runs on the edit template with a parent job';
   end if;
 
+  -- 2056: an org seat's org first (org -> profile), so the shared promotion pool and the
+  -- member's cap are checked and spent one reserve at a time per org.
+  perform public._org_lock_seat(p_user_id);
   -- Lock the profile first so concurrent reserves for one user run one at a time: the pool
   -- choice below always sees the balances the previous reserve left.
   select * into v_profile from public.profiles where id = p_user_id for update;
@@ -20770,6 +20959,9 @@ begin
   v_pool := case when p_template_id = 'edit'
     then public._reserve_pool(v_profile, v_cost, p_source, p_inputs->>'pool_choice')
     else public._reserve_pool_for_tier(v_profile, v_cost, p_source, p_inputs->>'pool_choice', v_resolution) end;
+  if v_pool = 'free' then
+    perform public._org_promo_cover(v_profile, v_cost, 'job:' || p_job_id::text || ':reserve');
+  end if;
 
   perform public._apply_credit_change(
     p_user_id, v_pool, 'reserve', -v_cost, 'generation reserve',
@@ -21533,6 +21725,7 @@ declare
   v_pool text;
   v_id bigint;
 begin
+  perform public._org_lock_seat(p_user_id);
   select * into v_profile from public.profiles where id = p_user_id for update;
   if not found then raise exception 'PROFILE_NOT_FOUND'; end if;
   if v_profile.banned_at is not null then raise exception 'USER_BANNED'; end if;
@@ -21553,6 +21746,9 @@ begin
   values (p_user_id, 'photo', 0, 'pending', p_provider, v_price, v_pool)
   returning id into v_id;
 
+  if v_pool = 'free' then
+    perform public._org_promo_cover(v_profile, v_price, 'poster_photo:' || v_id::text || ':reserve');
+  end if;
   perform public._apply_credit_change(p_user_id, v_pool, 'reserve', -v_price, 'poster photo',
     'poster_photo:' || v_id::text || ':reserve');
   return query select v_id, v_price;
@@ -24287,7 +24483,7 @@ CREATE TABLE IF NOT EXISTS "public"."org_bulk_actions" (
     "total" bigint DEFAULT 0 NOT NULL,
     "payload" "jsonb" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "org_bulk_actions_action_check" CHECK (("action" = ANY (ARRAY['set_allowance'::"text", 'grant'::"text", 'set_defaults'::"text"]))),
+    CONSTRAINT "org_bulk_actions_action_check" CHECK (("action" = ANY (ARRAY['set_allowance'::"text", 'grant'::"text", 'set_defaults'::"text", 'set_promo_limit'::"text", 'set_default_promo_limit'::"text"]))),
     CONSTRAINT "org_bulk_actions_members_check" CHECK (("members" >= 0)),
     CONSTRAINT "org_bulk_actions_request_id_check" CHECK ((("length"("request_id") >= 1) AND ("length"("request_id") <= 200))),
     CONSTRAINT "org_bulk_actions_total_check" CHECK (("total" >= 0))
@@ -24395,10 +24591,13 @@ CREATE TABLE IF NOT EXISTS "public"."org_members" (
     "held_promo_credits" integer DEFAULT 0 NOT NULL,
     "paid_allowance_custom" boolean,
     "promo_allowance_custom" boolean,
+    "promo_limit" integer,
+    "promo_limit_custom" boolean DEFAULT false NOT NULL,
     CONSTRAINT "org_members_held_credits_check" CHECK (("held_credits" >= 0)),
     CONSTRAINT "org_members_held_promo_credits_check" CHECK (("held_promo_credits" >= 0)),
     CONSTRAINT "org_members_monthly_allowance_check" CHECK ((("monthly_allowance" >= 0) AND ("monthly_allowance" <= 1000000000))),
     CONSTRAINT "org_members_promo_allowance_check" CHECK ((("promo_allowance" >= 0) AND ("promo_allowance" <= 1000000000))),
+    CONSTRAINT "org_members_promo_limit_check" CHECK ((("promo_limit" >= 0) AND ("promo_limit" <= 1000000000))),
     CONSTRAINT "org_members_removed_at" CHECK ((("status" = 'removed'::"text") = ("removed_at" IS NOT NULL))),
     CONSTRAINT "org_members_role_check" CHECK (("role" = ANY (ARRAY['owner'::"text", 'member'::"text"]))),
     CONSTRAINT "org_members_status_check" CHECK (("status" = ANY (ARRAY['active'::"text", 'removed'::"text"])))
@@ -26875,6 +27074,10 @@ CREATE INDEX "org_members_org_active_idx" ON "public"."org_members" USING "btree
 
 
 CREATE INDEX "org_pool_returns_open_idx" ON "public"."org_pool_returns" USING "btree" ("org_id") WHERE ("settled_at" IS NULL);
+
+
+
+CREATE INDEX "org_promo_draws_member_period_idx" ON "public"."org_promo_draws" USING "btree" ("org_id", "user_id", "period");
 
 
 
@@ -30230,6 +30433,10 @@ REVOKE ALL ON FUNCTION "public"."_org_lock_owned"("p_owner" "uuid", "p_allow_sus
 
 
 
+REVOKE ALL ON FUNCTION "public"."_org_lock_seat"("p_user" "uuid") FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "public"."_org_member_rejoin_reset"() FROM PUBLIC;
 
 
@@ -30250,6 +30457,19 @@ REVOKE ALL ON FUNCTION "public"."_org_payment_request"("p_prefix" "text", "p_ref
 
 
 
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."profiles" TO "service_role";
+GRANT SELECT ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT UPDATE("signup_ip") ON TABLE "public"."profiles" TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."_org_promo_cover"("p_profile" "public"."profiles", "p_cost" integer, "p_debit_key" "text") FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "public"."_org_promo_expire_due"("p_org" "uuid") FROM PUBLIC;
 
 
@@ -30259,6 +30479,14 @@ REVOKE ALL ON FUNCTION "public"."_org_promo_follows_ledger"() FROM PUBLIC;
 
 
 REVOKE ALL ON FUNCTION "public"."_org_promo_grant"("p_org" "uuid", "p_credits" integer, "p_expires" timestamp with time zone, "p_request" "text", "p_note" "text", "p_actor" "uuid") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "public"."_org_promo_limit_input"("p_input" "jsonb", "p_allow_default" boolean) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "public"."_org_promo_short"("p_whole" bigint, "p_cap_left" bigint, "p_cost" integer) FROM PUBLIC;
 
 
 
@@ -30290,12 +30518,7 @@ REVOKE ALL ON FUNCTION "public"."_org_require_admin"("p_actor" "uuid") FROM PUBL
 
 
 
-GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."profiles" TO "service_role";
-GRANT SELECT ON TABLE "public"."profiles" TO "authenticated";
-
-
-
-GRANT UPDATE("signup_ip") ON TABLE "public"."profiles" TO "service_role";
+REVOKE ALL ON FUNCTION "public"."_org_seat_promo"("p_profile" "public"."profiles") FROM PUBLIC;
 
 
 
@@ -32036,6 +32259,11 @@ GRANT ALL ON FUNCTION "public"."org_member_promo_stats"("p_caller" "uuid", "p_or
 
 
 
+REVOKE ALL ON FUNCTION "public"."org_member_promo_usage"("p_caller" "uuid", "p_org_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."org_member_promo_usage"("p_caller" "uuid", "p_org_id" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."org_member_stats"("p_caller" "uuid", "p_org_id" "uuid", "p_period" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."org_member_stats"("p_caller" "uuid", "p_org_id" "uuid", "p_period" "text") TO "service_role";
 
@@ -32126,6 +32354,11 @@ GRANT ALL ON FUNCTION "public"."org_rotate_invite"("p_owner" "uuid") TO "service
 
 
 
+REVOKE ALL ON FUNCTION "public"."org_seat_promo"("p_user" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."org_seat_promo"("p_user" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."org_set_allowance"("p_owner" "uuid", "p_member" "uuid", "p_allowance" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."org_set_allowance"("p_owner" "uuid", "p_member" "uuid", "p_allowance" integer) TO "service_role";
 
@@ -32136,8 +32369,18 @@ GRANT ALL ON FUNCTION "public"."org_set_default_allowances"("p_owner" "uuid", "p
 
 
 
+REVOKE ALL ON FUNCTION "public"."org_set_default_promo_limit"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."org_set_default_promo_limit"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."org_set_promo_allowance"("p_owner" "uuid", "p_member" "uuid", "p_allowance" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."org_set_promo_allowance"("p_owner" "uuid", "p_member" "uuid", "p_allowance" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."org_set_promo_limit"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."org_set_promo_limit"("p_owner" "uuid", "p_input" "jsonb", "p_request_id" "text") TO "service_role";
 
 
 

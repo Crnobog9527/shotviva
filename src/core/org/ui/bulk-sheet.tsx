@@ -6,7 +6,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { Button } from '@/core/ui/button'
 import { ResponsiveSheet } from '@/core/ui/responsive-sheet'
 
-import type { OwnerConsole } from '../console/types'
+import type { ConsoleResult, OwnerConsole } from '../console/types'
 import type { OwnerActions } from './actions'
 import { blankAllowance, blankGrant, draftFor, membersKey, type AllowanceDraft, type GrantDraft, type Setting } from './bulk-drafts'
 import { newRequestId, useKeptState } from './kept-state'
@@ -15,18 +15,17 @@ import { orgShowsPromo } from './promo-visibility'
 import { useConsoleAction } from './use-console-action'
 
 // The amounts for a bulk action on the selected members (ARCHITECTURE §6.5 「默认额度与批量」): set
-// the monthly allowance of either or both kinds (a number or "use default"), or give everyone the
-// same one-off amount of one kind. One confirm shows what it takes from the pool; the request id
-// stays until it succeeds, so a double click or a retry is one action.
+// the paid monthly allowance and/or the monthly promotion cap (a number, "use default", or for the
+// cap "no cap"), or give everyone the same one-off amount of paid credits (promotion credits are a
+// shared pool: nothing to hand out). One confirm; the request id stays until it succeeds, so a
+// double click or a retry is one action.
 type Props = { open: boolean; onOpenChange(open: boolean): void; members: string[]; data: OwnerConsole; actions: OwnerActions; onDone(): void }
 
 const digits = (raw: string) => raw.replace(/\D/g, '').slice(0, 10)
-const allowanceOf = (s: Setting) => (s.mode === 'keep' ? undefined : s.mode === 'default' ? ('default' as const) : Number(s.value))
-const poolOf = (kind: 'paid' | 'promo', paid: number, promo: number) => (kind === 'paid' ? paid : promo)
+const allowanceOf = (s: Setting) => (s.mode === 'default' ? ('default' as const) : Number(s.value))
+const limitOf = (s: Setting) => (s.mode === 'default' ? ('default' as const) : s.mode === 'none' ? null : Number(s.value))
 // The pool to show (the fresh read once there is one) and whether that read says it is short.
 const poolView = (fresh: number | null, page: number, total: number) => ({ pool: fresh ?? page, short: fresh !== null && total > fresh })
-// Without promotion credits the grant is paid only, whatever the draft says.
-const grantKind = (promoShown: boolean, kind: GrantDraft['kind']) => (promoShown ? kind : 'paid')
 const settingValid = (s: Setting) => s.mode !== 'set' || (s.value !== '' && Number.isInteger(Number(s.value)))
 
 export function BulkSheet({ open, onOpenChange, members, data, actions, onDone }: Props) {
@@ -48,13 +47,16 @@ export function BulkSheet({ open, onOpenChange, members, data, actions, onDone }
   )
 }
 
-function SettingField({ label, value, onChange }: { label: string; value: Setting; onChange(next: Setting): void }) {
+const PAID_MODES = ['keep', 'set', 'default'] as const
+const LIMIT_MODES = ['keep', 'set', 'none', 'default'] as const
+
+function SettingField({ label, value, onChange, modes = PAID_MODES }: { label: string; value: Setting; onChange(next: Setting): void; modes?: readonly Setting['mode'][] }) {
   const t = useTranslations('app.org.bulk')
   return (
     <fieldset className="grid gap-2">
       <legend className="text-label font-medium">{label}</legend>
       <div className="flex flex-wrap gap-2">
-        {(['keep', 'set', 'default'] as const).map((m) => (
+        {modes.map((m) => (
           <Button key={m} type="button" size="touch" variant={value.mode === m ? 'default' : 'glass'} aria-pressed={value.mode === m} onClick={() => onChange({ ...value, mode: m })}>{t(`setting.${m}`)}</Button>
         ))}
       </div>
@@ -63,8 +65,9 @@ function SettingField({ label, value, onChange }: { label: string; value: Settin
   )
 }
 
-// Without promotion credits (promo-visibility.ts) only the paid allowance is offered; the promotion
-// setting stays "keep" and is not sent.
+// Without promotion credits (promo-visibility.ts) only the paid allowance is offered; the cap stays
+// "keep" and is not sent. The two settings are two saves (request ids namespaced per kind on the
+// server), so a retry after a partial failure repeats the first harmlessly.
 function AllowanceForm({ members, actions, onDone, promo: promoShown }: Pick<Props, 'members' | 'actions' | 'onDone'> & { promo: boolean }) {
   const t = useTranslations('app.org.bulk')
   const key = membersKey(members)
@@ -76,15 +79,22 @@ function AllowanceForm({ members, actions, onDone, promo: promoShown }: Pick<Pro
   const setPromo = (next: Setting) => setDraft({ members: key, requestId: newRequestId(), paid, promo: next })
   const { pending, outcome, run } = useConsoleAction()
   const valid = (paid.mode !== 'keep' || promo.mode !== 'keep') && settingValid(paid) && settingValid(promo)
+  const save = async (): Promise<ConsoleResult<object>> => {
+    if (paid.mode !== 'keep') {
+      const saved = await actions.bulkSetAllowance({ requestId, members, paid: allowanceOf(paid) })
+      if (!saved.ok) return saved
+    }
+    return promo.mode !== 'keep' ? actions.setPromoLimit({ requestId, members, limit: limitOf(promo) }) : { ok: true }
+  }
   const send = () => run(
-    () => actions.bulkSetAllowance({ requestId, members, paid: allowanceOf(paid), promo: allowanceOf(promo) }),
+    save,
     t('saved', { count: members.length }),
     () => { setDraft(blankAllowance(key, newRequestId)); setConfirming(false); onDone() },
   )
   return (
     <div className="grid gap-4">
       <SettingField label={t('paidAllowance')} value={paid} onChange={setPaid} />
-      {promoShown ? <SettingField label={t('promoAllowance')} value={promo} onChange={setPromo} /> : null}
+      {promoShown ? <SettingField label={t('promoLimit')} value={promo} onChange={setPromo} modes={LIMIT_MODES} /> : null}
       <Button type="button" size="touch" disabled={!valid || pending} onClick={() => setConfirming(true)}>{t('apply')}</Button>
       <Result outcome={outcome} />
       {confirming ? <InlineConfirm title={t('confirmTitle', { count: members.length })} description={t('allowanceConfirm')}
@@ -100,27 +110,25 @@ export function GrantForm({ members, data, actions, onDone }: Omit<Props, 'open'
   const [stored, setDraft] = useKeptState<GrantDraft>('bulk:grant', () => blankGrant(key, newRequestId))
   const draft = draftFor(stored, key, () => blankGrant(key, newRequestId))
   const { requestId, each } = draft
-  const promoShown = orgShowsPromo(data.org)
-  const kind = grantKind(promoShown, draft.kind)
+  const kind = 'paid' as const
   const [confirming, setConfirming] = useState(false)
-  // The pool as read just now (null until "Give" reads it): the page's number may be stale either
-  // way (a promotion top-up is handed out at once to members on the default; deposits and grants
-  // raise it), so only this read decides whether the confirm opens or the short warning shows.
+  // The pool as read just now (null until "Give" reads it): the page's number may be stale (gives
+  // and top-ups lower it, deposits and grants raise it), so only this read decides whether the
+  // confirm opens or the short warning shows.
   const [fresh, setFresh] = useState<number | null>(null)
   // A changed kind or amount is a new request, and needs a new read before it can be confirmed.
-  const edit = (patch: Partial<Pick<GrantDraft, 'kind' | 'each'>>) => { setDraft({ members: key, requestId: newRequestId(), kind, each, ...patch }); setConfirming(false); setFresh(null) }
-  const setKind = (next: 'paid' | 'promo') => edit({ kind: next })
+  const edit = (patch: Partial<Pick<GrantDraft, 'each'>>) => { setDraft({ members: key, requestId: newRequestId(), kind, each, ...patch }); setConfirming(false); setFresh(null) }
   const setEach = (next: string) => edit({ each: next })
   const { pending, outcome, run } = useConsoleAction()
   const check = useConsoleAction()
   const amount = Number(each)
   const total = amount * members.length
-  const { pool, short } = poolView(fresh, poolOf(kind, data.org.poolCredits, data.org.promoPoolCredits), total)
+  const { pool, short } = poolView(fresh, data.org.poolCredits, total)
   const valid = Number.isInteger(amount) && amount > 0
   const summary = t('total', { count: members.length, each: format.number(amount || 0), total: format.number(total), pool: format.number(pool), kind: t(`kind.${kind}`) })
   const review = () => check.run(() => actions.pools(), '', (now) => {
     check.clear()
-    const left = poolOf(kind, now.pool, now.promoPool)
+    const left = now.pool
     setFresh(left)
     setConfirming(total <= left)
   })
@@ -134,7 +142,6 @@ export function GrantForm({ members, data, actions, onDone }: Omit<Props, 'open'
   const busy = pending || check.pending
   return (
     <div className="grid gap-4">
-      {promoShown ? <KindPicker kind={kind} onChange={setKind} /> : null}
       <label className="grid gap-1 text-label">
         <span className="font-medium">{t('each')}</span>
         <input className={FIELD} inputMode="numeric" value={each} onChange={(e) => setEach(digits(e.target.value))} />
@@ -145,17 +152,6 @@ export function GrantForm({ members, data, actions, onDone }: Omit<Props, 'open'
       <Result outcome={check.outcome ?? outcome} />
       {confirming && !short ? <InlineConfirm title={t('confirmTitle', { count: members.length })} description={summary}
         confirm={t('give')} cancel={t('cancel')} busy={pending} onConfirm={send} onCancel={() => setConfirming(false)} /> : null}
-    </div>
-  )
-}
-
-function KindPicker({ kind, onChange }: { kind: 'paid' | 'promo'; onChange(next: 'paid' | 'promo'): void }) {
-  const t = useTranslations('app.org.bulk')
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {(['promo', 'paid'] as const).map((k) => (
-        <Button key={k} type="button" size="touch" variant={kind === k ? 'default' : 'glass'} aria-pressed={kind === k} onClick={() => onChange(k)}>{t(`kind.${k}`)}</Button>
-      ))}
     </div>
   )
 }
