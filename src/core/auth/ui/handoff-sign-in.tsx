@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 import type { HandoffView } from '../handoff/flow'
 import { CodeStep, LastError } from './code-step'
@@ -69,9 +69,14 @@ function HandoffSteps({ token, view, next, actions, onLeave, other }: StepsProps
   useEffect(() => {
     if (gone) onLeave(true)
   }, [gone, onLeave])
+  // The link can also run out, or be spent in another browser, after the text went out: the check
+  // and a resend then answer AUTH_HANDOFF_EXPIRED and the ordinary sign-in takes over.
+  const onCodeError = useCallback((code: string) => {
+    if (code === 'AUTH_HANDOFF_EXPIRED') onLeave(true)
+  }, [onLeave])
 
   if (send.state.status === 'sent') {
-    return <CodeStep target={{ masked: view.phone, fields: { token } }} actions={actions} next={next} submitLabel={t('login.submit')} back={other} />
+    return <CodeStep target={{ masked: view.phone, fields: { token } }} actions={actions} next={next} submitLabel={t('login.submit')} back={other} onError={onCodeError} />
   }
   return (
     <>

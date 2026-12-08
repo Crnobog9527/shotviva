@@ -15,7 +15,23 @@ import { validateCode } from './validate'
 // (phone-sign-in.tsx), the hand-off reference on the WeChat hand-off (handoff-sign-in.tsx).
 export type CodeTarget = { masked: string; fields: Readonly<Record<string, string>> }
 
-type Props = { target: CodeTarget; actions: { send: FormAction; verify: FormAction }; next: string; submitLabel: string; back: ReactNode }
+type Props = {
+  target: CodeTarget
+  actions: { send: FormAction; verify: FormAction }
+  next: string
+  submitLabel: string
+  back: ReactNode
+  // Every error code the check or a resend answers with (the hand-off leaves on a spent link).
+  onError?(code: string): void
+}
+
+// Tells `onError` about each new error answer, once.
+function useErrorReport(form: AuthForm, onError: Props['onError']) {
+  const { state } = form
+  useEffect(() => {
+    if (state.status === 'error') onError?.(state.code)
+  }, [state, onError])
+}
 
 const addr = (chunks: ReactNode) => <span className="au-addr">{chunks}</span>
 
@@ -29,9 +45,10 @@ function Hidden({ fields, next }: { fields: CodeTarget['fields']; next: string }
 }
 
 // The six-digit code after a text went out (ARCHITECTURE §7, T63).
-export function CodeStep({ target, actions, next, submitLabel, back }: Props) {
+export function CodeStep({ target, actions, next, submitLabel, back, onError }: Props) {
   const t = useTranslations('auth')
   const verify = useAuthForm(actions.verify, { captcha: false, validate: validateCode })
+  useErrorReport(verify, onError)
   const [code, setCode] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
@@ -66,20 +83,25 @@ export function CodeStep({ target, actions, next, submitLabel, back }: Props) {
         <SubmitButton pending={verify.pending}>{submitLabel}</SubmitButton>
         <FormStatus form={verify} />
       </form>
-      <ResendCode fields={target.fields} next={next} send={actions.send} />
+      <ResendCode fields={target.fields} next={next} send={actions.send} onError={onError} />
       {back}
     </>
   )
 }
 
 // 「重新获取验证码」, with the same 60-second wait the server enforces (sms_request_send).
-function ResendCode({ fields, next, send }: { fields: CodeTarget['fields']; next: string; send: FormAction }) {
+type ResendProps = { fields: CodeTarget['fields']; next: string; send: FormAction; onError: Props['onError'] }
+
+function ResendCode({ fields, next, send, onError }: ResendProps) {
   const t = useTranslations('auth')
   const resend = useAuthForm(send, { captcha: true })
+  useErrorReport(resend, onError)
   const cooldown = useCooldown()
   const { start } = cooldown
 
-  useEffect(() => start(), [start])
+  useEffect(() => {
+    start()
+  }, [start])
   useEffect(() => {
     if (resend.state.status === 'sent') start()
   }, [resend.state, start])
