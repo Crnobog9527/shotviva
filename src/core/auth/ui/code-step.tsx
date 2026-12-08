@@ -44,7 +44,9 @@ export function CodeStep({ target, actions, next, submitLabel, back }: Props) {
     setAnswered(verify.state)
     if (wrongCode) setCode('')
   }
-  useEffect(() => inputRef.current?.focus(), [verify.state])
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [verify.state])
 
   return (
     <>
