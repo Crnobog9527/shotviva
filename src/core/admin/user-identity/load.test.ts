@@ -65,6 +65,7 @@ const TABLES = {
   ],
   admin_user_labels: [{ user_id: A, label: '周姐介绍的餐厅' }],
   org_members: [{ user_id: A, org_id: ORG, role: 'member', status: 'active' }],
+  buyer_contact_emails: [{ user_id: A, email: 'paid@example.test' }],
   orgs: [{ id: ORG, name: '凉山州天财商龙' }, { id: PORG, name: '成都迅手' }],
 }
 
@@ -72,13 +73,14 @@ describe('loadUserIdentities', () => {
   it('reads a whole page in a fixed number of table reads and one Auth call per distinct person', async () => {
     const { db, reads, authCalls } = fakeDb(TABLES, { users: { [A]: { phone: '8618481573641' }, [B]: { email: 'b@example.test', phone: '8613000000001' } } })
     const out = await loadUserIdentities(db, [A, B, C, A, B])
-    expect(reads.sort()).toEqual(['admin_user_labels', 'affiliates', 'affiliates', 'org_members', 'orgs', 'orgs', 'profiles'].sort())
+    expect(reads.sort()).toEqual(['admin_user_labels', 'affiliates', 'affiliates', 'buyer_contact_emails', 'org_members', 'orgs', 'orgs', 'profiles'].sort())
     expect(authCalls.sort()).toEqual([A, B, C].sort())
     expect(out.size).toBe(3)
     expect(out.get(A)).toEqual({
       id: A,
       email: null,
       phone: '8618481573641',
+      contactEmail: 'paid@example.test',
       role: 'user',
       bannedAt: null,
       identity: { label: '周姐介绍的餐厅', affiliate: null, org: { id: ORG, role: 'member', name: '凉山州天财商龙' } },
@@ -95,7 +97,7 @@ describe('loadUserIdentities', () => {
   it('leaves referrer, org and note empty for an account that has none', async () => {
     const { db } = fakeDb(TABLES)
     const c = (await loadUserIdentities(db, [C])).get(C)
-    expect(c).toEqual({ id: C, email: null, phone: null, role: 'user', bannedAt: null, identity: { label: null, affiliate: null, org: null }, referrer: null })
+    expect(c).toEqual({ id: C, email: null, phone: null, contactEmail: null, role: 'user', bannedAt: null, identity: { label: null, affiliate: null, org: null }, referrer: null })
   })
 
   it('makes the same reads for fifty people as for one', async () => {
@@ -132,6 +134,14 @@ describe('loadUserIdentities when a read fails', () => {
     const b = (await loadUserIdentities(profiles.db, [B])).get(B)
     expect(b).toMatchObject({ email: 'b@example.test', role: 'user', bannedAt: null, referrer: null })
     expect(b?.identity?.label).toBe('KOC 小王')
+  })
+
+  // The code can be live before migration 2060 reaches the database.
+  it('shows everyone without a payment-page email when that table cannot be read', async () => {
+    const emails = fakeDb(TABLES, { failing: ['buyer_contact_emails'] })
+    const a = (await loadUserIdentities(emails.db, [A], { contacts: false })).get(A)
+    expect(a?.contactEmail).toBeNull()
+    expect(a?.identity?.label).toBe('周姐介绍的餐厅')
   })
 
   it('loads one account for the dialog, and names a missing one by id', async () => {

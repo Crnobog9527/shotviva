@@ -16,6 +16,7 @@ const full: AdminUserIdentity = {
   id: ID,
   email: 'buyer@example.test',
   phone: '8618481573641',
+  contactEmail: null,
   role: 'user',
   bannedAt: null,
   identity: { label: '周姐介绍的餐厅', affiliate: { status: 'active', note: '小红书 KOC' }, org: { id: ORG, role: 'member', name: '凉山州天财商龙' } },
@@ -42,6 +43,19 @@ describe('UserIdentityCell', () => {
     expect(html).toContain('企业员工 · 凉山州天财商龙')
     expect(html).toContain(`href="/admin/orgs/${ORG}"`)
     expect(html).toContain('联盟备注：小红书 KOC')
+  })
+
+  it('shows the payment-page email as unverified, and keeps the account named by its own contact', () => {
+    const html = render({ ...full, email: null, contactEmail: 'paid@example.test' })
+    expect(html).toContain('paid@example.test')
+    expect(html).toContain('来自付款页，未验证')
+    expect(html).toContain('+86 184 8157 3641</a>')
+  })
+
+  it('does not repeat the account email as a contact email', () => {
+    const html = render({ ...full, contactEmail: 'Buyer@Example.test' })
+    expect(html).not.toContain('联系邮箱')
+    expect(render(full)).not.toContain('联系邮箱')
   })
 
   it('names a phone sign-up by its phone, once', () => {
@@ -78,7 +92,7 @@ describe('the user dialog', () => {
   it('shows the same referrer and enterprise tags in its header', () => {
     const data = {
       user: { id: ID, email: full.email, phone: full.phone, role: 'user', bannedAt: null, referrer: full.referrer },
-      extras: { identity: full.identity },
+      extras: { identity: full.identity, contactEmail: null },
     } as unknown as UserDetailData
     const user = detailIdentity(data)
     expect(user).toEqual(full)

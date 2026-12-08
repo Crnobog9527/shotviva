@@ -24,6 +24,7 @@ type OrderInput = {
   method?: 'card' | 'alipay' | 'wechat_pay'
   paymentStatus?: string
   metadata?: unknown
+  buyerEmail?: unknown
   storeId?: string
   mode?: 'test' | 'prod'
 }
@@ -51,6 +52,7 @@ export function orderCompleted(input: OrderInput) {
       paymentStatus: input.paymentStatus ?? 'succeeded',
       paymentMethod: input.method === 'alipay' || input.method === 'wechat_pay' ? 'ewallet' : 'card',
       paymentMethodBrand: input.method === 'alipay' ? 'alipay' : input.method === 'wechat_pay' ? 'wechatpay' : 'visa',
+      ...(input.buyerEmail !== undefined && { buyerEmail: input.buyerEmail }),
     },
   }
 }
