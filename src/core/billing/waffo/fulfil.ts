@@ -14,6 +14,7 @@ import type { CancelOthers, CancelRefunded } from '../subscription/cancel-others
 import type { RefuseEnded } from '../subscription/ended-order'
 import { recordWaffoFees } from '../fees/waffo'
 import { callRpc, type RpcClient } from '../rpc'
+import { recordBuyerContactEmail } from './contact-email'
 import { paymentFacts, readWaffoOrder, type WaffoOrder, type WaffoPaymentFacts } from './payment-facts'
 import { settleQuotedRenewal } from './renewal'
 import { isoOf } from './subscription-sync'
@@ -108,7 +109,21 @@ export async function fulfilWaffoOrder(
   if (outcome !== 'review') await afterSettlement(deps, order, product, event.eventId, form)
   // F3: the charge's estimated processing fee (also on a replay: keyed, writes once; never throws).
   if (outcome === 'applied' || outcome === 'replayed') await recordWaffoFees(deps.db, event.eventId)
+  await saveContactEmail(deps.db, order, event, form)
   return outcome
+}
+
+// 联系邮箱: after the money is settled, and also on a replay (keyed by the payment time, writes
+// once). Never throws (contact-email.ts).
+function saveContactEmail(db: RpcClient, order: WaffoOrder, event: { eventId: string; timestamp?: string; data: unknown }, form: WaffoChargeForm) {
+  return recordBuyerContactEmail(db, {
+    eventId: event.eventId,
+    userId: order.orderMetadata.user_id,
+    orderId: order.orderId,
+    data: event.data,
+    at: isoOf(event.timestamp) ?? isoOf(order.paymentDate) ?? null,
+    renewal: form === 'subscription' && (order.periodNumber ?? 1) > 1,
+  })
 }
 
 function isQuotedRenewal(order: WaffoOrder, form: WaffoChargeForm): boolean {

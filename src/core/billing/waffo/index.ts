@@ -3,6 +3,7 @@
 export { WAFFO_SESSION_TTL_SECONDS, createWaffoCheckout, isRecurring, waffoSessionRequest, type WaffoCheckoutDeps } from './checkout'
 export { WAFFO_API_ORIGIN, signWaffoRequest, waffoClient, type WaffoApi, type WaffoBillingDetail, type WaffoCancelResult, type WaffoSessionRequest } from './client'
 export { buyerBillingDetail, waffoBillingDetail } from './billing-detail'
+export { buyerPrefill, type WaffoPrefill } from './prefill'
 export {
   normalizePem,
   paymentChannel,

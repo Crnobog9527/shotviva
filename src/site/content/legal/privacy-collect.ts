@@ -26,6 +26,7 @@ export const privacyCollectSections: readonly [LegalSection, ...LegalSection[]] 
         list: [
           'What you bought, the price, the date, the payment provider and the payment method type (for example card or Alipay), your subscription status, and a record of every credit added to or used from your account.',
           'Our payment providers (Stripe, Link and Waffo) collect your payment details on their own pages. We never receive or store your full card number.',
+          'The email address on Waffo’s checkout page: Waffo passes it to us with your payment, and we keep the latest one with your account. We use it only to contact you about your orders and to fill in your next Waffo checkout. It is not checked, it is not used to sign you in, we do not send marketing to it, and it is deleted with your account.',
         ],
       },
       'Information collected automatically:',

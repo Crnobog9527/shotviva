@@ -25,7 +25,7 @@ const check = () =>
       method: 'POST',
       headers: { 'idempotency-key': 'd1141cd3-3024-43d0-ad54-2969fd05edce' },
     }),
-    'buyer',
+    { id: 'buyer', email: null },
     { product_id: 'pack_s', pricing_version: 'v2', method: 'card', locale: 'en' },
     'stripe',
   )

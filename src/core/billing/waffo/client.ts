@@ -13,8 +13,8 @@ import { waffoConfig } from './config'
 // auth: RSA-SHA256 over METHOD \n PATH \n TIMESTAMP \n base64(sha256(body)). The key decides
 // test or prod; there is no environment header to get wrong. No retries: create-session has no
 // idempotency, so a retried create could leave two payable sessions; a cancel the buyer can
-// press again. The one exception is billing-detail.ts: after a 4xx (no session was created) it
-// retries once without the company title.
+// press again. The one exception is prefill.ts: after a 400 or 422 (no session was created) it
+// sends the request again without the pre-filled email or company title.
 
 export const WAFFO_API_ORIGIN = 'https://api.waffo.ai'
 const CREATE_SESSION_PATH = '/v1/actions/checkout/create-session'
@@ -49,6 +49,10 @@ export type WaffoSessionRequest = {
   withTrial?: false
   allowPromotionCodes?: false
   billingDetail?: WaffoBillingDetail
+  // Pre-fills the email field (contact-email.ts). Waffo's one-page checkout locks a pre-filled
+  // email unless lockBuyerEmail is false, so the two are always sent together (prefill.ts).
+  buyerEmail?: string
+  lockBuyerEmail?: false
 }
 
 // cancel-order answers the order, its new status (`canceling` until the period ends, or

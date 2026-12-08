@@ -47,7 +47,7 @@ vi.mock('@/core/billing/waffo', () => ({
   waffoConfig: () => ({ productIds: {}, subscriptionProductIds: {} }),
   waffoWechatPayEnabled: () => false,
   createWaffoCheckout: mocks.createWaffoCheckout,
-  buyerBillingDetail: mocks.billing,
+  buyerPrefill: async (db: unknown, user: { id: string; email: string | null }) => ({ billingDetail: await mocks.billing(db, user.id), buyerEmail: user.email ?? undefined }),
 }))
 
 const { POST } = await import('./route')
@@ -87,6 +87,13 @@ describe('POST /api/checkout and the org billing detail', () => {
     mocks.billing.mockResolvedValue(undefined)
     expect((await POST(request('pack_m'))).status).toBe(200)
     expect(mocks.createWaffoCheckout.mock.calls[0]![1].billing).toBeUndefined()
+  })
+
+  it('Waffo: the pre-fill email goes into the session', async () => {
+    mocks.channel.mockReturnValue('waffo')
+    mocks.getSessionUser.mockResolvedValue({ ...USER, email: 'buyer@example.com' })
+    expect((await POST(request('pack_m'))).status).toBe(200)
+    expect(mocks.createWaffoCheckout.mock.calls[0]![1]).toMatchObject({ buyerEmail: 'buyer@example.com' })
   })
 
   it('Stripe: never read, never sent', async () => {
