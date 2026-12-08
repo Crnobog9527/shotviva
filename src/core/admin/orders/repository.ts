@@ -60,6 +60,8 @@ export type AdminPurchase = PurchaseSource & {
   userId: string
   email: string | null
   productId: string
+  // Waffo's transaction id (PAY_), beside its order id in providerId; both searchable at Waffo.
+  waffoPaymentId: string | null
   // Smallest currency unit, as charged (tax included); the currency may be the buyer's.
   amountTotal: number
   amountTax: number
@@ -136,6 +138,7 @@ async function creditOrgsFor(db: SupabaseClient, rows: PaymentRow[]): Promise<Ma
 function toPurchase(row: PaymentRow, email: string | null, openDispute: boolean, creditsOrg: AdminPurchase['creditsOrg'] = null): AdminPurchase {
   return {
     ...paymentSource(row),
+    waffoPaymentId: row.waffo_payment_id ?? null,
     id: row.id,
     createdAt: row.created_at,
     userId: row.user_id,

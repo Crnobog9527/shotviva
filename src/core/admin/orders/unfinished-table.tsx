@@ -6,6 +6,7 @@ import { UserLink } from '../users-ui/user-link'
 import { usd } from './money'
 import type { AdminCheckoutAttempt } from './unfinished'
 import { UNFINISHED_COPY as COPY } from './unfinished-copy'
+import { WaffoRefs } from './waffo-refs'
 
 const COLUMNS = ['createdAt', 'user', 'product', 'channel', 'method', 'status', 'sinceSignup', 'pvuv'] as const
 
@@ -46,7 +47,10 @@ function AttemptRow({ row }: { row: AdminCheckoutAttempt }) {
           {usd.format(row.netCents / 100)} · {COPY.forms[row.form] ?? row.form}
         </span>
       </TableCell>
-      <TableCell className="text-xs">{COPY.channels[row.channel]}</TableCell>
+      <TableCell className="text-xs">
+        {COPY.channels[row.channel]}
+        <WaffoRefs waffo={row.waffo} />
+      </TableCell>
       <TableCell className="text-xs whitespace-nowrap">{COPY.methods[row.method] ?? row.method}</TableCell>
       <TableCell className="text-xs whitespace-nowrap">
         <StatusText row={row} />

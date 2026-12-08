@@ -4,13 +4,15 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
 import { callRpc } from '@/core/billing'
+import { lookupWaffoOrders, waffoExternalId, type WaffoOrderRef } from '@/core/billing/waffo'
 
 import { decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
 import { emailsFor } from './repository'
 
 // 「发起支付未完成」 (/admin/orders/unfinished, Owner 2026-12-07): every checkout a person opened, from
 // admin_checkout_attempts (2053), newest first. Contacts are read live from Auth like the payment
-// list, one call per distinct person on the page.
+// list, one call per distinct person on the page. Waffo rows also carry what Waffo's dashboard
+// shows for them (one request per page, order-lookup.ts).
 
 const rowSchema = z.object({
   token: z.uuid(),
@@ -56,14 +58,17 @@ export type AdminCheckoutAttempt = {
   images: number
   // Whole minutes from sign-up to this checkout.
   minutesFromSignup: number
+  // Waffo rows only. orders: null when Waffo could not be asked, empty when it has none.
+  waffo: { externalId: string; orders: WaffoOrderRef[] | null } | null
 }
 
 export function minutesBetween(from: string, to: string): number {
   return Math.max(0, Math.floor((Date.parse(to) - Date.parse(from)) / 60_000))
 }
 
-function toAttempt(row: Row, contacts: Map<string, string | null>): AdminCheckoutAttempt {
+function toAttempt(row: Row, contacts: Map<string, string | null>, orders: Map<string, WaffoOrderRef[]> | null): AdminCheckoutAttempt {
   return {
+    waffo: row.channel === 'waffo' ? { externalId: waffoExternalId(row.token), orders: orders ? (orders.get(row.token) ?? []) : null } : null,
     token: row.token,
     createdAt: row.created_at,
     userId: row.user_id,
@@ -84,7 +89,12 @@ function toAttempt(row: Row, contacts: Map<string, string | null>): AdminCheckou
 }
 
 // all = paid ones too; otherwise only the attempts that never settled (open or expired).
-export async function listCheckoutAttempts(db: SupabaseClient, rawCursor: string | null, all: boolean): Promise<Page<AdminCheckoutAttempt>> {
+export async function listCheckoutAttempts(
+  db: SupabaseClient,
+  rawCursor: string | null,
+  all: boolean,
+  lookup: typeof lookupWaffoOrders = lookupWaffoOrders,
+): Promise<Page<AdminCheckoutAttempt>> {
   const cursor = decodeCursor(rawCursor)
   const rows = await callRpc(
     db,
@@ -92,9 +102,13 @@ export async function listCheckoutAttempts(db: SupabaseClient, rawCursor: string
     { p_unfinished: !all, p_before: cursor?.c ?? null, p_before_token: cursor?.i ?? null, p_limit: PAGE_SIZE + 1 },
     z.array(rowSchema),
   )
-  const contacts = await emailsFor(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
+  const shown = rows.slice(0, PAGE_SIZE)
+  const [contacts, orders] = await Promise.all([
+    emailsFor(db, shown.map((row) => row.user_id)),
+    lookup(shown.filter((row) => row.channel === 'waffo').map((row) => row.token)),
+  ])
   return toPage(
     rows.map((row) => ({ ...row, id: row.token })),
-    (row) => toAttempt(row, contacts),
+    (row) => toAttempt(row, contacts, orders),
   )
 }

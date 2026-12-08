@@ -7,6 +7,7 @@ import { ORDERS_COPY as COPY } from './copy'
 import { formatMinor } from './money'
 import type { AdminPurchase } from './repository'
 import { stripeDashboardUrl } from './source'
+import { WaffoPaymentRefs } from './waffo-refs'
 import { ClawbackButton, ClawbackStatus, type ClawbackActions } from '../clawback-ui'
 import { UserLink } from '../users-ui/user-link'
 
@@ -15,7 +16,8 @@ import { UserLink } from '../users-ui/user-link'
 const COLUMNS = ['createdAt', 'email', 'product', 'amount', 'discount', 'tax', 'refunded', 'credits', 'method', 'form', 'channel', 'status', 'link'] as const
 
 function ProviderLink({ row, stripeLive }: { row: AdminPurchase; stripeLive: boolean }) {
-  if (row.channel !== 'stripe' || !row.providerId) return <span className="font-mono text-xs">{row.providerId ?? COPY.noLink}</span>
+  if (row.channel === 'waffo') return <WaffoPaymentRefs orderId={row.providerId} paymentId={row.waffoPaymentId} />
+  if (!row.providerId) return <span className="font-mono text-xs">{COPY.noLink}</span>
   return (
     <a href={stripeDashboardUrl(row.providerId, stripeLive)} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
       {COPY.openInStripe}
