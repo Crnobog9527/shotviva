@@ -49,6 +49,8 @@ export type UserExtras = {
   // The admin's note, the affiliate status and the org seat, as the list row shows them; null
   // when that read failed (the dialog still opens).
   identity: UserIdentity | null
+  // Unverified, from Waffo's payment page (user-identity contactEmail).
+  contactEmail: string | null
 }
 
 export const DETAIL_ROWS = 10

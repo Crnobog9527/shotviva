@@ -36,6 +36,8 @@ export const USERS_COPY = {
   locked: { admin: '管理员账号不能批量操作', self: '这是你自己的账号，不能批量操作' },
   pages: { previous: '上一页', next: '下一页', label: '翻页', page: (n: number) => `第 ${n} 页` },
   identity: {
+    contactEmail: '联系邮箱',
+    unverified: '来自付款页，未验证',
     addLabel: '加备注',
     editLabel: '改备注',
     labelPlaceholder: '这个人是谁，例如：KOC 小王（小红书）',

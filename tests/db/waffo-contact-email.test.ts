@@ -1,6 +1,7 @@
 import type { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { loadUserIdentity } from '@/core/admin/user-identity'
 import { handleWaffoWebhook, type WaffoWebhookDeps } from '@/core/billing/waffo'
 import { buyerPrefillEmail } from '@/core/billing/waffo/contact-email'
 import { paymentCodeEffects } from '@/core/billing'
@@ -85,6 +86,15 @@ describe('which email is kept', () => {
   it('refuses a value that is no address', async () => {
     const userId = await createUser(db)
     expect((await record(userId, 'a b@example.com', '2026-12-03T00:00:00Z')).error).not.toBeNull()
+  })
+})
+
+describe('the admin', () => {
+  it('reads it through the shared identity loader, with the server key', async () => {
+    const userId = await createUser(db)
+    expect((await loadUserIdentity(serviceSupabase(), userId, { contacts: false })).contactEmail).toBeNull()
+    await record(userId, 'admin-view@example.com', '2026-12-03T00:00:00Z')
+    expect((await loadUserIdentity(serviceSupabase(), userId, { contacts: false })).contactEmail).toBe('admin-view@example.com')
   })
 })
 

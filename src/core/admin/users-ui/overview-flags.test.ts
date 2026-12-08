@@ -12,7 +12,7 @@ const payment = (over: Partial<UserPayment>): UserPayment => ({
 const extras = (over: Partial<UserExtras> = {}): UserExtras => ({
   codeHistory: { inviterId: null, inviteCode: null, blockedInvite: null, campaigns: { items: [], nextCursor: null }, paged: false } as unknown as UserExtras['codeHistory'],
   signupIp: null, payments: [], subscription: { tier: null, subscriptions: [] }, graylum: null, sameIp: [], requests: [],
-  identityRefusals: { total: 0, last24h: 0, flagged: false }, identity: null, ...over,
+  identityRefusals: { total: 0, last24h: 0, flagged: false }, identity: null, contactEmail: null, ...over,
 })
 
 describe('概览 pending flags', () => {

@@ -7,7 +7,7 @@ import { Badge } from '@/core/ui/badge'
 import type { AdminUserIdentity } from '../user-identity/types'
 import { accountLabel, formatAdminPhone } from '../users/label'
 import { USERS_COPY as COPY } from './copy'
-import { IdentityLines } from './user-identity'
+import { ContactEmailLine, IdentityLines } from './user-identity'
 import { UserLink } from './user-link'
 
 type Props = {
@@ -21,8 +21,8 @@ type Props = {
 }
 
 // A person in any admin table or card (Owner 2026-12-08), the way the user list shows them: the
-// email (else the phone) opening the user dialog, the phone under an email, then the referrer, the
-// admin's note, the org seat and affiliate status. Stacks, so wide tables stay as wide as before.
+// email (else the phone) opening the user dialog, the phone under an email, the payment-page email,
+// then the referrer, the admin's note, the org seat and affiliate status. Stacks, so wide tables stay as wide as before.
 // Email and phone in full: only admins see these pages (ARCHITECTURE §10.a).
 export function UserIdentityCell({ user, status = true, jobId = null, children }: Props) {
   const label = accountLabel(user)
@@ -35,6 +35,7 @@ export function UserIdentityCell({ user, status = true, jobId = null, children }
         {status ? <StatusBadges user={user} /> : null}
       </div>
       {user.email && user.phone ? <span className="font-mono text-xs text-muted-foreground">{formatAdminPhone(user.phone)}</span> : null}
+      <ContactEmailLine user={user} />
       <IdentityLines user={user} />
       {children}
     </div>
