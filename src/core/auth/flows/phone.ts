@@ -12,7 +12,7 @@ import { logger } from '../../logger'
 import { onVerifiedSignIn } from '../first-sign-in'
 import { staffOriginFor, staffSignupData } from '../staff-signup'
 import { phoneKey } from '../phone/phone-key'
-import { maskPhone, parseMainlandPhone } from '../phone/phone-number'
+import { maskPhone, parseMainlandPhone, type MainlandPhone } from '../phone/phone-number'
 import { releaseSmsSend, requestSmsSend } from '../phone/sms-limits'
 import { sanitizeNext } from '../redirect-target'
 import { metadataLocale } from '../session-user'
@@ -30,8 +30,6 @@ const verifySchema = z.object({ phone: z.string().max(32), code: z.string().rege
 
 export type PhoneSignInOptions = SignupBenefits
 
-// Our limits first (they also note the visitor's IP for the hook), then Supabase, which checks
-// hCaptcha and calls the Send SMS hook. A refusal before the hook gives the request back.
 export async function sendPhoneCode(form: FormData): Promise<FormState> {
   const fields = formFields(form)
   if (fields.consent !== 'on') return failed('AUTH_CONSENT_REQUIRED')
@@ -40,27 +38,37 @@ export async function sendPhoneCode(form: FormData): Promise<FormState> {
   if (!parsed.success || !phone) return failed('AUTH_PHONE_INVALID')
 
   const admin = createAdminSupabase()
+  const locale = await currentLocale()
+  return requestSignInCode(phone, {
+    captchaToken: parsed.data.captchaToken,
+    create: true,
+    signupCode: await submittedSignupCode(form),
+    // Applied only when this creates the account: its language, and when it agreed to the
+    // privacy policy and the cross-border transfer (PIPL), as the box it ticked. A sign-up from
+    // an org's staff link also remembers its token, so a code verified later from /login is still
+    // a staff sign-up (no signup gift, 1940/1950).
+    data: { locale, phone_consent_at: new Date().toISOString(), ...(await staffSignupData(admin, parsed.data.next)) },
+  })
+}
+
+type CodeRequest = { captchaToken?: string; create: boolean; signupCode?: string | null; data?: Record<string, unknown> }
+
+// Our limits first (they also note the visitor's IP for the hook), then Supabase, which checks
+// hCaptcha and calls the Send SMS hook. A refusal before the hook gives the request back. Shared
+// with the WeChat hand-off (handoff/flow.ts), which never creates an account.
+export async function requestSignInCode(phone: MainlandPhone, request: CodeRequest): Promise<FormState> {
+  const admin = createAdminSupabase()
   const key = phoneKey(phone)
   // The sv_ref slug only lets the database apply the looser org-link IP limit when it is one (2027).
   // 2031: so is an org staff member's invite code typed in this form.
   const ref = referralSlug((await cookies()).get('sv_ref')?.value)
-  const status = await requestSmsSend(admin, key, clientIp(await headers()), ref, await submittedSignupCode(form))
+  const status = await requestSmsSend(admin, key, clientIp(await headers()), ref, request.signupCode)
   if (status !== 'ok') return failed(limitError(status))
 
-  const locale = await currentLocale()
   const supabase = await createSessionSupabase()
   const { error } = await supabase.auth.signInWithOtp({
     phone: phone.e164,
-    options: {
-      channel: 'sms',
-      shouldCreateUser: true,
-      captchaToken: parsed.data.captchaToken,
-      // Applied only when this creates the account: its language, and when it agreed to the
-      // privacy policy and the cross-border transfer (PIPL), as the box it ticked. A sign-up from
-      // an org's staff link also remembers its token, so a code verified later from /login is still
-      // a staff sign-up (no signup gift, 1940/1950).
-      data: { locale, phone_consent_at: new Date().toISOString(), ...(await staffSignupData(admin, parsed.data.next)) },
-    },
+    options: { channel: 'sms', shouldCreateUser: request.create, captchaToken: request.captchaToken, data: request.data },
   })
   if (!error) return { status: 'sent' }
   const code = classifyPhoneError(error)
@@ -85,7 +93,7 @@ export async function verifyPhoneCode(form: FormData, options: PhoneSignInOption
 }
 
 // A wrong or expired code says so; anything unexpected is logged (status words only).
-function verifyError(error: { code?: string; status?: number } | null): ErrorCode {
+export function verifyError(error: { code?: string; status?: number } | null): ErrorCode {
   const code = classifyPhoneError(error)
   if (code !== 'AUTH_SMS_FAILED') return code
   logger.warn('phone code check failed', { code: error?.code, status: error?.status })

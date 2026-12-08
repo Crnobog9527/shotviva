@@ -181,7 +181,8 @@
       "unverified": "请先验证邮箱：打开我们发送的邮件，点击其中的链接。",
       "link_expired": "该链接已失效或已被使用。请在下方登录；如果邮箱尚未验证，我们会重新发送验证链接。",
       "callback_failed": "登录没能完成。如果你刚验证完邮箱，请用密码登录。",
-      "oauth_failed": "Google 登录没有完成，请再试一次。"
+      "oauth_failed": "Google 登录没有完成，请再试一次。",
+      "handoff_expired": "这个付款链接已失效或已用过，请用手机号重新登录。"
     },
     "errors": {
       "UNAUTHORIZED": "请重新登录。",
@@ -202,8 +203,17 @@
       "AUTH_OTP_INVALID": "验证码错误或已过期，请重新输入或重新获取。",
       "AUTH_SIGNUP_LIMITED": "当前网络注册过于频繁，请一小时后再试，或改用手机号注册。",
       "AUTH_PHONE_TAKEN": "该手机号已绑定其他账号，请更换号码。",
+      "AUTH_HANDOFF_EXPIRED": "这个付款链接已失效或已用过，请用手机号重新登录。",
       "INTERNAL": "出了点问题，请再试一次。",
       "CONFLICT": "这个请求已经处理过了。"
+    },
+    "handoff": {
+      "title": "确认是你本人，再继续付款",
+      "checking": "正在确认链接…",
+      "to": "验证码将发送到 <addr>{phone}</addr>",
+      "consentLine": "继续即表示同意<terms>《服务条款》</terms><privacy>《隐私政策》</privacy>。",
+      "send": "发送验证码",
+      "other": "用其他方式登录"
     },
     "account": {
       "title": "我的",
@@ -2440,6 +2450,8 @@
     "wechatGuideStep1": "点右上角「…」",
     "wechatGuideStep2": "选择「在浏览器打开」",
     "wechatGuideStep3": "登录同一个账号，完成付款",
+    "wechatGuideStep3Handoff": "在浏览器里输入短信验证码，完成付款",
+    "wechatGuidePersonal": "链接只限你本人使用，10 分钟内有效，请勿转发。",
     "wechatGuideCopy": "复制链接",
     "wechatGuideCopied": "链接已复制",
     "wechatGuideCopyHint": "也可以复制链接，到手机浏览器粘贴打开。",
