@@ -2150,7 +2150,7 @@
         "legalName": "Company legal name",
         "legalNameHint": "As on your business registration, 2–200 characters.",
         "country": "Country or region",
-        "regions": {"CN": "China", "HK": "Hong Kong", "MO": "Macao", "TW": "Taiwan", "SG": "Singapore", "MY": "Malaysia", "JP": "Japan", "KR": "South Korea", "US": "United States", "GB": "United Kingdom", "AU": "Australia", "CA": "Canada", "DE": "Germany", "FR": "France"},
+        "regions": {"CN": "China", "HK": "Hong Kong SAR, China", "MO": "Macao SAR, China", "TW": "Taiwan", "SG": "Singapore", "MY": "Malaysia", "JP": "Japan", "KR": "South Korea", "US": "United States", "GB": "United Kingdom", "AU": "Australia", "CA": "Canada", "DE": "Germany", "FR": "France"},
         "taxIdCn": "Unified social credit code",
         "taxIdCnHint": "18 characters, capital letters, no I, O, S, V or Z.",
         "taxId": "Tax ID",

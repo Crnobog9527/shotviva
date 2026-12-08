@@ -23,8 +23,8 @@ it.each(['zh', 'en'] as const)('renders the same region names whatever region da
   const server = render(locale)
   setDisplayNames(class { of(code: string) { return `other ${code}` } })
   expect(render(locale)).toBe(server)
-  expect(server).toContain(locale === 'zh' ? '>香港</option>' : '>Hong Kong</option>')
-  expect(server).not.toMatch(/SAR|特别行政区/)
+  expect(server).toContain(locale === 'zh' ? '>中国香港</option>' : '>Hong Kong SAR, China</option>')
+  expect(server).not.toMatch(/特别行政区|SAR China</)
 })
 
 it('names every country the server accepts, in both languages', () => {
