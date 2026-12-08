@@ -32,6 +32,7 @@
     "qa:confirm-link": "tsx --env-file=.env.local scripts/qa/confirm-link.ts",
     "qa:reset": "tsx --env-file=.env.local scripts/qa/reset.ts",
     "qa:clock": "tsx --env-file=.env.local scripts/qa/test-clock.ts",
+    "org:promo-return-held": "tsx --env-file-if-exists=.env.local scripts/org-promo-return-held.ts",
     "seo:check": "tsx scripts/seo-check.ts",
     "seo:weekly": "tsx scripts/seo-weekly.ts",
     "check:app-shell": "tsx scripts/app-shell-check.ts",
