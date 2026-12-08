@@ -36,20 +36,30 @@ export function buyOptions(search: string, products: readonly SiteProduct[]): Pa
 
 const address = () => `${window.location.pathname}${window.location.search}`
 
+// Bounded: the copy button waits for this answer.
+const REF_WAIT_MS = 3000
+
 async function readRef(): Promise<string | null> {
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), REF_WAIT_MS)
   try {
-    const response = await fetch("/api/referral", { cache: "no-store" })
+    const response = await fetch("/api/referral", { cache: "no-store", signal: stop.signal })
     const body = response.ok ? ((await response.json()) as { ref?: unknown }) : null
     return typeof body?.ref === "string" ? body.ref : null
   } catch {
     return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 
 // While the guide is on screen the address bar holds the buy link, so WeChat's own 「在浏览器打开」
-// takes the same one the copy button does. Returns the undo; neither step touches an address the
-// buyer has since navigated away to.
-export function holdBuyLink(productId: SiteProduct["id"], locale: Locale, ref: () => Promise<string | null> = readRef): () => void {
+// takes the same one the copy button does. `onRef` gets the partner's slug (or null) once it is
+// known, and the copy button waits for it: a link copied earlier would leave the partner behind.
+// Returns the undo; neither step touches an address the buyer has since navigated away to.
+export function holdBuyLink(
+  productId: SiteProduct["id"], locale: Locale, onRef: (ref: string | null) => void, read: () => Promise<string | null> = readRef,
+): () => void {
   const original = `${address()}${window.location.hash}`
   let shown = ""
   let live = true
@@ -59,8 +69,10 @@ export function holdBuyLink(productId: SiteProduct["id"], locale: Locale, ref: (
     window.history.replaceState(null, "", shown)
   }
   show(null)
-  void ref().then((slug) => {
-    if (live && slug && address() === shown) show(slug)
+  void read().then((slug) => {
+    if (!live) return
+    if (slug && address() === shown) show(slug)
+    onRef(slug)
   })
   return () => {
     live = false

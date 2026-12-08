@@ -121,13 +121,15 @@ function usePurchaseCheckout({ resolved, period, quote, locked, note }: Purchase
   return {
     clearStatus: () => { checkout.clearStatus(); guide.reset() },
     copiedLink: external ? guide.copied : null,
-    bar: external ? { ...bar, ...copyLinkBar(t, guide.copied), onClick: (event: MouseEvent<HTMLButtonElement>) => void guide.copy(event.currentTarget.parentElement ?? document.body) } : bar,
+    bar: external ? { ...bar, ...copyLinkBar(t, guide), onClick: (event: MouseEvent<HTMLButtonElement>) => void guide.copy(event.currentTarget.parentElement ?? document.body) } : bar,
   }
 }
 
-function copyLinkBar(t: ReturnType<typeof useTranslations<"paywall">>, copied: CopiedLink | null) {
+// Disabled for the moment it takes to learn the partner's slug (use-wechat-guide.ts).
+function copyLinkBar(t: ReturnType<typeof useTranslations<"paywall">>, { ready, copied }: { ready: boolean; copied: CopiedLink | null }) {
   const done = copied?.ok === true
-  return { label: t(done ? "wechatGuideCopied" : "wechatGuideCopy"), fine: t(done ? "wechatGuideCopiedHint" : "wechatGuideCopyHint"), note: null, status: "idle" as const }
+  const fine = t(done ? "wechatGuideCopiedHint" : "wechatGuideCopyHint")
+  return { label: t(done ? "wechatGuideCopied" : "wechatGuideCopy"), fine, note: null, status: "idle" as const, locked: ready ? null : fine }
 }
 
 function useCheckoutFinePrint(resolved: ResolvedPick, period: Period, method: CheckoutMethod | null, { discount, priceUsd }: ReturnType<typeof useProductQuote>) {
