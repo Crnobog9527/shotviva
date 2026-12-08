@@ -9,6 +9,7 @@ import { StatCard } from '../shell/admin-blocks'
 import { formatBeijing } from '../shell/format'
 import type { UserDetailData } from '../users/detail-types'
 import { USER_TIERS } from '../users/list-types'
+import { PaymentSummary } from './checkouts-block'
 import { USERS_COPY } from './copy'
 import { DETAIL_COPY } from './detail-copy'
 import type { UserTab } from './dialog-url'
@@ -35,6 +36,7 @@ export function UserOverview({ data, onTab }: Props) {
         <StatCard title={USERS_COPY.detail.registered} value={day(user.createdAt) ?? USERS_COPY.never} />
       </div>
       <Flags flags={overviewFlags(data)} onTab={onTab} />
+      <PaymentSummary checkouts={extras.checkouts} onTab={onTab} />
       <NoteBlock userId={user.id} identity={extras.identity} />
       <Recent title={COPY.recentJobs(RECENT)} more={COPY.allJobs} onMore={() => onTab('jobs')}>
         <RecentJobs jobs={data.jobs.items.slice(0, RECENT)} />

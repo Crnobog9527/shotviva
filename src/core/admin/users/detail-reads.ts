@@ -4,6 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
 import { AppError } from '@/core/errors'
+import { logger } from '@/core/logger'
+
+import { userCheckoutAttempts, type UserCheckouts } from '../orders/unfinished'
 
 import { userCodeHistory } from './code-history'
 import { pageRefusals } from './list'
@@ -157,10 +160,22 @@ export async function userRequests(db: SupabaseClient, userId: string): Promise<
   }))
 }
 
+// The person's checkouts (admin_user_checkout_attempts, 2061, catalog_attempt_user). A failure
+// leaves the block saying so instead of failing the whole dialog.
+async function userCheckouts(db: SupabaseClient, userId: string): Promise<UserCheckouts | null> {
+  try {
+    return await userCheckoutAttempts(db, userId)
+  } catch (error) {
+    logger.warn('admin.user_detail.checkouts_failed', { error })
+    return null
+  }
+}
+
 // All five blocks at once; the signup IP comes from the profile the page already read.
 export async function loadUserExtras(db: SupabaseClient, user: { id: string; signupIp: string | null }, codesCursor?: string | null): Promise<Omit<UserExtras, 'identity' | 'contactEmail'>> {
-  const [payments, subscription, graylum, sameIp, requests, refusals, codeHistory] = await Promise.all([
+  const [payments, checkouts, subscription, graylum, sameIp, requests, refusals, codeHistory] = await Promise.all([
     userPayments(db, user.id),
+    userCheckouts(db, user.id),
     userSubscription(db, user.id),
     userGraylumLink(db, user.id),
     sameIpAccounts(db, user.id, user.signupIp),
@@ -169,5 +184,5 @@ export async function loadUserExtras(db: SupabaseClient, user: { id: string; sig
     userCodeHistory(db, user.id, codesCursor),
   ])
   const identityRefusals = refusals.get(user.id) ?? { total: 0, last24h: 0, flagged: false }
-  return { signupIp: user.signupIp, payments, subscription, graylum, sameIp, requests, identityRefusals, codeHistory }
+  return { signupIp: user.signupIp, payments, checkouts, subscription, graylum, sameIp, requests, identityRefusals, codeHistory }
 }

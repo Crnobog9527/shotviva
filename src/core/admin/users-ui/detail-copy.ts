@@ -41,4 +41,15 @@ export const DETAIL_COPY = {
     affiliate: '联盟身份',
   },
   other: { refusals: '换脸被拒' },
+  checkouts: {
+    title: (n: number) => (n > 0 ? `发起支付（最近 ${n} 次，含已付款）` : '发起支付'),
+    intro: '每次点付款、被送到 Stripe 或 Waffo 付款页都记一行，和「发起支付未完成」同一份记录、同样的状态；管理员账号的也显示。',
+    columns: { createdAt: '下单时间', product: '商品和价格', channel: '渠道', method: '付款方式', status: '状态' },
+    empty: '还没有发起过付款。',
+    failed: '发起支付记录没读到，刷新再看。',
+    summaryTitle: '付款',
+    summary: (payments: number, unfinished: number, last: string | null) =>
+      `付款成功 ${payments} 笔 · 发起未完成 ${unfinished} 次 · ${last ? `最近发起 ${last}` : '从没发起过付款'}`,
+    open: '看付款与订阅 →',
+  },
 } as const
