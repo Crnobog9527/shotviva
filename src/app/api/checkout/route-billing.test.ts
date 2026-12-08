@@ -107,4 +107,16 @@ describe('POST /api/checkout and the org billing detail', () => {
     await POST(request('pack_m'))
     expect(start.mock.calls.map(call => call[1].inWechat)).toEqual([true, false])
   })
+
+  // The paywall stopped sending `wallet` (inside WeChat it starts no checkout at all), but a tab
+  // opened before that deploy still may: it must not be refused.
+  it('still accepts wallet=wechat_pay from a page loaded before the guide', async () => {
+    mocks.channel.mockReturnValue('waffo')
+    mocks.createWaffoCheckout.mockResolvedValue({ url: 'https://pay.test/x' })
+    const old = request('pack_m', 'alipay')
+    const body = JSON.stringify({ ...(await old.clone().json()), wallet: 'wechat_pay' })
+    const response = await POST(new NextRequest(old.url, { method: 'POST', headers: old.headers, body }))
+    expect(response.status).toBe(200)
+    expect(mocks.createWaffoCheckout.mock.lastCall?.[1].body.wallet).toBe('wechat_pay')
+  })
 })

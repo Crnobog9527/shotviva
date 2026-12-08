@@ -1,7 +1,7 @@
 "use client"
 
 import { useLocale, useTranslations } from "next-intl"
-import { useState } from "react"
+import { useCallback, useState } from "react"
 
 import type { PackProduct, SiteProduct } from "../../config"
 import { buttonVariants } from "../../ui/button"
@@ -18,7 +18,9 @@ import { heldPeriod } from "../subscription/standing"
 import { usePlanReader, useStanding } from "./standing-context"
 import type { PlanStanding } from "./standing-pick"
 import { TierCard } from "./tier-card"
+import { useBuyFromLink } from "./use-buy-from-link"
 import { useMoney } from "./use-money"
+import type { PaywallOpenOptions } from "./use-paywall-state"
 import { packNote } from "./pack-note"
 import "./tiers.css"
 
@@ -47,6 +49,7 @@ function Plans({ products }: PricingProps) {
   const [picked, setPeriod] = useState<Period | null>(null)
   const period = picked ?? held ?? "month"
   const offers = tierOffers(products, period)
+  useBuyFromLink(products, useCallback((options: PaywallOpenOptions) => paywall.open(pricingTrigger(), options), [paywall]))
   return (
     <section aria-label={t("plansLabel")}>
       <DiscountBanner />
