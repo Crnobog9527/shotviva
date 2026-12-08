@@ -4,6 +4,7 @@ import { countryName } from '../partners/application-options'
 import { COPY, DOSSIER, STATUS } from './copy'
 import type { DossierDetail } from './dossier-read'
 import { LinkTo } from './parts'
+import { PEOPLE_COPY, Person, type Who } from './people'
 
 type Fact = readonly [string, ReactNode]
 
@@ -32,15 +33,25 @@ function withOrgTag(m: DossierDetail) {
   return m.is_org ? `${m.name ?? ''} · ${DOSSIER.orgTag}` : m.name
 }
 
-export function ProfileFacts({ member: m }: { member: DossierDetail }) {
+// The direct upline, with a way to their own dossier.
+function Upline({ who, id }: { who: Who; id: string | null }) {
+  if (!id) return null
+  return (
+    <Person who={who} id={id}>
+      <LinkTo filters={{ tab: 'affiliates', id }}>{PEOPLE_COPY.openDossier}</LinkTo>
+    </Person>
+  )
+}
+
+export function ProfileFacts({ member: m, who }: { member: DossierDetail; who: Who }) {
   const app = m.application ?? {}
   return (
     <div className="grid gap-3 md:grid-cols-3">
       <Facts title={DOSSIER.accountProfile} rows={[
-        [COPY.name, withOrgTag(m)], [DOSSIER.adminLabel, m.admin_label], [DOSSIER.email, m.email], [DOSSIER.phone, m.phone], [COPY.account, m.user_id],
+        [COPY.name, withOrgTag(m)], [DOSSIER.adminLabel, m.admin_label], [DOSSIER.email, m.email], [DOSSIER.phone, m.phone], [COPY.account, <Person key="account" who={who} id={m.user_id} />],
         [DOSSIER.registered, formatBeijing(m.registered_at)], [DOSSIER.enrolled, formatBeijing(m.created_at)],
-        [DOSSIER.approved, formatBeijing(m.approved_at)], [DOSSIER.approvedBy, m.approved_by],
-        [DOSSIER.parent, m.parent_user_id && <LinkTo filters={{ tab: 'affiliates', id: m.parent_user_id }}>{m.parent_user_id}</LinkTo>],
+        [DOSSIER.approved, formatBeijing(m.approved_at)], [DOSSIER.approvedBy, m.approved_by && <Person who={who} id={m.approved_by} />],
+        [DOSSIER.parent, <Upline key="parent" who={who} id={m.parent_user_id} />],
       ]} />
       <Facts title={COPY.applicant} rows={[
         [COPY.country, m.country && countryName(m.country, 'zh')],

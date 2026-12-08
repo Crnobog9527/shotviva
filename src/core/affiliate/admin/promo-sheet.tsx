@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { formatBeijing } from '@/core/admin/shell'
-import { UserLink } from '@/core/admin/users-ui'
 import { Input } from '@/core/ui/input'
 import { MutationForm, type SaveAction } from './form'
 import { GridTable, Hidden } from './parts'
+import { Person, type Who } from './people'
 import { PROMO_COPY as P } from './promo-copy'
 import type { PromoSheet } from './promo-read'
 import { TOPUP_COPY as T } from './promo-topup-copy'
@@ -12,7 +12,6 @@ import { TOPUP_COPY as T } from './promo-topup-copy'
 // per-customer breakdown and, while it is pending and its month not over, the three decisions.
 
 const n = (value: number) => value.toLocaleString('zh-CN')
-const short = (id: string) => id.slice(0, 8)
 
 // After the month: how much was taken back, or that it is still waiting for the daily expiry pass.
 function expiryNote(s: PromoSheet, now: Date): string {
@@ -40,12 +39,12 @@ function Handled({ s }: { s: PromoSheet }) {
   )
 }
 
-function Numbers({ s, topups, now }: { s: PromoSheet; topups: number; now: Date }) {
+function Numbers({ s, topups, now, who }: { s: PromoSheet; topups: number; now: Date; who: Who }) {
   const d = s.detail
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       <Row label={P.window}>{d.window_start && d.window_end ? `${formatBeijing(d.window_start)} – ${formatBeijing(d.window_end)}` : '—'}</Row>
-      <Row label={P.recipient}><UserLink userId={s.recipient_user_id} className="font-mono text-xs">{short(s.recipient_user_id)}</UserLink></Row>
+      <Row label={P.recipient}><Person who={who} id={s.recipient_user_id} /></Row>
       <Row label={P.base}>{n(s.base)}</Row>
       <Row label={P.raw}>{n(s.raw_credits)}</Row>
       <Row label={P.counted}>{n(s.counted_credits)}</Row>
@@ -64,7 +63,7 @@ function Numbers({ s, topups, now }: { s: PromoSheet; topups: number; now: Date 
   )
 }
 
-function Breakdown({ s }: { s: PromoSheet }) {
+function Breakdown({ s, who }: { s: PromoSheet; who: Who }) {
   return (
     <details className="grid gap-2 text-sm">
       <summary className="cursor-pointer text-primary">{P.breakdown}（{s.detail.per.length}）</summary>
@@ -73,7 +72,7 @@ function Breakdown({ s }: { s: PromoSheet }) {
         rows={s.detail.per.map((c) => ({
           key: c.customer,
           cells: [
-            <UserLink key="u" userId={c.customer} className="font-mono text-xs">{short(c.customer)}</UserLink>,
+            <Person key="u" who={who} id={c.customer} />,
             n(c.raw),
             c.capped ? `${n(c.counted)} · ${P.cappedMark}` : n(c.counted),
           ],
@@ -122,16 +121,16 @@ function VoidForm({ s, action }: { s: PromoSheet; action: SaveAction }) {
   )
 }
 
-type CardProps = { sheet: PromoSheet; topups?: number; action: SaveAction; now: Date }
+type CardProps = { sheet: PromoSheet; topups?: number; action: SaveAction; now: Date; who: Who }
 
 /** Everything a sheet is made of and its single-sheet decisions: the table's expanded row. */
-export function PromoSheetDetail({ sheet: s, topups = 0, action, now }: CardProps) {
+export function PromoSheetDetail({ sheet: s, topups = 0, action, now, who }: CardProps) {
   const open = s.status === 'pending' && new Date(s.expires_at) > now
   const voidable = s.status === 'granted' && !s.voided_at && s.expired_credits === null
   return (
     <div className="grid min-w-0 gap-4">
-      <Numbers s={s} topups={topups} now={now} />
-      <Breakdown s={s} />
+      <Numbers s={s} topups={topups} now={now} who={who} />
+      <Breakdown s={s} who={who} />
       {open && <Decisions s={s} action={action} />}
       {voidable && <VoidForm s={s} action={action} />}
     </div>

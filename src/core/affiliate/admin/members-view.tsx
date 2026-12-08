@@ -9,6 +9,7 @@ import { CreateMember } from './create-member'
 import { DirectoryTable, DossierMetrics } from './dossier-directory'
 import { dossier, dossiers } from './dossier-read'
 import { ProfileFacts } from './dossier-profile'
+import { peopleOn } from './people'
 import { DossierSections } from './dossier-sections'
 import { enrollmentLabel } from './enrollment'
 import type { SaveAction } from './form'
@@ -28,6 +29,7 @@ export async function MembersView(props: ViewProps & { actor: string }) {
   if (filters.id) return <MemberView {...props} id={filters.id} />
   const review = filters.tab === 'applications' ? filters.review ?? 'pending' : undefined
   const page = await dossiers(db, actor, { query: filters.q, cursor: filters.cursor, review })
+  const who = await peopleOn(db, page.items.map((r) => r.user_id))
   return (
     <>
       {filters.tab === 'affiliates' && <CreateMember />}
@@ -36,7 +38,7 @@ export async function MembersView(props: ViewProps & { actor: string }) {
         <Field label={COPY.search} placeholder={COPY.searchHint} name="q" className="w-80 max-w-full" defaultValue={filters.q} />
       </FiltersForm>
       <p className="text-xs text-muted-foreground">{DOSSIER.definitions}</p>
-      <DirectoryTable items={page.items} filters={filters} />
+      <DirectoryTable items={page.items} filters={filters} who={who} />
       <NextPage filters={filters} cursor={page.nextCursor} />
     </>
   )
@@ -46,6 +48,7 @@ async function MemberView(props: DossierProps) {
   const { db, actor, action, id, filters } = props
   const member = await dossier(db, actor, id)
   if (!member) return <p>{COPY.noAffiliate}</p>
+  const who = await peopleOn(db, [member.user_id, member.approved_by, member.parent_user_id])
   return (
     <>
       <LinkTo filters={{ tab: filters.tab, review: filters.review }}>{COPY.previous}</LinkTo>
@@ -58,7 +61,7 @@ async function MemberView(props: DossierProps) {
         </UserLink>
       </header>
       <DossierMetrics row={member} />
-      <ProfileFacts member={member} />
+      <ProfileFacts member={member} who={who} />
       <AnnotateMember member={member} action={action} />
       {member.status === 'pending' && <DecideMember member={member} action={action} />}
       {member.status === 'rejected' && <ReopenApplication member={member} action={action} />}

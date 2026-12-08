@@ -7,6 +7,7 @@ import { Field, Hidden, Section, GridTable, FiltersForm, NextPage, Select, LinkT
 import { errors } from './read'
 import { Rates } from './rates'
 import { findUser, overview, settings } from './summary'
+import { PEOPLE_COPY, peopleOn, Person, type Who } from './people'
 
 export async function OverviewView({ db, actor }: { db: ViewProps['db']; actor: string }) {
   const totals = await overview(db, actor)
@@ -103,18 +104,19 @@ export async function SettingsView({ db, action }: Omit<ViewProps, 'filters'>) {
 }
 export async function AttributionView({ db, filters, action, actor }: ViewProps & { actor: string }) {
   const u = filters.q ? await findUser(db, actor, filters.q) : null
+  const who = await peopleOn(db, u ? [u.user_id, u.referred_by] : [])
   return (
     <>
       <FiltersForm tab="attribution">
         <Field label={COPY.userQuery} name="q" defaultValue={filters.q} required />
       </FiltersForm>
       {!u && filters.q && <p>{COPY.noUser}</p>}
-      {u && <AttributionDetail u={u} action={action} />}
+      {u && <AttributionDetail u={u} action={action} who={who} />}
     </>
   )
 }
 
-function AttributionDetail({ u, action }: { u: NonNullable<Awaited<ReturnType<typeof findUser>>>; action: ViewProps['action'] }) {
+function AttributionDetail({ u, action, who }: { u: NonNullable<Awaited<ReturnType<typeof findUser>>>; action: ViewProps['action']; who: Who }) {
   return (
     <Section title={u.email ?? u.user_id}>
       <GridTable
@@ -123,11 +125,11 @@ function AttributionDetail({ u, action }: { u: NonNullable<Awaited<ReturnType<ty
           {
             key: u.user_id,
             cells: [
-              u.user_id,
+              <Person key="account" who={who} id={u.user_id} />,
               u.referred_by ? (
-                <LinkTo key="member" filters={{ tab: 'affiliates', id: u.referred_by }}>
-                  {u.slug ?? u.referred_by}
-                </LinkTo>
+                <Person key="member" who={who} id={u.referred_by}>
+                  <LinkTo filters={{ tab: 'affiliates', id: u.referred_by }}>{u.slug ?? PEOPLE_COPY.openDossier}</LinkTo>
+                </Person>
               ) : (
                 COPY.none
               ),
