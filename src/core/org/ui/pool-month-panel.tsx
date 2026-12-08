@@ -17,7 +17,9 @@ export function PoolMonthPanel({ month, promo }: { month: PoolMonthView | null; 
   // null: the row does not apply to that pool.
   const all: Row[] = [
     [t('in'), month.paid.in, month.promo.granted],
-    [t('allocated'), month.paid.allocated, month.promo.allocated],
+    [t('allocated'), month.paid.allocated, null],
+    // The promotion pool is shared (2056): what goes out of it is what members' generations drew.
+    [t('drawn'), null, month.promo.allocated],
     [t('reclaimed'), month.paid.reclaimed, month.promo.reclaimed],
     [t('clawedBack'), month.paid.clawedBack, null],
     [t('restored'), month.paid.restored, null],

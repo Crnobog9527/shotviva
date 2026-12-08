@@ -71,7 +71,9 @@ function PhoneCode({ phone, actions, next, submitLabel, onBack }: CodeProps) {
     setAnswered(verify.state)
     if (wrongCode) setCode('')
   }
-  useEffect(() => inputRef.current?.focus(), [verify.state])
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [verify.state])
 
   return (
     <>

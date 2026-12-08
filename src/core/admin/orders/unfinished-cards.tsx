@@ -4,6 +4,7 @@ import { usd } from './money'
 import type { AdminCheckoutAttempt } from './unfinished'
 import { UNFINISHED_COPY as COPY } from './unfinished-copy'
 import { Facts, PvuvCell, StatusText } from './unfinished-table'
+import { WaffoRefs } from './waffo-refs'
 
 // Phones: one card per checkout, status beside the person, so nothing needs a sideways scroll.
 export function UnfinishedCards({ rows }: { rows: AdminCheckoutAttempt[] }) {
@@ -30,6 +31,11 @@ export function UnfinishedCards({ rows }: { rows: AdminCheckoutAttempt[] }) {
           <p className="text-xs text-muted-foreground tabular-nums">
             {COPY.columns.createdAt} {formatBeijing(row.createdAt)} · {COPY.columns.sinceSignup} {COPY.sinceSignup(row.minutesFromSignup)}
           </p>
+          {row.waffo ? (
+            <div className="min-w-0 text-xs">
+              <WaffoRefs waffo={row.waffo} />
+            </div>
+          ) : null}
           <div className="min-w-0 overflow-hidden">
             <PvuvCell row={row} />
           </div>

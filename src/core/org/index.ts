@@ -32,14 +32,7 @@ export {
   type PaymentAccountView,
 } from './payment-accounts'
 export { PAYMENT_FIELD_LABELS, PAYMENT_FIELDS, PAYMENT_KIND_LABELS, PAYMENT_KINDS, type PaymentKind } from './payment-labels'
-export {
-  allocateOrgPromoCredits,
-  readMemberPromoStats,
-  readPoolMonth,
-  setOrgPromoAllowance,
-  type MemberPromoStats,
-  type PoolMonth,
-  type PromoMove,
-} from './promo-actions'
+export { readMemberPromoStats, readPoolMonth, type MemberPromoStats, type PoolMonth } from './promo-actions'
+export { readMemberPromoUsage, readSeatPromo, setOrgDefaultPromoLimit, setOrgPromoLimit, type MemberPromoUsage, type SeatPromo } from './promo-limit'
 export { idleSeatBalance, readBatchBalance, readPoolChoiceOffer, spendableBalance, type BatchBalance } from './pool-choice'
 export { bulkGrantOrgCredits, bulkSetOrgAllowance, setOrgDefaultAllowances } from './bulk-actions'

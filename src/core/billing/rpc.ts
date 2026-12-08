@@ -2,7 +2,7 @@ import 'server-only'
 
 import type { z } from 'zod'
 
-import { AppError, TierRequiredError, type ErrorCode } from '@/core/errors'
+import { AppError, OrgPromoLimitError, TierRequiredError, type ErrorCode } from '@/core/errors'
 
 // The slice of a Supabase client these wrappers use. Structural on purpose: callers pass
 // their service-role client (T1 owns its construction) and tests can pass a PostgREST
@@ -93,7 +93,9 @@ const SQL_ERROR_CODES: Record<string, ErrorCode> = {
   ORG_BUSY: 'CONFLICT',
 }
 
-export function toRpcError(fn: string, error: { message: string; code?: string }): AppError {
+export function toRpcError(fn: string, error: { message: string; code?: string; details?: string }): AppError {
+  // A member's monthly cap on the shared promotion pool (2056); the detail is what is left of it.
+  if (error.message === 'ORG_PROMO_LIMIT') return new OrgPromoLimitError(Math.max(0, Number.parseInt(error.details ?? '', 10) || 0))
   if (error.message === 'BATCH_MAX_REQUIRED') return new TierRequiredError('max', 'Multiple templates require Max')
   if (/^CATALOG_(?:CODE|COST)_FLOOR(?:$|:)/.test(error.message)) return new AppError('CODE_CHECKOUT_FLOOR', 'Checkout price is below the current floor', { cause: error })
   const code = SQL_ERROR_CODES[error.message]

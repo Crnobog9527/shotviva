@@ -39,9 +39,12 @@ const balances = (user: string) => row(db, 'select credits, free_credits, org_po
 const jobs = async (user: string) => Number((await row(db, 'select count(*) n from generation_jobs where user_id=$1', [user])).n)
 
 // A partner org with both pools filled and one member holding `paid` and `promo` org credits.
-async function member(paid: number, promo: number, own: { credits?: number; free?: number } = {}) {
+// `promoPool`: what stays in the org's shared promotion pool (2056) after the member's hand-out.
+async function member(paid: number, promo: number, own: { credits?: number; free?: number } = {}, promoPool = 5000) {
   const { orgId, owner } = await partner(db, actor)
-  await db.query('select admin_partner_promo_topup($1,$2)', [actor, { org_id: orgId, recipient: owner, period: m.current, credits: 5000, reason: 't', request_key: randomUUID() }])
+  if (promoPool + promo > 0) {
+    await db.query('select admin_partner_promo_topup($1,$2)', [actor, { org_id: orgId, recipient: owner, period: m.current, credits: promoPool + promo, reason: 't', request_key: randomUUID() }])
+  }
   await db.query('select admin_org_grant($1,$2)', [actor, { org_id: orgId, kind: 'bank_grant', credits: 5000, request_id: 'bank:' + randomUUID() }])
   const staff = await createUser(db, { credits: own.credits ?? 0, freeCredits: own.free ?? 0 })
   await db.query('select org_join($1,(select invite_token from orgs where id=$2))', [staff, orgId])
@@ -84,7 +87,7 @@ it('pays an org member’s 1K from the promotion share only and 2K / 4K from the
 })
 
 it('refuses a member’s tier when its share is short, never using the other share or their own credits', async () => {
-  const paidShare = await member(500, 0, { free: 500 })
+  const paidShare = await member(500, 0, { free: 500 }, 0) // an empty shared promotion pool (2056)
   await refused(db, () => generate(paidShare.staff, '1k'), 'ORG_CREDITS_INSUFFICIENT')
   const promoShare = await member(0, 500, { credits: 500 })
   await refused(db, () => generate(promoShare.staff, '2k'), 'ORG_CREDITS_INSUFFICIENT')
