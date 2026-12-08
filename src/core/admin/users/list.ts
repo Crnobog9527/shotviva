@@ -52,8 +52,9 @@ export async function pageRefusals(db: SupabaseClient, userIds: string[]): Promi
 }
 
 // The account's email, phone, role and ban come from admin_list_users; the shared identity read
-// (user-identity, without Auth calls) adds the note, org seat, affiliate status and referrer.
-const identityOf = (who?: AdminUserIdentity) => ({ identity: who?.identity ?? null, referrer: who?.referrer ?? null })
+// (user-identity, without Auth calls) adds the note, org seat, affiliate status, referrer and
+// payment-page email.
+const identityOf = (who?: AdminUserIdentity) => ({ identity: who?.identity ?? null, referrer: who?.referrer ?? null, contactEmail: who?.contactEmail ?? null })
 
 const toRow = (row: z.infer<typeof rowSchema>, refusals?: RefusalCounts, who?: AdminUserIdentity): UserListRow => ({
   id: row.id,

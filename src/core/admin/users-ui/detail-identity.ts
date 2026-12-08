@@ -8,6 +8,7 @@ export function detailIdentity({ user, extras }: UserDetailData): AdminUserIdent
     id: user.id,
     email: user.email,
     phone: user.phone,
+    contactEmail: extras.contactEmail,
     role: user.role,
     bannedAt: user.bannedAt,
     identity: extras.identity,
