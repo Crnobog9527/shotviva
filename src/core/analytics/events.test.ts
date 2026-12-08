@@ -38,6 +38,7 @@ const valid: { [E in EventName]: unknown } = {
   generate,
   generate_refused: { reason: 'identity_swap', source: 'partner' },
   paywall_view: { trigger: 'insufficient_credits' },
+  wechat_guide_view: { product_id: 'pack_s' },
   gallery_view: { page: 2 },
   catalogue_see_all: { category: 'food-drink' },
   gallery_work_view: { template_id: 'grilled-dish', category: 'food' },
@@ -97,6 +98,7 @@ const EVENT_NAMES = [
       'unlock_paid',
       'upload',
       'upload_error',
+      'wechat_guide_view',
       'work_report',
     ]
 

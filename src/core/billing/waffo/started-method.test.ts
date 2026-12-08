@@ -9,8 +9,9 @@ import { createWaffoCheckout, startedMethod, type WaffoCheckoutDeps } from './ch
 
 vi.mock('server-only', () => ({}))
 
-// 「发起支付未完成」 shows the method the Waffo page offered. With #1079's WeChat-Pay-only wallet row the
-// body still says 'alipay', so the saved attempt records 'wechat_pay' (列表: 微信支付), not 支付宝.
+// 「发起支付未完成」 shows the method the Waffo page offered. With a WeChat-Pay-only wallet row
+// (body.wallet, sent by pages loaded before the WeChat browser guide) the body still says 'alipay',
+// so the saved attempt records 'wechat_pay' (列表: 微信支付), not 支付宝.
 
 const USER = '00000000-0000-4000-8000-000000000001'
 const SESSION = { sessionId: 'cs_1', checkoutUrl: 'https://checkout.waffo.ai/s/cs_1', expiresAt: '2026-11-23T00:30:00Z' }
@@ -55,7 +56,7 @@ describe('createWaffoCheckout (bound) saves the offered method', () => {
     return calls.find((c) => c.fn === 'lock_catalog_checkout')!.args.p_method
   }
 
-  it('wallet=wechat_pay inside WeChat is saved as wechat_pay', async () => {
+  it('wallet=wechat_pay is saved as wechat_pay', async () => {
     expect(await lockedMethod(true, 'wechat_pay')).toBe('wechat_pay')
   })
 

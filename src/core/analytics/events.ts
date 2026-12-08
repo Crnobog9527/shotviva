@@ -131,7 +131,7 @@ export const eventSchemas = {
     uses: z.array(z.enum(INQUIRY_USES)).min(1).max(INQUIRY_USES.length),
   }),
   // `in_wechat`: the request came from WeChat's in-app browser (User-Agent MicroMessenger), where
-  // Alipay cannot open; unset on events from before the flag.
+  // only cards start a checkout; unset on events from before the flag.
   checkout_start: z.strictObject({ ...checkoutProps, method: z.enum(CHECKOUT_START_METHODS),
     code: campaignCode.optional(), discount_percent: z.number().int().min(1).max(90).optional(), in_wechat: z.boolean().optional() }),
   // T74: the template workspace opened, or a template picked in the home generator's picker.
@@ -170,6 +170,9 @@ export const eventSchemas = {
     action: z.enum(TEMPLATE_TOGGLE_ACTIONS),
     surface: z.enum(TEMPLATE_TOGGLE_SURFACES),
   }),
+  // The "open in your browser" guide shown for the wallet line inside WeChat's browser, where no
+  // checkout is started.
+  wechat_guide_view: z.strictObject({ product_id: productIdSchema }),
   // T74: a product picked inside the paywall (a tier, a pack, or Monthly / Yearly moving the pick).
   paywall_select: z.strictObject({ product_id: productIdSchema, method: z.enum(PAYMENT_METHODS) }),
   // T74: the buyer came back from the hosted checkout without paying (Stripe's cancel_url).
@@ -201,6 +204,7 @@ export const BROWSER_EVENTS = [
   'unlock_click',
   'paywall_view',
   'paywall_select',
+  'wechat_guide_view',
   'template_view',
   'catalogue_see_all',
   'template_favorite',
