@@ -187,6 +187,7 @@ export const USERS_COPY = {
   },
   jobColumns: { createdAt: '时间', ref: '编号', template: '模板', status: '状态', model: '模型 · 清晰度', credits: '积分 · 池', compensation: '补偿', actions: '操作' },
   ledgerColumns: { createdAt: '时间', pool: '池', kind: '类型', delta: '变动', balance: '变动后余额', reason: '原因' },
+  ledgerActor: '操作人',
   pools: { free: '免费', paid: '付费' },
   kinds: {
     grant: '赠送',

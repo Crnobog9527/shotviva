@@ -6,8 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { anonClient, connectAdmin, createUser } from './helpers'
 
 // admin_checkout_attempts (2053) and the created_at column it pages on (2052): 「发起支付未完成」 lists
-// every checkout a person opened with its status, newest first. The fixture lives in 2001 so rows
-// other files write today never fall inside the page read here, and is rolled back afterwards.
+// every checkout a person opened with its status, newest first. admin_user_checkout_attempts (2061)
+// is the same rows for one person in the user dialog, admins included, with a payment summary. The
+// fixture lives in 2001 so rows other files write today never fall inside the page read here, and
+// is rolled back afterwards.
 
 let db: Client
 const ids: Record<string, string> = {}
@@ -46,6 +48,15 @@ let unfinished: Row[]
 let all: Row[]
 let paged: Row[]
 let column: { has_default: boolean; not_null: boolean }
+type One = { rows: Row[]; payments: number; unfinished: number; last_at: string | null }
+let buyerOnly: One
+let adminOnly: One
+let nobody: One
+
+async function one(user: string): Promise<One> {
+  const { rows } = await db.query<{ r: One }>('select public.admin_user_checkout_attempts($1, 20) as r', [user])
+  return rows[0]!.r
+}
 
 beforeAll(async () => {
   db = await connectAdmin()
@@ -71,6 +82,9 @@ beforeAll(async () => {
         where table_schema = 'admin' and table_name = 'catalog_checkout_attempts' and column_name = 'created_at'`,
     )
     column = rows[0]!
+    buyerOnly = await one(buyer)
+    adminOnly = await one(admin)
+    nobody = await one(await person('nobody'))
   } finally {
     await db.query('rollback')
   }
@@ -112,6 +126,28 @@ describe('admin_checkout_attempts', () => {
 
   it('is not callable by a client role', async () => {
     const { error } = await anonClient().rpc('admin_checkout_attempts', {})
+    expect(error).not.toBeNull()
+  })
+})
+
+describe('admin_user_checkout_attempts', () => {
+  it('gives one person the very rows the list gives, newest first', () => {
+    expect(buyerOnly.rows).toEqual(all)
+  })
+
+  it("shows an admin account's own attempts, which the list leaves out", () => {
+    expect(adminOnly.rows.map((r) => r.token)).toEqual([ids.adminOnly])
+    expect(adminOnly.rows[0]!.user_id).toBe(ids.admin)
+  })
+
+  it('counts payments and unsettled attempts and names the latest attempt', () => {
+    expect([buyerOnly.payments, buyerOnly.unfinished]).toEqual([1, 2])
+    expect(Date.parse(buyerOnly.last_at!)).toBe(Date.parse('2001-05-04T00:00:00Z'))
+    expect(nobody).toEqual({ rows: [], payments: 0, unfinished: 0, last_at: null })
+  })
+
+  it('is not callable by a client role', async () => {
+    const { error } = await anonClient().rpc('admin_user_checkout_attempts', { p_user: ids.buyer })
     expect(error).not.toBeNull()
   })
 })

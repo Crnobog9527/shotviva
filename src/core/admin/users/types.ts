@@ -1,4 +1,5 @@
 import type { Enrollment } from '@/core/affiliate/enrollment'
+import type { AdminUserIdentity } from '../user-identity/types'
 import type { UserReferrer } from './list-types'
 
 // /admin/users data shapes (ARCHITECTURE §10). credits = paid pool, freeCredits = free pool.
@@ -10,7 +11,9 @@ export type LedgerEntry = {
   kind: string
   delta: number
   balanceAfter: number
+  // The reason without its 「· 操作人 <uuid>」 suffix; the admin it named is `actor`.
   reason: string
+  actor: AdminUserIdentity | null
 }
 
 export type UserDetail = {

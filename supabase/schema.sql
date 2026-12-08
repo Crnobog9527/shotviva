@@ -14887,6 +14887,50 @@ $$;
 ALTER FUNCTION "public"."admin_upsert_template"("p_template" "jsonb", "p_prompt" "jsonb", "p_style_refs" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_user_checkout_attempts"("p_user" "uuid", "p_limit" integer DEFAULT 20) RETURNS "jsonb"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select jsonb_build_object(
+    'rows', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'token', a.token,
+          'created_at', a.created_at,
+          'user_id', a.user_id,
+          'signed_up_at', a.signed_up_at,
+          'product_id', a.product_id,
+          'unit_cents', a.unit_cents,
+          'net_cents', a.net_cents,
+          'channel', a.channel,
+          'method', a.method,
+          'form', a.form,
+          'locale', a.params #>> '{metadata,locale}',
+          'in_wechat', coalesce(a.params #>> '{metadata,in_wechat}' = 'true', false),
+          'session_id', a.session_id,
+          'expires_at', a.expires_at,
+          'settled_at', a.settled_at,
+          'status', case when a.settled_at is not null then 'paid' when a.expires_at > now() then 'open' else 'expired' end,
+          'later_paid', exists (select from public.payments pm where pm.user_id = a.user_id and pm.created_at >= a.created_at),
+          'images', (select count(*) from public.generation_jobs g where g.user_id = a.user_id and g.status = 'succeeded')
+        ) order by a.created_at desc, a.token desc)
+        from (
+          select x.*, xp.created_at as signed_up_at from admin.catalog_checkout_attempts x
+            join public.profiles xp on xp.id = x.user_id
+           where x.user_id = p_user
+           order by x.created_at desc, x.token desc
+           limit least(greatest(coalesce(p_limit, 20), 1), 100)
+        ) a
+    ), '[]'::jsonb),
+    'payments', (select count(*) from public.payments pm where pm.user_id = p_user),
+    'unfinished', (select count(*) from admin.catalog_checkout_attempts x where x.user_id = p_user and x.settled_at is null),
+    'last_at', (select max(x.created_at) from admin.catalog_checkout_attempts x where x.user_id = p_user)
+  )
+$$;
+
+
+ALTER FUNCTION "public"."admin_user_checkout_attempts"("p_user" "uuid", "p_limit" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."admin_view_work"("p_job_id" "uuid") RETURNS TABLE("user_id" "uuid", "status" "text", "output_key" "text", "input_key" "text", "created_at" timestamp with time zone, "deleted_at" timestamp with time zone)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -31983,6 +32027,11 @@ GRANT ALL ON FUNCTION "public"."admin_upsert_template"("p_template" "jsonb", "p_
 
 REVOKE ALL ON FUNCTION "public"."admin_upsert_template"("p_template" "jsonb", "p_prompt" "jsonb", "p_style_refs" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_upsert_template"("p_template" "jsonb", "p_prompt" "jsonb", "p_style_refs" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_user_checkout_attempts"("p_user" "uuid", "p_limit" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_user_checkout_attempts"("p_user" "uuid", "p_limit" integer) TO "service_role";
 
 
 

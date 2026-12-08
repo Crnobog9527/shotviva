@@ -7,6 +7,7 @@ import { formatBeijing } from '../shell/format'
 import { JobActions, type JobSupportActions } from '../support-ui'
 import type { LedgerEntry } from '../users/types'
 import { USERS_COPY as COPY } from './copy'
+import { UserIdentityCell } from './identity-cell'
 
 const JOB_COLUMNS = ['createdAt', 'ref', 'template', 'status', 'model', 'credits', 'compensation', 'actions'] as const
 const LEDGER_COLUMNS = ['createdAt', 'pool', 'kind', 'delta', 'balance', 'reason'] as const
@@ -90,8 +91,16 @@ export function LedgerTable({ entries }: { entries: LedgerEntry[] }) {
               {entry.delta > 0 ? `+${entry.delta}` : entry.delta}
             </TableCell>
             <TableCell className="font-mono">{entry.balanceAfter}</TableCell>
-            <TableCell className="max-w-72 truncate text-xs" title={entry.reason}>
-              {entry.reason}
+            <TableCell className="max-w-72 min-w-40 text-xs whitespace-normal">
+              <span className="line-clamp-2 break-words" title={entry.reason}>
+                {entry.reason}
+              </span>
+              {entry.actor ? (
+                <div className="mt-1 grid gap-0.5">
+                  <span className="text-muted-foreground">{COPY.ledgerActor}</span>
+                  <UserIdentityCell user={entry.actor} />
+                </div>
+              ) : null}
             </TableCell>
           </TableRow>
         ))}
