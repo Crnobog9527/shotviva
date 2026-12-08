@@ -13,6 +13,7 @@ import { USERS_COPY } from './copy'
 import { DETAIL_COPY } from './detail-copy'
 import type { UserTab } from './dialog-url'
 import { overviewFlags, type OverviewFlag } from './overview-flags'
+import { AffiliateNote, LabelLine } from './user-identity'
 import { LedgerTable } from './user-tables'
 
 const COPY = DETAIL_COPY.overview
@@ -34,7 +35,7 @@ export function UserOverview({ data, onTab }: Props) {
         <StatCard title={USERS_COPY.detail.registered} value={day(user.createdAt) ?? USERS_COPY.never} />
       </div>
       <Flags flags={overviewFlags(data)} onTab={onTab} />
-      <NoteBlock identity={extras.identity} />
+      <NoteBlock userId={user.id} identity={extras.identity} />
       <Recent title={COPY.recentJobs(RECENT)} more={COPY.allJobs} onMore={() => onTab('jobs')}>
         <RecentJobs jobs={data.jobs.items.slice(0, RECENT)} />
       </Recent>
@@ -72,8 +73,9 @@ function Flags({ flags, onTab }: { flags: OverviewFlag[]; onTab: (tab: UserTab) 
   )
 }
 
-// The admin's own note, read-only here (it is edited in the list row), and the affiliate note.
-export function NoteBlock({ identity }: { identity: UserDetailData['extras']['identity'] }) {
+// The admin's own note, edited here with the same editor as the list rows and order tables, and the
+// affiliate admin's note.
+export function NoteBlock({ userId, identity }: { userId: string; identity: UserDetailData['extras']['identity'] }) {
   return (
     <section className="grid gap-1 rounded-lg border border-border p-4 text-sm">
       <h3 className="font-semibold">{COPY.note}</h3>
@@ -81,9 +83,8 @@ export function NoteBlock({ identity }: { identity: UserDetailData['extras']['id
         <p className="text-muted-foreground">{COPY.noteUnavailable}</p>
       ) : (
         <>
-          <p className={identity.label ? 'break-words' : 'text-muted-foreground'}>{identity.label ?? COPY.noNote}</p>
-          {identity.affiliate?.note ? <p className="break-words text-muted-foreground">{COPY.affiliateNote}：{identity.affiliate.note}</p> : null}
-          <p className="text-xs text-muted-foreground">{COPY.noteHint}</p>
+          <LabelLine userId={userId} label={identity.label} empty={COPY.noNote} />
+          <AffiliateNote identity={identity} />
         </>
       )}
     </section>

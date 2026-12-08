@@ -2,7 +2,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/core/ui/cn'
 
 import { formatBeijing } from '../shell/format'
-import { UserLink } from '../users-ui/user-link'
+import { UserIdentityCell } from '../users-ui/identity-cell'
 import { usd } from './money'
 import type { AdminCheckoutAttempt } from './unfinished'
 import { UNFINISHED_COPY as COPY } from './unfinished-copy'
@@ -34,11 +34,10 @@ function AttemptRow({ row }: { row: AdminCheckoutAttempt }) {
   return (
     <TableRow>
       <TableCell className="font-mono text-xs whitespace-nowrap">{formatBeijing(row.createdAt)}</TableCell>
-      <TableCell>
-        <UserLink userId={row.userId} title={row.contact || row.userId} className="block max-w-44 truncate">
-          {row.contact || row.userId.slice(0, 8)}
-        </UserLink>
-        <Facts row={row} />
+      <TableCell className="max-w-60 min-w-44 align-top whitespace-normal">
+        <UserIdentityCell user={row.user}>
+          <Facts row={row} />
+        </UserIdentityCell>
       </TableCell>
       <TableCell className="whitespace-nowrap">
         <span className="font-mono text-xs">{row.productId}</span>
