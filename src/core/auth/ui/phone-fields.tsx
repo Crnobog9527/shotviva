@@ -89,3 +89,10 @@ export function ConsentCheck({ form }: { form: AuthForm }) {
     </div>
   )
 }
+
+// The WeChat hand-off (Owner 2026-12-08): an account that recorded the consent above at sign-up
+// sees this line instead of the box.
+export function ConsentLine() {
+  const t = useTranslations('auth.handoff')
+  return <p className="au-sub">{t.rich('consentLine', { terms: legalLink('/terms'), privacy: legalLink('/privacy#phone-numbers') })}</p>
+}

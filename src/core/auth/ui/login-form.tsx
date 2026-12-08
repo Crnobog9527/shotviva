@@ -32,6 +32,9 @@ type Props = {
 
 const addr = (chunks: ReactNode) => <span className="au-addr">{chunks}</span>
 
+// The notice after a WeChat hand-off link turned out spent or expired (auth-screens.tsx).
+export const HANDOFF_EXPIRED = 'handoff_expired'
+
 // /login (design/comps-v3-b/auth.html `?v=login`, `?err=creds|unverified`, `?captcha=1`).
 export function LoginForm({ action, google, resendAction, next, notice, arrived, sender, phone }: Props) {
   const t = useTranslations('auth')
@@ -65,7 +68,8 @@ export function LoginForm({ action, google, resendAction, next, notice, arrived,
       <LoginNotice form={form} notice={notice} resendAction={resendAction} next={next} onResent={setVerifying} />
       {phone ? (
         <AuthTabs
-          initial={notice ? 'email' : 'phone'}
+          // A spent WeChat hand-off link is a phone sign-in to redo: the phone tab stays first.
+          initial={notice && notice !== HANDOFF_EXPIRED ? 'email' : 'phone'}
           phone={<PhoneSignIn actions={phone} next={next} submitLabel={t('login.submit')} />}
           email={<EmailLogin form={form} google={google} next={next} />}
         />

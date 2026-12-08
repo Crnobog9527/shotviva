@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TEST_PRODUCTS } from "../stripe/test-products"
-import { buyLink, buyOptions, holdBuyLink } from "./buy-link"
+import { buyLink, heldLink, holdBuyLink } from "./buy-link"
+import { buyOptions } from "./buy-options"
 
 const SITE = "https://shotviva.com"
 
@@ -50,41 +51,67 @@ function browserAt(path: string) {
   return { location, go }
 }
 
+const TOKEN = `svh_${"ab".repeat(32)}`
+const flush = () => new Promise((done) => setTimeout(done, 0))
+const answers = (ref: string | null, handoff: string | null = null) => ({ ref: async () => ref, handoff: async () => handoff })
+
 describe("holdBuyLink", () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it("puts the buy link in the address bar, adds the partner once known, and puts the address back", async () => {
     const { location } = browserAt("/zh/generate?t=1")
     const known = vi.fn()
-    const undo = holdBuyLink("pro_monthly", "zh", known, async () => "cafe-one")
+    const undo = holdBuyLink("pro_monthly", "zh", known, answers("cafe-one"))
     expect(location.href).toBe(`${SITE}/zh/pricing?buy=pro_monthly`)
     // Not known yet: the copy button is still waiting.
     expect(known).not.toHaveBeenCalled()
-    await Promise.resolve()
+    await flush()
     expect(location.href).toBe(`${SITE}/zh/pricing?buy=pro_monthly&ref=cafe-one`)
-    expect(known).toHaveBeenCalledWith("cafe-one")
+    expect(known).toHaveBeenCalledWith({ ref: "cafe-one", handoff: null })
     undo()
     expect(location.href).toBe(`${SITE}/zh/generate?t=1`)
+  })
+
+  it("puts a signed-in buyer's hand-off in the fragment, and takes it out again", async () => {
+    const { location } = browserAt("/zh/pricing")
+    const known = vi.fn()
+    const undo = holdBuyLink("pro_monthly", "zh", known, answers("cafe-one", TOKEN))
+    await flush()
+    expect(location.href).toBe(`${SITE}/zh/pricing?buy=pro_monthly&ref=cafe-one#h=${TOKEN}`)
+    expect(known).toHaveBeenCalledWith({ ref: "cafe-one", handoff: TOKEN })
+    undo()
+    expect(location.href).toBe(`${SITE}/zh/pricing`)
   })
 
   it("says there is no partner too, and nothing once the guide is gone", async () => {
     browserAt("/pricing")
     const known = vi.fn()
-    holdBuyLink("pack_s", "en", known, async () => null)
-    await Promise.resolve()
-    expect(known).toHaveBeenCalledWith(null)
+    holdBuyLink("pack_s", "en", known, answers(null))
+    await flush()
+    expect(known).toHaveBeenCalledWith({ ref: null, handoff: null })
     const late = vi.fn()
-    holdBuyLink("pack_s", "en", late, async () => "cafe-one")()
-    await Promise.resolve()
+    holdBuyLink("pack_s", "en", late, answers("cafe-one", TOKEN))()
+    await flush()
     expect(late).not.toHaveBeenCalled()
   })
 
   it("leaves a page the buyer has moved on to alone", async () => {
     const { location, go } = browserAt("/pricing")
-    const undo = holdBuyLink("pack_s", "en", vi.fn(), async () => "cafe-one")
+    const undo = holdBuyLink("pack_s", "en", vi.fn(), answers("cafe-one", TOKEN))
     go("/account")
-    await Promise.resolve()
+    await flush()
     undo()
     expect(location.href).toBe(`${SITE}/account`)
+  })
+})
+
+describe("heldLink", () => {
+  it("is the plain buy link without a hand-off, the fragment only with one", () => {
+    expect(heldLink(`${SITE}/zh/pricing`, "pack_s", "zh", { ref: null, handoff: null })).toBe(`${SITE}/zh/pricing?buy=pack_s`)
+    const link = new URL(heldLink(`${SITE}/zh/pricing`, "pack_s", "zh", { ref: "cafe-one", handoff: TOKEN }))
+    expect(link.search).toBe("?buy=pack_s&ref=cafe-one")
+    expect(link.hash).toBe(`#h=${TOKEN}`)
+    // Never something else in that place.
+    expect(heldLink(`${SITE}/zh/pricing`, "pack_s", "zh", { ref: null, handoff: "svh_short" })).toBe(`${SITE}/zh/pricing?buy=pack_s`)
   })
 })

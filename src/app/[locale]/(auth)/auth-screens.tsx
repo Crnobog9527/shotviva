@@ -5,7 +5,8 @@ import { Suspense, useEffect, useState, type ComponentProps, type ReactNode } fr
 
 import { loginNotice } from '@/core/auth/guest-gate'
 import { nextIn } from '@/core/auth/redirect-target'
-import { LoginForm, ResetRequestForm, SignupForm } from '@/core/auth/ui'
+import { handoffNext } from '@/core/auth/handoff/link'
+import { HandoffSignIn, LoginForm, ResetRequestForm, SignupForm, useHandoffFragment, type HandoffActions, type PhoneActions } from '@/core/auth/ui'
 import type { Locale } from '@/core/i18n'
 
 import { Arrived } from './arrived'
@@ -24,7 +25,12 @@ import { Arrived } from './arrived'
 // the expired-link notice), so each is keyed on them: only a value that differs from the default
 // remounts the form, once.
 type Shared = { locale: Locale; connectPath: string }
-type LoginProps = Omit<ComponentProps<typeof LoginForm>, 'next' | 'notice' | 'arrived'> & Shared
+type LoginProps = Omit<ComponentProps<typeof LoginForm>, 'next' | 'notice' | 'arrived'> &
+  Shared & {
+    // `phone`: the hand-off's account signs in by phone, so after a hand-off the form offers the
+    // phone tab in English too (where /login otherwise has none).
+    handoff: HandoffActions & { phone: PhoneActions }
+  }
 type SignupProps = Omit<ComponentProps<typeof SignupForm>, 'next' | 'arrived' | 'initialTab'> & Shared
 type ResetProps = Omit<ComponentProps<typeof ResetRequestForm>, 'linkExpired'>
 
@@ -48,10 +54,21 @@ function useAddress(): [Read, ReactNode] {
   return [(name) => params?.get(name) ?? null, reader]
 }
 
-export function LoginScreen({ locale, connectPath, google, ...form }: LoginProps) {
+// A WeChat sign-in hand-off link (#h=…) shows its own short form first (handoff-sign-in.tsx); a
+// spent or expired one falls back to this form with a notice.
+export function LoginScreen({ locale, connectPath, google, handoff, phone, ...form }: LoginProps) {
   const [param, reader] = useAddress()
   const next = nextIn(param('next'), locale)
-  const notice = loginNotice(param('error'))
+  const passed = useHandoffFragment()
+  const notice = passed.expired ? 'handoff_expired' : loginNotice(param('error'))
+  if (passed.token) {
+    return (
+      <>
+        {reader}
+        <HandoffSignIn token={passed.token} next={handoffNext(param('next'), locale)} actions={handoff} onLeave={passed.leave} />
+      </>
+    )
+  }
   return (
     <>
       {reader}
@@ -59,6 +76,7 @@ export function LoginScreen({ locale, connectPath, google, ...form }: LoginProps
         key={notice ?? ''}
         {...form}
         google={google}
+        phone={phone ?? (passed.left ? handoff.phone : undefined)}
         next={next}
         notice={notice}
         arrived={<Arrived next={next} page="login" connectPath={connectPath} />}

@@ -57,6 +57,7 @@ const FROM_APP: Record<ErrorCode, PartnerErrorCode> = {
   AUTH_OTP_INVALID: 'internal',
   AUTH_SIGNUP_LIMITED: 'internal',
   AUTH_PHONE_TAKEN: 'internal',
+  AUTH_HANDOFF_EXPIRED: 'internal',
   CONFLICT: 'invalid_input',
   TEMPLATE_UNAVAILABLE: 'invalid_input',
   TEMPLATE_QUOTE_CHANGED: 'invalid_input',

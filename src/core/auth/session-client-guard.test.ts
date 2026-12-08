@@ -18,6 +18,8 @@ const ALLOWED = new Set([
   'src/core/auth/flows/phone.ts',
   'src/core/auth/flows/sign-in.ts',
   'src/core/auth/flows/sign-up.ts',
+  // The WeChat sign-in hand-off's code check, a Server Action only.
+  'src/core/auth/handoff/flow.ts',
 ])
 
 function sources(dir: string): string[] {

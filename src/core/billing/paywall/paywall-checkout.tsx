@@ -60,7 +60,7 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
   const [open, setOpen] = useState(false)
   const [method, setMethod] = useState<CheckoutMethod | null>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const { bar, clearStatus, copiedLink } = usePurchaseCheckout(purchase, method, open)
+  const { bar, clearStatus, copiedLink, personalLink } = usePurchaseCheckout(purchase, method, open)
   const pending = bar.status === "pending"
   const selectMethod = (next: CheckoutMethod | null) => {
     clearStatus()
@@ -99,7 +99,7 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
           />
         }
       >
-        <PayMethods method={method} onChange={selectMethod} kind={purchase.resolved.kind} period={purchase.period} cents={purchase.quote.cents} disabled={pending} failedLink={copiedLink && !copiedLink.ok ? copiedLink.link : null} />
+        <PayMethods method={method} onChange={selectMethod} kind={purchase.resolved.kind} period={purchase.period} cents={purchase.quote.cents} disabled={pending} failedLink={copiedLink && !copiedLink.ok ? copiedLink.link : null} personalLink={personalLink} />
       </ResponsiveSheet>
     </>
   )
@@ -124,6 +124,7 @@ function usePurchaseCheckout({ resolved, period, quote, locked, note }: Purchase
   return {
     clearStatus: () => { checkout.clearStatus(); guide.reset() },
     copiedLink: external ? guide.copied : null,
+    personalLink: external && guide.personal,
     bar: external ? { ...bar, ...copyLinkBar(t, guide), onClick: (event: MouseEvent<HTMLButtonElement>) => void guide.copy(event.currentTarget.parentElement ?? document.body) } : bar,
   }
 }

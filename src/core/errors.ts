@@ -40,6 +40,8 @@ export const ERROR_CODES = [
   'AUTH_OTP_INVALID',
   'AUTH_SIGNUP_LIMITED',
   'AUTH_PHONE_TAKEN',
+  // A WeChat sign-in hand-off link that is unknown, expired or already used (core/auth/handoff).
+  'AUTH_HANDOFF_EXPIRED',
   // Idempotency key reused for a different request, or a job settled the other way.
   'CONFLICT',
   // Per-account generation limit (core/jobs/rate-limit.ts).
@@ -125,6 +127,7 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   AUTH_OTP_INVALID: 401,
   AUTH_SIGNUP_LIMITED: 429,
   AUTH_PHONE_TAKEN: 409,
+  AUTH_HANDOFF_EXPIRED: 410,
   CONFLICT: 409,
   RATE_LIMITED: 429,
   TIER_REQUIRED: 403,

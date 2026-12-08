@@ -12,15 +12,16 @@ import { WechatBrowserGuide } from "./wechat-browser-guide"
 
 type Props = {
   method: CheckoutMethod | null; onChange(method: CheckoutMethod): void; kind: "plan" | "pack"; period: Period; cents?: number | null; disabled?: boolean
-  // Inside WeChat: the buy link to show when the copy button could not copy it.
-  failedLink?: string | null
+  // Inside WeChat: the buy link to show when the copy button could not copy it, and whether it
+  // carries the buyer's sign-in hand-off.
+  failedLink?: string | null; personalLink?: boolean
 }
 
 // The payment groups (DESIGN §4.5): card with Apple Pay and Google Pay, and the wallets (支付宝 /
 // 微信支付 on Stripe while STRIPE_WECHAT_PAY is on, T73; otherwise Alipay alone); zh pages on Stripe lead with 中国银行卡
 // (ARCHITECTURE §6.3, T64). For a plan a card renews and a wallet buys one period; for a pack
 // all are one-time (copy.ts).
-export function PayMethods({ method, onChange, kind, period, cents = null, disabled, failedLink = null }: Props) {
+export function PayMethods({ method, onChange, kind, period, cents = null, disabled, failedLink = null, personalLink = false }: Props) {
   const t = useTranslations("paywall")
   const channel = usePaymentChannel()
   const wechatPay = useWechatPay()
@@ -66,7 +67,7 @@ export function PayMethods({ method, onChange, kind, period, cents = null, disab
         </label>
       ))}
     </div>
-    {method && needsExternalBrowser(inWechat, method) && <WechatBrowserGuide subject={guideSubject(channel, method, wechatPay, cents)} failedLink={failedLink} />}
+    {method && needsExternalBrowser(inWechat, method) && <WechatBrowserGuide subject={guideSubject(channel, method, wechatPay, cents)} failedLink={failedLink} personal={personalLink} />}
     {cap && <WechatCap note={cap} text={t(cap.key)} />}
     </>
   )
