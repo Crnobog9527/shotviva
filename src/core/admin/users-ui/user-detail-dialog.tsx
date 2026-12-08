@@ -50,9 +50,14 @@ function reloading<I, T>(action: (input: I) => Promise<ActionValue<T>>, reload: 
 // a computer, the whole screen on a phone. Header and tab row fixed, the tab's panel scrolls.
 export function UserDetailDialog({ userId, jobId, actions, stripeLive, onClose, tab, onTab }: Props) {
   const detail = useUserDetail(userId, jobId, actions.load)
-  // Another tab starts at its top, not where the last one was scrolled to.
+  // Another tab starts at its top, not where the last one was scrolled to. A block body: Chrome's
+  // scrollTo() now returns a Promise, and an arrow would hand it to React as the cleanup, which
+  // throws "is not a function" when the dialog is hidden or unmounted (the whole admin page fell
+  // to the error boundary, Owner 2026-12-08).
   const body = useRef<HTMLDivElement>(null)
-  useEffect(() => body.current?.scrollTo({ top: 0 }), [tab])
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 })
+  }, [tab])
   const { reload } = detail
   const userActions = useMemo<UserAdminActions>(
     () => ({
