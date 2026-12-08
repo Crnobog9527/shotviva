@@ -10,7 +10,7 @@ import { USER_TIERS, type UserTier } from '../users/list-types'
 import { RefusalFlag, TierBadge, UserStatus } from './badges'
 import { USERS_COPY } from './copy'
 import { detailIdentity } from './detail-identity'
-import { IdentityTags } from './user-identity'
+import { ContactEmailLine, IdentityTags } from './user-identity'
 
 const COPY = USERS_COPY.dialog
 
@@ -49,7 +49,14 @@ export function UserDialogHeader({ userId, data, actions }: { userId: string; da
 }
 
 function HeaderIdentity({ data }: { data: UserDetailData | undefined }) {
-  return data ? <IdentityTags user={detailIdentity(data)} /> : null
+  if (!data) return null
+  const user = detailIdentity(data)
+  return (
+    <>
+      <ContactEmailLine user={user} />
+      <IdentityTags user={user} />
+    </>
+  )
 }
 
 function Fact({ term, value }: { term: string; value: string }) {

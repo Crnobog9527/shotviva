@@ -3,14 +3,15 @@ import { createAdminSupabase } from '@/core/auth'
 import { jsonResponse } from '@/core/api-response'
 import { attemptIdentity, resumeAttempt, finishStripe, finishWaffo } from '@/core/billing/catalog-attempt'
 import { DISCOUNT_CANCEL_COOKIE, stripeClient, type CheckoutBody } from '@/core/billing/stripe'
-import { buyerBillingDetail, waffoClient } from '@/core/billing/waffo'
+import { buyerPrefill, waffoClient } from '@/core/billing/waffo'
 import { PRODUCT_IDS, type PaymentChannel, type SiteProduct } from '@/core/config'
 import { catalogReadErrorCode } from '@/core/billing/product-catalog'
 import { serverEnv } from '@/core/env'
 import { AppError } from '@/core/errors'
 import { site } from '@/site/site.config'
 
-export async function findRetry(request: NextRequest, user: string, body: CheckoutBody, channel: PaymentChannel) {
+export async function findRetry(request: NextRequest, buyer: { id: string; email: string | null }, body: CheckoutBody, channel: PaymentChannel) {
+  const user = buyer.id
   const nonce = request.headers.get('idempotency-key')
   const id = attemptIdentity(user, body, nonce)
   if (body.pricing_version !== 'v2' || (!nonce && serverEnv().VERCEL_ENV !== 'preview')) return { id }
@@ -31,7 +32,7 @@ export async function findRetry(request: NextRequest, user: string, body: Checko
   const result =
     channel === 'stripe'
       ? await finishStripe(db, stripeClient(), user, id.token, saved)
-      : await finishWaffo(db, waffoClient(), user, id.token, saved, saved.session_url ? undefined : await buyerBillingDetail(db, user))
+      : await finishWaffo(db, waffoClient(), user, id.token, saved, saved.session_url ? undefined : await buyerPrefill(db, buyer))
   return { id, response: checkoutResponse(result) }
 }
 

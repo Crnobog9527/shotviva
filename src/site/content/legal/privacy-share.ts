@@ -11,7 +11,7 @@ const providers = [
   'OpenAI: creates images. We send it your photo, the template instructions and the text you entered. OpenAI processes this data under its API terms.',
   'Volcano Engine (Beijing Volcano Engine Technology Co., Ltd., mainland China): creates images for some templates. For those templates we send it your photo, any reference images, the template instructions and the text you entered, and it processes them on its servers in mainland China under its own terms.',
   'Stripe and Link: payments, subscriptions and billing portals. For card purchases where Link is the merchant of record, Link also receives your purchase details as the seller.',
-  'Waffo: backup payment provider for one-time payments.',
+  'Waffo: backup payment provider for one-time payments. To fill in its checkout page we send it your account email address or, if your account has none, the email address from an earlier Waffo payment.',
   'PVUV.ai: website analytics (which pages are visited and where visitors come from) and the report of which pages automated crawlers fetch, described in "Analytics and cookies" below.',
   'Sentry: error reports, with email addresses, phone numbers and access tokens removed before they are sent.',
   'Resend: delivers account emails such as email confirmation and password reset.',

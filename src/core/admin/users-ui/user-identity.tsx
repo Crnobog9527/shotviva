@@ -43,6 +43,18 @@ export function IdentityLines({ user }: { user: AdminUserIdentity }) {
   )
 }
 
+// The email typed on Waffo's payment page (Owner 2026-12-08), marked as unverified and kept apart
+// from the account's own; nothing when it is the same address.
+export function ContactEmailLine({ user }: { user: AdminUserIdentity }) {
+  const email = user.contactEmail
+  if (!email || email.toLowerCase() === user.email?.toLowerCase()) return null
+  return (
+    <p className="min-w-0 text-xs break-all text-muted-foreground">
+      {COPY.contactEmail}：<span className="text-foreground select-all">{email}</span>（{COPY.unverified}）
+    </p>
+  )
+}
+
 // The referrer and the seats alone, without the note: the dialog header, where the note has its
 // own block below.
 export function IdentityTags({ user }: { user: AdminUserIdentity }) {

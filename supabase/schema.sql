@@ -20130,6 +20130,26 @@ $$;
 ALTER FUNCTION "public"."reconcile_dispute_submitted"("p_dispute_id" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."record_buyer_contact_email"("p_user_id" "uuid", "p_email" "text", "p_order_id" "text", "p_captured_at" timestamp with time zone, "p_renewal" boolean DEFAULT false) RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  insert into public.buyer_contact_emails as c (user_id, email, source, order_id, captured_at)
+  select p.id, p_email, 'waffo_checkout', p_order_id, least(coalesce(p_captured_at, now()), now())
+    from public.profiles p
+   where p.id = p_user_id
+  on conflict (user_id) do update
+    set email = excluded.email, source = excluded.source, order_id = excluded.order_id, captured_at = excluded.captured_at
+    where not p_renewal and excluded.captured_at > c.captured_at;
+  return found;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."record_buyer_contact_email"("p_user_id" "uuid", "p_email" "text", "p_order_id" "text", "p_captured_at" timestamp with time zone, "p_renewal" boolean) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."record_first_touch"("p_user" "uuid", "p_touch" "jsonb") RETURNS boolean
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -24194,6 +24214,25 @@ CREATE TABLE IF NOT EXISTS "public"."business_inquiries" (
 ALTER TABLE "public"."business_inquiries" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."buyer_contact_emails" (
+    "user_id" "uuid" NOT NULL,
+    "email" "text" NOT NULL,
+    "source" "text" NOT NULL,
+    "order_id" "text" NOT NULL,
+    "captured_at" timestamp with time zone NOT NULL,
+    CONSTRAINT "buyer_contact_emails_email_check" CHECK ((("length"("email") <= 254) AND ("email" ~ '^[^@[:space:][:cntrl:]]+@[^@[:space:][:cntrl:]]+\.[^@[:space:][:cntrl:]]+$'::"text"))),
+    CONSTRAINT "buyer_contact_emails_order_id_check" CHECK (("order_id" ~ '^[A-Za-z0-9_.:-]{1,160}$'::"text")),
+    CONSTRAINT "buyer_contact_emails_source_check" CHECK (("source" = 'waffo_checkout'::"text"))
+);
+
+
+ALTER TABLE "public"."buyer_contact_emails" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."buyer_contact_emails" IS 'Unverified contact email typed on the payment page. Never a login identifier, never for marketing. Private.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."code_redemption_blocks" (
     "id" "uuid" NOT NULL,
     "code_id" "uuid",
@@ -26079,6 +26118,11 @@ ALTER TABLE ONLY "public"."bundle_featured_locale"
 
 ALTER TABLE ONLY "public"."business_inquiries"
     ADD CONSTRAINT "business_inquiries_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."buyer_contact_emails"
+    ADD CONSTRAINT "buyer_contact_emails_pkey" PRIMARY KEY ("user_id");
 
 
 
@@ -28271,6 +28315,11 @@ ALTER TABLE ONLY "public"."business_inquiries"
 
 
 
+ALTER TABLE ONLY "public"."buyer_contact_emails"
+    ADD CONSTRAINT "buyer_contact_emails_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."code_redemption_blocks"
     ADD CONSTRAINT "code_redemption_blocks_code_id_fkey" FOREIGN KEY ("code_id") REFERENCES "public"."codes"("id") ON DELETE SET NULL;
 
@@ -29288,6 +29337,9 @@ ALTER TABLE "public"."bundle_featured_locale" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."business_inquiries" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."buyer_contact_emails" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "category_public_read" ON "public"."template_categories" AS RESTRICTIVE FOR SELECT TO "authenticated", "anon" USING ((("kind" = 'template'::"text") AND "is_visible" AND (("parent_id" IS NULL) OR ("parent_id" IN ( SELECT "admin"."visible_template_category_keys"() AS "visible_template_category_keys")))));
@@ -32739,6 +32791,11 @@ GRANT ALL ON FUNCTION "public"."reconcile_dispute_submitted"("p_dispute_id" "tex
 
 
 
+REVOKE ALL ON FUNCTION "public"."record_buyer_contact_email"("p_user_id" "uuid", "p_email" "text", "p_order_id" "text", "p_captured_at" timestamp with time zone, "p_renewal" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."record_buyer_contact_email"("p_user_id" "uuid", "p_email" "text", "p_order_id" "text", "p_captured_at" timestamp with time zone, "p_renewal" boolean) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."record_first_touch"("p_user" "uuid", "p_touch" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."record_first_touch"("p_user" "uuid", "p_touch" "jsonb") TO "service_role";
 
@@ -33337,6 +33394,10 @@ GRANT ALL ON TABLE "public"."bundle_featured_locale" TO "service_role";
 
 
 GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE "public"."business_inquiries" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."buyer_contact_emails" TO "service_role";
 
 
 

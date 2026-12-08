@@ -15,7 +15,7 @@ import { quoteMetadata, type CheckoutPrice } from '../checkout-price'
 import { CHECKOUT_RETURN, successPath, type CheckoutBody } from '../stripe/checkout'
 import { overWechatLimit } from '../wechat-limit'
 import { wechatMetadata } from '../wechat-browser'
-import { createWithBillingDetail, withoutBillingDetail } from './billing-detail'
+import { createWithPrefill, withoutPrefill } from './prefill'
 import type { WaffoApi, WaffoBillingDetail, WaffoSessionRequest } from './client'
 
 // Waffo hosted checkout for one product (ARCHITECTURE §6.3, T50). A membership paid by card is a
@@ -79,7 +79,7 @@ export function waffoMethods(method: CheckoutBody['method'], wechat: boolean, we
 
 export function waffoSessionRequest(
   deps: Pick<WaffoCheckoutDeps, 'productIds' | 'subscriptionProductIds' | 'origin' | 'returnToHosts' | 'wechatPay'>,
-  input: { userId: string; product: SiteProduct; body: CheckoutBody; orderRef: string; quote?: CheckoutPrice; billing?: WaffoBillingDetail; inWechat?: boolean },
+  input: { userId: string; product: SiteProduct; body: CheckoutBody; orderRef: string; quote?: CheckoutPrice; billing?: WaffoBillingDetail; buyerEmail?: string; inWechat?: boolean },
 ): WaffoSessionRequest {
   const { product, body } = input
   const recurring = isRecurring(product, body.method)
@@ -98,17 +98,19 @@ export function waffoSessionRequest(
     orderMerchantExternalId: input.quote ? `v2_${input.orderRef}` : input.orderRef,
     language: body.locale === 'zh' ? 'zh-Hans' : 'en',
     includePaymentMethods: waffoMethods(body.method, deps.wechatPay === true && !overWechatLimit(cents), body.wallet === 'wechat_pay'),
-    ...sessionOptions(Boolean(input.quote), recurring, input.billing),
+    ...sessionOptions(Boolean(input.quote), recurring, input),
   }
 }
 
-function sessionOptions(quoted: boolean, recurring: boolean, billing?: WaffoBillingDetail): Partial<WaffoSessionRequest> {
+function sessionOptions(quoted: boolean, recurring: boolean, { billing, buyerEmail }: { billing?: WaffoBillingDetail; buyerEmail?: string }): Partial<WaffoSessionRequest> {
   return {
     // The default can expose merchant dashboard codes; v2 offers exactly the quoted pack/plan.
     ...(quoted && { allowPromotionCodes: false }),
     ...(quoted && recurring ? { withTrial: false } : {}),
     // 开票信息: only for the current owner of an org with a saved profile (billing-detail.ts).
     ...(billing && { billingDetail: billing }),
+    // The account email, else the contact email saved from an earlier payment (contact-email.ts).
+    ...(buyerEmail && { buyerEmail }),
   }
 }
 
@@ -116,7 +118,7 @@ type BoundCheckout = { attempt: Attempt; db: RpcClient; store: { storeId: string
 
 export async function createWaffoCheckout(
   deps: WaffoCheckoutDeps,
-  input: { userId: string; body: CheckoutBody; quote?: CheckoutPrice; bound?: BoundCheckout; billing?: WaffoBillingDetail; inWechat?: boolean },
+  input: { userId: string; body: CheckoutBody; quote?: CheckoutPrice; bound?: BoundCheckout; billing?: WaffoBillingDetail; buyerEmail?: string; inWechat?: boolean },
 ): Promise<{ url: string }> {
   const product = deps.products.find((p) => p.id === input.body.product_id)
   if (!product || product.priceUsd <= 0) throw new AppError('NOT_FOUND', 'Unknown product')
@@ -128,10 +130,11 @@ export async function createWaffoCheckout(
     quote: input.quote,
     orderRef,
     billing: input.billing,
+    buyerEmail: input.buyerEmail,
     inWechat: input.inWechat,
   })
   const url = input.bound ? await openBound(deps.waffo, input.userId, input.bound, request, isRecurring(product, input.body.method))
-    : checkoutUrl(await createWithBillingDetail(deps.waffo, request, request.billingDetail))
+    : checkoutUrl(await createWithPrefill(deps.waffo, request, request))
   ;(deps.trackStart ?? trackCheckoutStart)(input.userId, {
     product_id: product.id,
     tier: product.tier,
@@ -157,10 +160,11 @@ async function openBound(waffo: WaffoCheckoutDeps['waffo'], user: string, bound:
   Object.assign(request.metadata, {
     catalog_attempt: attempt.token, catalog_price: request.productId, catalog_revision: String(attempt.revision),
   })
-  // The company title is not saved with the attempt: it is added when the session is created
-  // (billing-detail.ts), so a title Waffo refuses can be dropped without touching the saved terms.
-  const params = withoutBillingDetail(request)
+  // The email and company title are not saved with the attempt: they are added when the session is
+  // created (prefill.ts), so one Waffo refuses can be dropped without touching the saved terms.
+  const params = withoutPrefill(request)
   const method = startedMethod(attempt.body.method, request.includePaymentMethods)
   const saved = await lockAttempt(db, user, attempt, { channel: 'waffo', key, price: request.productId, recurring, params, store, method })
-  return (await finishWaffo(db, waffo, user, attempt.token, saved, request.billingDetail)).url
+  const prefill = { billingDetail: request.billingDetail, buyerEmail: request.buyerEmail }
+  return (await finishWaffo(db, waffo, user, attempt.token, saved, prefill)).url
 }

@@ -172,7 +172,7 @@ async function userCheckouts(db: SupabaseClient, userId: string): Promise<UserCh
 }
 
 // All five blocks at once; the signup IP comes from the profile the page already read.
-export async function loadUserExtras(db: SupabaseClient, user: { id: string; signupIp: string | null }, codesCursor?: string | null): Promise<Omit<UserExtras, 'identity'>> {
+export async function loadUserExtras(db: SupabaseClient, user: { id: string; signupIp: string | null }, codesCursor?: string | null): Promise<Omit<UserExtras, 'identity' | 'contactEmail'>> {
   const [payments, checkouts, subscription, graylum, sameIp, requests, refusals, codeHistory] = await Promise.all([
     userPayments(db, user.id),
     userCheckouts(db, user.id),

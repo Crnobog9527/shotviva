@@ -18,7 +18,7 @@ export const privacyPhoneSections: readonly [LegalSection, ...LegalSection[]] = 
           'The code: it works for five minutes and only once. We do not keep it, and it never appears in our logs, error reports or analytics.',
           'Limits: to stop abuse, each number can receive one code a minute and five a day, and each network twenty a day. For this we keep a record of each code request for two days: a one-way hash of the phone number (not the number itself), the IP address the request came from, and the time.',
           'Our SMS provider: the phone number and the code are passed to an SMS service provider, which delivers the text message in mainland China. It receives only the number and the code, and only to deliver the message.',
-          'A phone account may have no email address. When you buy something, the payment provider asks for an email address on its own checkout page to send your receipt. Replies to your support messages appear in Help & feedback on your account page.',
+          'A phone account may have no email address. When you buy something, the payment provider asks for an email address on its own checkout page to send your receipt (see "What we collect" for what we keep of it). Replies to your support messages appear in Help & feedback on your account page.',
         ],
       },
       'Transfer outside mainland China: your account, including your phone number, is stored and processed in the United States (see "Where information is processed"). Before we send a code, we ask you to agree, in a separate box, to this policy and to this transfer of your personal information outside mainland China. If you do not agree, use email sign-in instead.',

@@ -44,7 +44,7 @@ vi.mock('@/core/billing/waffo', () => ({
   waffoConfig: () => ({ productIds: {}, subscriptionProductIds: {} }),
   waffoWechatPayEnabled: () => false,
   createWaffoCheckout: mocks.createWaffoCheckout,
-  buyerBillingDetail: mocks.billing,
+  buyerPrefill: async (db: unknown, user: { id: string; email: string | null }) => ({ billingDetail: await mocks.billing(db, user.id), buyerEmail: user.email ?? undefined }),
 }))
 
 const { POST } = await import('./route')
