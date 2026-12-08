@@ -5080,6 +5080,21 @@ $$;
 ALTER FUNCTION "public"."_org_promo_grant"("p_org" "uuid", "p_credits" integer, "p_expires" timestamp with time zone, "p_request" "text", "p_note" "text", "p_actor" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."_org_promo_held_rows"("p_org" "uuid") RETURNS TABLE("user_id" "uuid", "held" integer, "free" integer, "back" integer)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select m.user_id, m.held_promo_credits, coalesce(p.free_credits, 0),
+         greatest(0, least(m.held_promo_credits, coalesce(p.free_credits, 0)))::integer
+    from public.org_members m join public.profiles p on p.id = m.user_id
+   where m.org_id = p_org and m.status = 'active' and m.held_promo_credits > 0
+   order by m.user_id;
+$$;
+
+
+ALTER FUNCTION "public"."_org_promo_held_rows"("p_org" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."_org_promo_limit_input"("p_input" "jsonb", "p_allow_default" boolean) RETURNS "jsonb"
     LANGUAGE "plpgsql" IMMUTABLE
     SET "search_path" TO ''
@@ -11339,6 +11354,79 @@ $$;
 
 
 ALTER FUNCTION "public"."admin_org_picker_affiliate_history"("p_users" "uuid"[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_org_promo_held"("p_actor" "uuid") RETURNS TABLE("org_id" "uuid", "org_name" "text", "org_status" "text", "promo_pool_credits" bigint, "promo_expires_at" timestamp with time zone, "user_id" "uuid", "held" integer, "free" integer, "back" integer)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform public._org_require_admin(p_actor);
+  return query
+    select o.id, o.name, o.status, o.promo_pool_credits::bigint, o.promo_expires_at, r.user_id, r.held, r.free, r.back
+      from public.orgs o cross join lateral public._org_promo_held_rows(o.id) r
+     order by o.name, o.id, r.user_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_org_promo_held"("p_actor" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_org_promo_return_held"("p_actor" "uuid", "p_org" "uuid", "p_expected" bigint) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  o public.orgs;
+  r record;
+  v_total bigint;
+  v_pool bigint;
+  v_members jsonb := '[]'::jsonb;
+  v_key text;
+begin
+  perform public._org_require_admin(p_actor);
+  if p_org is null or p_expected is null or p_expected < 0 then raise exception 'INVALID_INPUT'; end if;
+  select * into o from public.orgs where id = p_org for no key update;
+  if not found then raise exception 'ORG_NOT_FOUND'; end if;
+  if exists (select from public.admin_audit_log l where l.action = 'org_promo_return_held' and l.target_id = o.id::text) then
+    return jsonb_build_object('applied', false, 'reason', 'already',
+      'total', coalesce((select sum(g.delta) from public.org_credit_ledger g
+                          where g.org_id = o.id and g.kind = 'promo_reclaim' and starts_with(g.request_id, 'promo_return_held:')), 0));
+  end if;
+  perform public._org_promo_expire_due(o.id);
+  perform public._org_settle_returns(o.id);
+  -- Lock order org → profile → member, as everywhere else.
+  perform 1 from public.profiles p
+   where p.id in (select m.user_id from public.org_members m where m.org_id = o.id and m.status = 'active' and m.held_promo_credits > 0)
+   order by p.id for update;
+  perform 1 from public.org_members m where m.org_id = o.id and m.status = 'active' and m.held_promo_credits > 0
+   order by m.user_id for update;
+  select coalesce(sum(h.back), 0) into v_total from public._org_promo_held_rows(o.id) h;
+  if v_total <> p_expected then
+    return jsonb_build_object('applied', false, 'reason', 'changed', 'total', v_total);
+  end if;
+  for r in select * from public._org_promo_held_rows(o.id) loop
+    if r.back > 0 then
+      v_key := 'promo_return_held:' || o.id::text || ':' || r.user_id::text;
+      perform public._apply_credit_change(r.user_id, 'free', 'org_promo_reclaim', -r.back, 'org:' || o.id::text, 'org_promo:' || v_key);
+      update public.orgs set promo_pool_credits = promo_pool_credits + r.back, updated_at = now() where id = o.id
+      returning promo_pool_credits into v_pool;
+      insert into public.org_credit_ledger(org_id, kind, delta, pool_after, member_user_id, request_id, actor, note)
+        values (o.id, 'promo_reclaim', r.back, v_pool, r.user_id, v_key, p_actor, 'held promotion credits back to the shared pool');
+      v_members := v_members || jsonb_build_object('user_id', r.user_id, 'credits', r.back);
+    end if;
+    update public.org_members set held_promo_credits = 0 where org_id = o.id and user_id = r.user_id;
+  end loop;
+  select promo_pool_credits into v_pool from public.orgs where id = o.id;
+  perform public._org_audit(p_actor, 'org_promo_return_held', o.id::text,
+    jsonb_build_object('org_id', o.id, 'total', v_total, 'members', v_members)::text);
+  return jsonb_build_object('applied', true, 'total', v_total, 'members', v_members, 'promo_pool_credits', v_pool);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_org_promo_return_held"("p_actor" "uuid", "p_org" "uuid", "p_expected" bigint) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."admin_org_set_signup_bonus"("p_actor" "uuid", "p_org_id" "uuid", "p_credits" integer, "p_expected_updated_at" timestamp with time zone) RETURNS timestamp with time zone
@@ -23642,7 +23730,7 @@ CREATE TABLE IF NOT EXISTS "public"."admin_audit_log" (
     "reason" "text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "target_id" "text",
-    CONSTRAINT "admin_audit_log_action_check" CHECK (("action" = ANY (ARRAY['ban_user'::"text", 'unban_user'::"text", 'view_work'::"text", 'replay_checkout'::"text", 'decide_refund'::"text", 'submit_dispute'::"text", 'clawback_payment'::"text", 'save_code'::"text", 'set_code_active'::"text", 'affiliate_create'::"text", 'affiliate_decide'::"text", 'affiliate_set'::"text", 'affiliate_rebind'::"text", 'affiliate_adjust'::"text", 'affiliate_commission_release'::"text", 'affiliate_payout_decide'::"text", 'affiliate_settings'::"text", 'affiliate_recompute'::"text", 'waffo_renewal_settled'::"text", 'waffo_renewal_refunded'::"text", 'catalog_save'::"text", 'catalog_prepare'::"text", 'catalog_publish'::"text", 'catalog_retry'::"text", 'catalog_archive'::"text", 'catalog_waffo'::"text", 'gallery_setting'::"text", 'moderate_work'::"text", 'template_sync_active'::"text", 'template_sync_sale'::"text", 'series_sync_active'::"text", 'template_apply_active'::"text", 'template_apply_cover'::"text", 'series_set_active'::"text", 'series_set_show_members'::"text", 'template_delete'::"text", 'provider_declare_tiers'::"text", 'series_delete'::"text", 'series_sync_delete'::"text", 'experiment_save'::"text", 'experiment_start'::"text", 'experiment_pause'::"text", 'experiment_resume'::"text", 'experiment_end'::"text", 'experiment_archive_variant'::"text", 'experiment_delete'::"text", 'blog_save'::"text", 'blog_publish'::"text", 'blog_unpublish'::"text", 'org_create'::"text", 'org_update'::"text", 'org_grant'::"text", 'org_package_save'::"text", 'org_add_member'::"text", 'payment_fees_start'::"text", 'partner_promo_set'::"text", 'partner_promo_confirm'::"text", 'partner_promo_reject'::"text", 'partner_promo_run'::"text", 'partner_promo_topup'::"text", 'payment_acknowledge'::"text", 'payment_unacknowledge'::"text", 'partner_promo_void'::"text", 'org_transfer_owner'::"text", 'experiment_restore_default'::"text", 'partner_resolution'::"text"]))),
+    CONSTRAINT "admin_audit_log_action_check" CHECK (("action" = ANY (ARRAY['ban_user'::"text", 'unban_user'::"text", 'view_work'::"text", 'replay_checkout'::"text", 'decide_refund'::"text", 'submit_dispute'::"text", 'clawback_payment'::"text", 'save_code'::"text", 'set_code_active'::"text", 'affiliate_create'::"text", 'affiliate_decide'::"text", 'affiliate_set'::"text", 'affiliate_rebind'::"text", 'affiliate_adjust'::"text", 'affiliate_commission_release'::"text", 'affiliate_payout_decide'::"text", 'affiliate_settings'::"text", 'affiliate_recompute'::"text", 'waffo_renewal_settled'::"text", 'waffo_renewal_refunded'::"text", 'catalog_save'::"text", 'catalog_prepare'::"text", 'catalog_publish'::"text", 'catalog_retry'::"text", 'catalog_archive'::"text", 'catalog_waffo'::"text", 'gallery_setting'::"text", 'moderate_work'::"text", 'template_sync_active'::"text", 'template_sync_sale'::"text", 'series_sync_active'::"text", 'template_apply_active'::"text", 'template_apply_cover'::"text", 'series_set_active'::"text", 'series_set_show_members'::"text", 'template_delete'::"text", 'provider_declare_tiers'::"text", 'series_delete'::"text", 'series_sync_delete'::"text", 'experiment_save'::"text", 'experiment_start'::"text", 'experiment_pause'::"text", 'experiment_resume'::"text", 'experiment_end'::"text", 'experiment_archive_variant'::"text", 'experiment_delete'::"text", 'blog_save'::"text", 'blog_publish'::"text", 'blog_unpublish'::"text", 'org_create'::"text", 'org_update'::"text", 'org_grant'::"text", 'org_package_save'::"text", 'org_add_member'::"text", 'payment_fees_start'::"text", 'partner_promo_set'::"text", 'partner_promo_confirm'::"text", 'partner_promo_reject'::"text", 'partner_promo_run'::"text", 'partner_promo_topup'::"text", 'payment_acknowledge'::"text", 'payment_unacknowledge'::"text", 'partner_promo_void'::"text", 'org_transfer_owner'::"text", 'experiment_restore_default'::"text", 'partner_resolution'::"text", 'org_promo_return_held'::"text"]))),
     CONSTRAINT "admin_audit_log_reason_check" CHECK (("length"("reason") > 0)),
     CONSTRAINT "admin_audit_log_target_id_check" CHECK (("length"("target_id") > 0))
 );
@@ -30482,6 +30570,10 @@ REVOKE ALL ON FUNCTION "public"."_org_promo_grant"("p_org" "uuid", "p_credits" i
 
 
 
+REVOKE ALL ON FUNCTION "public"."_org_promo_held_rows"("p_org" "uuid") FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "public"."_org_promo_limit_input"("p_input" "jsonb", "p_allow_default" boolean) FROM PUBLIC;
 
 
@@ -31294,6 +31386,16 @@ GRANT ALL ON FUNCTION "public"."admin_org_payment_account_save"("p_actor" "uuid"
 
 REVOKE ALL ON FUNCTION "public"."admin_org_picker_affiliate_history"("p_users" "uuid"[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_org_picker_affiliate_history"("p_users" "uuid"[]) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_org_promo_held"("p_actor" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_org_promo_held"("p_actor" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_org_promo_return_held"("p_actor" "uuid", "p_org" "uuid", "p_expected" bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_org_promo_return_held"("p_actor" "uuid", "p_org" "uuid", "p_expected" bigint) TO "service_role";
 
 
 
