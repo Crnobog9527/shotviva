@@ -11,6 +11,7 @@ const USER = '029febaf-8bfe-4c5c-8ef5-282dcf82c84a'
 const ADMIN = '44444444-4444-4444-8444-444444444444'
 
 const attempt = (token: string, status: AdminCheckoutAttempt['status'], laterPaid = false): AdminCheckoutAttempt => ({
+  waffo: null,
   token,
   createdAt: '2026-12-08T02:05:00Z',
   userId: USER,

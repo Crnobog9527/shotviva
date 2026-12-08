@@ -116,7 +116,7 @@ export async function listCheckoutAttempts(
 
 // One person's checkouts in the user dialog (2061, Owner 2026-12-08): the same rows and statuses as
 // the list above, newest first, admin accounts included, plus the 概览 summary. The dialog is about
-// that one person, so rows carry no identity read.
+// that one person, so rows carry no identity read, and Waffo is not asked for its orders (null).
 export const USER_CHECKOUT_ROWS = 20
 
 const userSchema = z.object({
@@ -138,5 +138,5 @@ export type UserCheckouts = {
 export async function userCheckoutAttempts(db: SupabaseClient, userId: string): Promise<UserCheckouts> {
   const one = await callRpc(db, 'admin_user_checkout_attempts', { p_user: userId, p_limit: USER_CHECKOUT_ROWS }, userSchema)
   const user = unknownIdentity(userId)
-  return { attempts: one.rows.map((row) => toAttempt(row, () => user)), payments: one.payments, unfinished: one.unfinished, lastAt: one.last_at }
+  return { attempts: one.rows.map((row) => toAttempt(row, () => user, null)), payments: one.payments, unfinished: one.unfinished, lastAt: one.last_at }
 }
