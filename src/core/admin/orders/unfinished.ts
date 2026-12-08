@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { callRpc } from '@/core/billing'
 
 import { decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import type { AdminUserIdentity } from '../user-identity'
+import { unknownIdentity, type AdminUserIdentity } from '../user-identity'
 import { identitiesFor } from './repository'
 
 // 「发起支付未完成」 (/admin/orders/unfinished, Owner 2026-12-07): every checkout a person opened, from
@@ -98,4 +98,31 @@ export async function listCheckoutAttempts(db: SupabaseClient, rawCursor: string
     rows.map((row) => ({ ...row, id: row.token })),
     (row) => toAttempt(row, who),
   )
+}
+
+// One person's checkouts in the user dialog (2061, Owner 2026-12-08): the same rows and statuses as
+// the list above, newest first, admin accounts included, plus the 概览 summary. The dialog is about
+// that one person, so rows carry no identity read.
+export const USER_CHECKOUT_ROWS = 20
+
+const userSchema = z.object({
+  rows: z.array(rowSchema),
+  payments: z.number().int().nonnegative(),
+  unfinished: z.number().int().nonnegative(),
+  last_at: z.string().nullable(),
+})
+
+export type UserCheckouts = {
+  attempts: AdminCheckoutAttempt[]
+  // Every payment the person made (refunded or disputed ones too: each was paid).
+  payments: number
+  // Attempts never paid: the payment page is still open or has expired.
+  unfinished: number
+  lastAt: string | null
+}
+
+export async function userCheckoutAttempts(db: SupabaseClient, userId: string): Promise<UserCheckouts> {
+  const one = await callRpc(db, 'admin_user_checkout_attempts', { p_user: userId, p_limit: USER_CHECKOUT_ROWS }, userSchema)
+  const user = unknownIdentity(userId)
+  return { attempts: one.rows.map((row) => toAttempt(row, () => user)), payments: one.payments, unfinished: one.unfinished, lastAt: one.last_at }
 }
