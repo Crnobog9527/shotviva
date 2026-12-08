@@ -24,6 +24,7 @@ export function UnfinishedView({ page, cursor, all }: Props) {
   return (
     <div className="grid gap-4">
       <p className="max-w-3xl text-sm text-muted-foreground">{COPY.intro}</p>
+      <p className="max-w-3xl text-sm text-muted-foreground">{COPY.waffoIntro}</p>
       <nav className="flex gap-2 text-sm" aria-label={COPY.title}>
         {([false, true] as const).map((value) => (
           <Link
