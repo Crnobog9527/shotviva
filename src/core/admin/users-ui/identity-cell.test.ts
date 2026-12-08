@@ -6,7 +6,7 @@ import { unknownIdentity, type AdminUserIdentity } from '../user-identity/types'
 import type { UserDetailData } from '../users/detail-types'
 import { detailIdentity } from './detail-identity'
 import { UserIdentityCell } from './identity-cell'
-import { IdentityTags, LabelSaverProvider } from './user-identity'
+import { IdentityTags, LabelSaver } from './user-identity'
 
 const ID = '029febaf-8bfe-4c5c-8ef5-282dcf82c84a'
 const ORG = '55555555-5555-4555-8555-555555555555'
@@ -26,7 +26,7 @@ const save = async () => ({ ok: true as const, value: null })
 
 const render = (user: AdminUserIdentity, props: { status?: boolean; editable?: boolean } = {}) => {
   const cell = createElement(UserIdentityCell, { user, status: props.status })
-  return renderToStaticMarkup(props.editable ? createElement(LabelSaverProvider, { save }, cell) : cell)
+  return renderToStaticMarkup(props.editable ? createElement(LabelSaver.Provider, { value: save }, cell) : cell)
 }
 
 describe('UserIdentityCell', () => {
