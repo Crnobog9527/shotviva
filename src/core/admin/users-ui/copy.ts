@@ -119,6 +119,8 @@ export const USERS_COPY = {
     loading: '正在读取用户…',
     missing: '这个用户不存在，可能已经删号。',
     failed: '读取失败，请重试。',
+    tabFailed: '这一栏没能显示出来，其他栏不受影响。',
+    dialogFailed: '用户详情没能显示出来，后面的页面不受影响。',
     retry: '重试',
     email: '邮箱',
     phone: '手机号',

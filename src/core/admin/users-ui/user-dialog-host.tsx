@@ -1,8 +1,12 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { useCallback } from 'react'
+import { useCallback, type ReactNode } from 'react'
 
+import { Dialog, DialogContent, DialogTitle } from '@/core/ui/dialog'
+
+import { USERS_COPY } from './copy'
+import { DialogBoundary } from './dialog-boundary'
 import { browserHistory, closeUser, selectUserTab } from './dialog-history'
 import { JOB_PARAM, TAB_PARAM, USER_PARAM, userTabFrom, type UserTab } from './dialog-url'
 import { UserDetailDialog, type UserDialogActions } from './user-detail-dialog'
@@ -23,5 +27,21 @@ export function UserDialogHost({ actions, stripeLive }: Props) {
   const close = useCallback(() => closeUser(browserHistory), [])
   const selectTab = (next: UserTab) => selectUserTab(browserHistory, next, jobId)
   if (!userId || !UUID.test(userId)) return null
-  return <UserDetailDialog key={userId} userId={userId} jobId={jobId} actions={actions} stripeLive={stripeLive} onClose={close} tab={tab} onTab={selectTab} />
+  return (
+    <DialogBoundary key={userId} message={USERS_COPY.dialog.dialogFailed} onClose={close} frame={(fallback) => <FailedFrame onClose={close}>{fallback}</FailedFrame>}>
+      <UserDetailDialog userId={userId} jobId={jobId} actions={actions} stripeLive={stripeLive} onClose={close} tab={tab} onTab={selectTab} />
+    </DialogBoundary>
+  )
+}
+
+// The dialog itself failed (its header or an effect): a small dialog says so, over the page.
+function FailedFrame({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogTitle className="sr-only">{USERS_COPY.title}</DialogTitle>
+        {children}
+      </DialogContent>
+    </Dialog>
+  )
 }
