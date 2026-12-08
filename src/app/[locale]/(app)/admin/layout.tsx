@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 
 import { pendingPromoCount } from '@/core/affiliate/admin'
 import { isAffiliateEnabled } from '@/core/affiliate/feature'
-import { AdminShell, adminNavItems, UserDialogHost } from '@/core/admin'
+import { AdminShell, adminNavItems, LabelSaverProvider, UserDialogHost } from '@/core/admin'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { pendingReviewCount } from '@/core/admin/gallery-review'
 import { serverEnv } from '@/core/env'
@@ -14,7 +14,7 @@ import { isWishlistEnabled } from '@/core/wishlist'
 import { site } from '@/site/site.config'
 
 import { compensateJobAction, listUserJobsAction, viewWorkAction } from './jobs/actions'
-import { adjustCreditsAction, banUserAction, bindPartnerAction, searchPartnersAction, unbanUserAction, userDetailAction } from './users/actions'
+import { adjustCreditsAction, banUserAction, bindPartnerAction, searchPartnersAction, setUserLabelAction, unbanUserAction, userDetailAction } from './users/actions'
 
 // One admin gate for every /admin/* route (T23). The proxy already answers non-admins with a
 // 404 before rendering. A layout does not stop its pages from rendering and is not re-run on
@@ -83,10 +83,13 @@ export default async function AdminLayout({ children }: LayoutProps<'/[locale]/a
   const orgs = affiliate ? promo : 0
   return (
     <AdminShell items={adminNavItems(flags, { tickets, inquiries, gallery, orgs })} email={admin.email}>
-      {children}
-      <Suspense fallback={null}>
-        <UserDialogHost actions={userDialogActions} stripeLive={serverEnv().VERCEL_ENV === 'production'} />
-      </Suspense>
+      {/* The admin's note on a person, editable wherever a person is shown (Owner 2026-12-08). */}
+      <LabelSaverProvider save={setUserLabelAction}>
+        {children}
+        <Suspense fallback={null}>
+          <UserDialogHost actions={userDialogActions} stripeLive={serverEnv().VERCEL_ENV === 'production'} />
+        </Suspense>
+      </LabelSaverProvider>
     </AdminShell>
   )
 }

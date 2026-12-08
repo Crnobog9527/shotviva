@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useContext, useEffect, useMemo, useRef } from 'react'
 
 import { Button } from '@/core/ui/button'
 import { Dialog, DialogContent } from '@/core/ui/dialog'
@@ -17,6 +17,7 @@ import type { UserJobsLoader } from './use-user-jobs'
 import { UserActions, type UserAdminActions } from './user-actions'
 import { USER_TABS_PREFIX, UserDetailView } from './user-detail'
 import { UserDialogHeader } from './user-dialog-header'
+import { LabelSaver } from './user-identity'
 
 const TABS = USER_TABS.map((id) => ({ id, label: DETAIL_COPY.tabs[id] }))
 
@@ -64,7 +65,11 @@ export function UserDetailDialog({ userId, jobId, actions, stripeLive, onClose, 
     [actions.user, reload],
   )
   const jobActions = useMemo<JobSupportActions>(() => ({ view: actions.jobs.view, compensate: reloading(actions.jobs.compensate, reload) }), [actions.jobs, reload])
+  // The layout's note editor, reading the dialog again after a save like the other actions.
+  const outerSave = useContext(LabelSaver)
+  const saveLabel = useMemo(() => (outerSave ? reloading(outerSave, reload) : null), [outerSave, reload])
   return (
+    <LabelSaver.Provider value={saveLabel}>
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
@@ -89,6 +94,7 @@ export function UserDetailDialog({ userId, jobId, actions, stripeLive, onClose, 
         </div>
       </DialogContent>
     </Dialog>
+    </LabelSaver.Provider>
   )
 }
 

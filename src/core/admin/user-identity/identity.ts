@@ -4,11 +4,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
 import { AppError } from '@/core/errors'
-import { logger } from '@/core/logger'
 
-import type { UserIdentity } from './list-types'
+import type { UserIdentity } from './types'
 
-// Who an account is, for the /admin/users list (Owner 2026-11-23): the admin's own tag (an
+// Who an account is (Owner 2026-11-23; shared by every admin screen through load.ts): the admin's own tag (an
 // affiliate's admin_label, else admin_user_labels, migration 1994), the affiliate status and note,
 // and the org seat (owner or member, and of which org). One read per table for the whole page.
 
@@ -46,14 +45,4 @@ export async function readUserIdentities(db: SupabaseClient, ids: readonly strin
       org: seat ? { id: seat.org_id, role: seat.role, name: orgName.get(seat.org_id) ?? null } : null,
     }]
   }))
-}
-
-// The list still shows without these facts when a read fails (or before migration 1994 has run).
-export async function pageIdentities(db: SupabaseClient, ids: readonly string[]): Promise<Map<string, UserIdentity>> {
-  try {
-    return await readUserIdentities(db, ids)
-  } catch (error) {
-    logger.warn('admin.users.identity_unavailable', { error })
-    return new Map()
-  }
 }
