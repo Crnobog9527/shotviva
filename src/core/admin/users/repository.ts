@@ -6,7 +6,9 @@ import { z } from 'zod'
 import { enrollmentRow } from '@/core/affiliate/enrollment'
 import { AppError } from '@/core/errors'
 
+import { parseReason } from '../audit/reason'
 import { afterCursor, decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
+import { loadUserIdentities } from '../user-identity'
 import type { LedgerEntry, UserDetail } from './types'
 
 // Reads for the user detail (T77: a dialog), service-role client only. Indexes: profiles primary
@@ -82,13 +84,22 @@ export async function ledgerPage(db: SupabaseClient, userId: string, cursor?: st
   if (after) query = query.or(afterCursor(after))
   const { data, error } = await query
   if (error) fail('ledger', error)
-  return toPage(ledgerRow.array().parse(data), (row) => ({
-    id: row.id,
-    createdAt: row.created_at,
-    pool: row.pool,
-    kind: row.kind,
-    delta: row.delta,
-    balanceAfter: row.balance_after,
-    reason: row.reason,
-  }))
+  const rows = ledgerRow.array().parse(data)
+  // An admin's adjustment or clawback ends its reason with 「· 操作人 <uuid>」 (admin_adjust,
+  // admin_clawback_payment): that admin is shown as a person, read once for the page.
+  const reasons = new Map(rows.map((row) => [row.id, parseReason(row.reason)]))
+  const actors = await loadUserIdentities(db, [...reasons.values()].flatMap((parsed) => (parsed.actorId ? [parsed.actorId] : [])))
+  return toPage(rows, (row) => {
+    const parsed = reasons.get(row.id)
+    return {
+      id: row.id,
+      createdAt: row.created_at,
+      pool: row.pool,
+      kind: row.kind,
+      delta: row.delta,
+      balanceAfter: row.balance_after,
+      reason: parsed?.text ?? row.reason,
+      actor: parsed?.actorId ? (actors.get(parsed.actorId) ?? null) : null,
+    }
+  })
 }
