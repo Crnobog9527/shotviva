@@ -4,13 +4,25 @@ import { getTranslations } from 'next-intl/server'
 import { currentLocale } from '@/core/i18n/server'
 import { CONNECT_PAGE_PATH } from '@/core/partner'
 
-import { googleAction, loginAction, phoneSendAction, phoneVerifyAction, resendSignupAction } from '@/app/auth/actions'
+import {
+  googleAction,
+  handoffReadAction,
+  handoffSendAction,
+  handoffVerifyAction,
+  loginAction,
+  phoneSendAction,
+  phoneVerifyAction,
+  resendSignupAction,
+} from '@/app/auth/actions'
 
 import { LoginScreen } from '../auth-screens'
 import { sender } from '../sender'
 
 // Mainland phone sign-in is offered on the Chinese pages only (ARCHITECTURE §7, T63).
 const phone = { send: phoneSendAction, verify: phoneVerifyAction }
+// The WeChat sign-in hand-off (#h=… on the address), both languages: it signs in an existing
+// phone account only.
+const handoff = { read: handoffReadAction, send: handoffSendAction, verify: handoffVerifyAction }
 
 // Sign-in pages are noindex like the rest of the app (建站规格 R6), in both languages, and carry
 // no hreflang (ARCHITECTURE §17); the root template adds " | Shotviva" to the title.
@@ -29,6 +41,7 @@ export default async function LoginPage() {
     resendAction: resendSignupAction,
     sender,
     phone: locale === 'zh' ? phone : undefined,
+    handoff,
   }
   return (
     <LoginScreen {...form} locale={locale} connectPath={CONNECT_PAGE_PATH} />

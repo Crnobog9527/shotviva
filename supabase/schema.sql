@@ -17388,6 +17388,83 @@ $$;
 ALTER FUNCTION "public"."lock_catalog_checkout"("p_user" "uuid", "p_token" "uuid", "p_hash" "text", "p_product" "text", "p_revision" integer, "p_channel" "text", "p_key" "text", "p_price" "text", "p_unit" integer, "p_net" integer, "p_percent" integer, "p_method" "text", "p_form" "text", "p_params" "jsonb", "p_store" "text", "p_mode" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."login_handoff_consume"("p_token_hash" "text", "p_user_id" "uuid") RETURNS boolean
+    LANGUAGE "sql"
+    SET "search_path" TO ''
+    AS $$
+  with spent as (
+    update public.login_handoffs h
+       set used_at = now()
+     where h.token_hash = p_token_hash and h.user_id = p_user_id
+       and h.used_at is null and h.expires_at > now()
+    returning 1
+  )
+  select exists (select 1 from spent)
+$$;
+
+
+ALTER FUNCTION "public"."login_handoff_consume"("p_token_hash" "text", "p_user_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."login_handoff_mint"("p_user_id" "uuid", "p_token_hash" "text") RETURNS "text"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+begin
+  if p_user_id is null or p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'INVALID_INPUT' using detail = 'user id and a sha256 hex digest are required';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('login_handoff:' || p_user_id::text, 0));
+
+  if not exists (
+    select 1 from auth.users u join public.profiles p on p.id = u.id
+     where u.id = p_user_id
+       and u.deleted_at is null and (u.banned_until is null or u.banned_until <= now())
+       and coalesce(u.phone, '') <> '' and u.phone_confirmed_at is not null
+       and p.role <> 'admin' and p.banned_at is null
+  ) then
+    return 'not_eligible';
+  end if;
+  if (select count(*) from public.login_handoffs h
+       where h.user_id = p_user_id and h.created_at > now() - interval '1 hour') >= 20 then
+    return 'rate_limited';
+  end if;
+
+  insert into public.login_handoffs (token_hash, user_id, expires_at)
+  values (p_token_hash, p_user_id, now() + interval '10 minutes');
+  -- Spent or expired rows have no use after a day; let them go a few at a time.
+  delete from public.login_handoffs h
+   where h.token_hash in (select o.token_hash from public.login_handoffs o
+                           where o.created_at < now() - interval '1 day'
+                           order by o.created_at
+                           limit 200);
+  return 'ok';
+end;
+$_$;
+
+
+ALTER FUNCTION "public"."login_handoff_mint"("p_user_id" "uuid", "p_token_hash" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."login_handoff_peek"("p_token_hash" "text") RETURNS TABLE("user_id" "uuid", "phone" "text", "consented" boolean)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select u.id, u.phone, coalesce(u.raw_user_meta_data ? 'phone_consent_at', false)
+    from public.login_handoffs h
+    join auth.users u on u.id = h.user_id
+    join public.profiles p on p.id = u.id
+   where h.token_hash = p_token_hash
+     and h.used_at is null and h.expires_at > now()
+     and u.deleted_at is null and (u.banned_until is null or u.banned_until <= now())
+     and coalesce(u.phone, '') <> '' and u.phone_confirmed_at is not null
+     and p.role <> 'admin' and p.banned_at is null
+$$;
+
+
+ALTER FUNCTION "public"."login_handoff_peek"("p_token_hash" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."mark_dispute_drafted"("p_dispute_id" "text") RETURNS boolean
     LANGUAGE "sql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -24569,6 +24646,19 @@ COMMENT ON TABLE "public"."job_compensations" IS 'One row per job an admin compe
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."login_handoffs" (
+    "token_hash" "text" NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "expires_at" timestamp with time zone NOT NULL,
+    "used_at" timestamp with time zone,
+    CONSTRAINT "login_handoffs_token_hash_check" CHECK (("token_hash" ~ '^[0-9a-f]{64}$'::"text"))
+);
+
+
+ALTER TABLE "public"."login_handoffs" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."org_attribution_errors" (
     "redemption_id" "uuid" NOT NULL,
     "error" "text" NOT NULL,
@@ -26212,6 +26302,11 @@ ALTER TABLE ONLY "public"."job_compensations"
 
 
 
+ALTER TABLE ONLY "public"."login_handoffs"
+    ADD CONSTRAINT "login_handoffs_pkey" PRIMARY KEY ("token_hash");
+
+
+
 ALTER TABLE ONLY "public"."org_attribution_errors"
     ADD CONSTRAINT "org_attribution_errors_pkey" PRIMARY KEY ("redemption_id");
 
@@ -27186,6 +27281,14 @@ CREATE INDEX "identity_refusals_created_at_idx" ON "public"."identity_refusals" 
 
 
 CREATE INDEX "identity_refusals_user_id_created_at_idx" ON "public"."identity_refusals" USING "btree" ("user_id", "created_at" DESC);
+
+
+
+CREATE INDEX "login_handoffs_created_idx" ON "public"."login_handoffs" USING "btree" ("created_at");
+
+
+
+CREATE INDEX "login_handoffs_user_created_idx" ON "public"."login_handoffs" USING "btree" ("user_id", "created_at" DESC);
 
 
 
@@ -28491,6 +28594,11 @@ ALTER TABLE ONLY "public"."job_compensations"
 
 
 
+ALTER TABLE ONLY "public"."login_handoffs"
+    ADD CONSTRAINT "login_handoffs_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."org_attribution_errors"
     ADD CONSTRAINT "org_attribution_errors_redemption_id_fkey" FOREIGN KEY ("redemption_id") REFERENCES "public"."code_redemptions"("id") ON DELETE CASCADE;
 
@@ -29369,6 +29477,9 @@ ALTER TABLE "public"."identity_refusals" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."job_compensations" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."login_handoffs" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."org_attribution_errors" ENABLE ROW LEVEL SECURITY;
@@ -32282,6 +32393,21 @@ GRANT ALL ON FUNCTION "public"."lock_catalog_checkout"("p_user" "uuid", "p_token
 
 
 
+REVOKE ALL ON FUNCTION "public"."login_handoff_consume"("p_token_hash" "text", "p_user_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."login_handoff_consume"("p_token_hash" "text", "p_user_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."login_handoff_mint"("p_user_id" "uuid", "p_token_hash" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."login_handoff_mint"("p_user_id" "uuid", "p_token_hash" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."login_handoff_peek"("p_token_hash" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."login_handoff_peek"("p_token_hash" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."mark_dispute_drafted"("p_dispute_id" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."mark_dispute_drafted"("p_dispute_id" "text") TO "service_role";
 
@@ -33447,6 +33573,10 @@ GRANT UPDATE ON SEQUENCE "public"."identity_refusals_id_seq" TO "service_role";
 
 
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."job_compensations" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."login_handoffs" TO "service_role";
 
 
 

@@ -15,6 +15,7 @@ import {
   verifyPhoneCode,
   type FormState,
 } from '@/core/auth'
+import { readHandoff, sendHandoffCode, verifyHandoffCode } from '@/core/auth/handoff'
 import { saveSignupCode } from '@/core/auth/signup-code-actions'
 import { site } from '@/site/site.config'
 
@@ -49,6 +50,20 @@ export async function phoneSendAction(_: FormState, form: FormData) {
 export async function phoneVerifyAction(_: FormState, form: FormData) {
   await storeSubmittedCode(form)
   return verifyPhoneCode(form, { freeCredits: site.billing.freeCredits, invite: site.growth.invite })
+}
+
+// The WeChat sign-in hand-off (core/auth/handoff): what the reference names (the masked number
+// only), then the SMS code to that number, then the check that signs this browser in.
+export async function handoffReadAction(token: string) {
+  return readHandoff(token)
+}
+
+export async function handoffSendAction(_: FormState, form: FormData) {
+  return sendHandoffCode(form)
+}
+
+export async function handoffVerifyAction(_: FormState, form: FormData) {
+  return verifyHandoffCode(form, { freeCredits: site.billing.freeCredits, invite: site.growth.invite })
 }
 
 export async function resetRequestAction(_: FormState, form: FormData) {

@@ -181,7 +181,8 @@
       "unverified": "Verify your email first. Open the link we sent you.",
       "link_expired": "That link has expired or was already used. Log in below; if your email still needs verifying, we'll offer to send a new link.",
       "callback_failed": "We couldn't finish logging you in. If you just verified your email, log in with your password.",
-      "oauth_failed": "Google sign-in didn't finish. Please try again."
+      "oauth_failed": "Google sign-in didn't finish. Please try again.",
+      "handoff_expired": "This payment link has expired or was already used. Please sign in again."
     },
     "errors": {
       "UNAUTHORIZED": "Please sign in again.",
@@ -202,8 +203,17 @@
       "AUTH_OTP_INVALID": "That code is wrong or has expired. Check it, or get a new one.",
       "AUTH_SIGNUP_LIMITED": "Too many sign-ups from this network in the last hour. Please try again in an hour.",
       "AUTH_PHONE_TAKEN": "This number already belongs to another account. Try a different number.",
+      "AUTH_HANDOFF_EXPIRED": "This payment link has expired or was already used. Please sign in again.",
       "INTERNAL": "Something went wrong. Please try again.",
       "CONFLICT": "That request was already handled."
+    },
+    "handoff": {
+      "title": "Confirm it's you, then pay",
+      "checking": "Checking your link…",
+      "to": "We'll text a code to <addr>{phone}</addr>",
+      "consentLine": "By continuing you agree to the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>.",
+      "send": "Send code",
+      "other": "Sign in another way"
     },
     "account": {
       "title": "Account",
@@ -2453,6 +2463,8 @@
     "wechatGuideStep1": "Tap “…” at the top right",
     "wechatGuideStep2": "Choose “Open in Browser”",
     "wechatGuideStep3": "Sign in to the same account and pay",
+    "wechatGuideStep3Handoff": "Enter the text code in your browser and pay",
+    "wechatGuidePersonal": "This link is for you only and works for 10 minutes. Don't forward it.",
     "wechatGuideCopy": "Copy link",
     "wechatGuideCopied": "Link copied",
     "wechatGuideCopyHint": "Or copy the link and paste it into your phone's browser.",

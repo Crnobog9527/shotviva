@@ -49,6 +49,12 @@ export function validatePhoneSend(form: FormData): FieldErrors | null {
   })
 }
 
+// The WeChat hand-off's send (handoff-sign-in.tsx): the number is the account's own, so only the
+// box, and only where the page shows it (no recorded consent).
+export function validateConsent(form: FormData): FieldErrors | null {
+  return done(text(form, 'consent') === 'on' ? {} : { consent: 'consent' })
+}
+
 export function validateCode(form: FormData): FieldErrors | null {
   return done(/^\d{6}$/.test(text(form, 'code')) ? {} : { code: 'code' })
 }
