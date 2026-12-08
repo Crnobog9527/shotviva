@@ -1,4 +1,4 @@
-import type { ErrorEvent } from '@sentry/nextjs'
+// The SDK stays inside core/analytics (lint); take its event type from the scrubber.
 import { describe, expect, it } from 'vitest'
 
 import { scrubCapture, scrubUrl } from '../../analytics/browser/posthog-config'
@@ -6,6 +6,8 @@ import { scrubPvuvBody, scrubPvuvUrl } from '../../analytics/browser/pvuv-scrub'
 import { scrubBreadcrumb, scrubEvent } from '../../analytics/sentry-scrub'
 import { redact, redactString } from '../../logger'
 import { handoffFromHash, handoffNext, isHandoffToken, withHandoff } from './link'
+
+type ErrorEvent = Parameters<typeof scrubEvent>[0]
 
 const TOKEN = `svh_${'c3'.repeat(32)}`
 const LINK = 'https://shotviva.com/zh/pricing?buy=pro_monthly&ref=cafe-one'
