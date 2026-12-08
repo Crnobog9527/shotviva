@@ -43,8 +43,9 @@ export const checkoutBodySchema = z.strictObject({
   // Graylum top-up (ARCHITECTURE §14.5): where the success page offers to send the buyer back.
   // Kept only when its host is allowlisted; anything else is dropped, never echoed.
   return_to: z.string().max(2048).optional(),
-  // Inside WeChat's browser Alipay cannot open: the buyer asked for WeChat Pay alone on the wallet
-  // line. Waffo only, and only while Waffo offers WeChat Pay for the price (waffoMethods).
+  // WeChat Pay alone on the wallet line (Waffo only, while it offers WeChat Pay for the price,
+  // waffoMethods). The paywall no longer sends it; kept so a tab opened before that deploy is not
+  // refused.
   wallet: z.literal('wechat_pay').optional(),
 })
 export type CheckoutBody = z.infer<typeof checkoutBodySchema>

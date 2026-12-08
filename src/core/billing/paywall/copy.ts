@@ -32,17 +32,17 @@ export function wechatCapNote(channel: PaymentChannel, wechatPay: boolean, cents
   return { key: over ? "wechatCapOver" : "wechatCap", over }
 }
 
-// Inside WeChat's in-app browser Alipay cannot open (its redirect is blocked), so the wallet line
-// gets a notice before the buyer leaves. It offers a one-tap switch to WeChat Pay alone only where
-// Waffo takes it for this price (the same cap rule as wechatCapNote); on Stripe, whose page lists
-// both wallets, the line only points at WeChat Pay; with no WeChat Pay it points at a card.
-export function wechatAlipayNotice(
-  channel: PaymentChannel, wechatPay: boolean, cents: number | null,
-): { key: string; canSwitch: boolean } {
-  if (!wechatPay) return { key: "wechatAlipayBlockedCard", canSwitch: false }
-  const waffoFits = channel === "waffo" && (cents === null || !overWechatLimit(cents))
-  if (channel === "waffo" && !waffoFits) return { key: "wechatAlipayBlockedCard", canSwitch: false }
-  return { key: "wechatAlipayBlocked", canSwitch: waffoFits }
+// Inside WeChat's in-app browser neither wallet can finish: Alipay's redirect is blocked, and the
+// providers' WeChat Pay pages ask for another browser (Waffo) or show a QR code the same phone
+// cannot scan (Stripe). So the wallet line there shows the way to the phone's browser and starts no
+// checkout. Cards are left to the provider's page.
+export function needsExternalBrowser(inWechat: boolean, method: CheckoutMethod | null): boolean {
+  return inWechat && method === "alipay"
+}
+
+// Which wallets the guide names: WeChat Pay only where the channel takes it for this price.
+export function guideWallet(channel: PaymentChannel, wechatPay: boolean, cents: number | null): "both" | "alipay" {
+  return !wechatPay || wechatCapNote(channel, wechatPay, cents)?.over ? "alipay" : "both"
 }
 
 export function methodNote(
