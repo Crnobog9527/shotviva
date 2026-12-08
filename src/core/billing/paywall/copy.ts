@@ -32,16 +32,19 @@ export function wechatCapNote(channel: PaymentChannel, wechatPay: boolean, cents
   return { key: over ? "wechatCapOver" : "wechatCap", over }
 }
 
-// Inside WeChat's in-app browser neither wallet can finish: Alipay's redirect is blocked, and the
-// providers' WeChat Pay pages ask for another browser (Waffo) or show a QR code the same phone
-// cannot scan (Stripe). So the wallet line there shows the way to the phone's browser and starts no
-// checkout. Cards are left to the provider's page.
+// Inside WeChat's in-app browser no payment starts, whatever the method: Alipay's redirect is
+// blocked there, Waffo's cashier asks for another browser for WeChat Pay and cards alike (behind a
+// modal that cannot be closed), Stripe's WeChat Pay is a QR code the same phone cannot scan, and
+// nothing shows that Stripe's card page works in that webview. So any picked method shows the way
+// to the phone's browser.
 export function needsExternalBrowser(inWechat: boolean, method: CheckoutMethod | null): boolean {
-  return inWechat && method === "alipay"
+  return inWechat && method !== null
 }
 
-// Which wallets the guide names: WeChat Pay only where the channel takes it for this price.
-export function guideWallet(channel: PaymentChannel, wechatPay: boolean, cents: number | null): "both" | "alipay" {
+// What the guide says needs the browser: the card, or the wallets (WeChat Pay named only where the
+// channel takes it for this price).
+export function guideSubject(channel: PaymentChannel, method: CheckoutMethod, wechatPay: boolean, cents: number | null): "card" | "both" | "alipay" {
+  if (method !== "alipay") return "card"
   return !wechatPay || wechatCapNote(channel, wechatPay, cents)?.over ? "alipay" : "both"
 }
 

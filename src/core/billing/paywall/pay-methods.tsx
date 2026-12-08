@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl"
 
 import { cn } from "../../ui/cn"
 import { offeredMethods, type CheckoutMethod } from "../stripe/catalog"
-import { guideWallet, methodLabel, methodNote, needsExternalBrowser, wechatCapNote, type PaywallMessage } from "./copy"
+import { guideSubject, methodLabel, methodNote, needsExternalBrowser, wechatCapNote, type PaywallMessage } from "./copy"
 import type { Period } from "./offer"
 import { usePaymentChannel, useWechatPay } from "./channel-context"
 import { useInWechat } from "./use-in-wechat"
@@ -65,7 +65,7 @@ export function PayMethods({ method, onChange, kind, period, cents = null, disab
         </label>
       ))}
     </div>
-    {needsExternalBrowser(inWechat, method) && <WechatBrowserGuide wallet={guideWallet(channel, wechatPay, cents)} failedLink={failedLink} />}
+    {method && needsExternalBrowser(inWechat, method) && <WechatBrowserGuide subject={guideSubject(channel, method, wechatPay, cents)} failedLink={failedLink} />}
     {cap && <WechatCap note={cap} text={t(cap.key)} />}
     </>
   )

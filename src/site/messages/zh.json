@@ -2436,7 +2436,7 @@
     "wechatCap": "微信支付单笔和每月累计最多 ¥1,000，超出请用支付宝（不限额）或银行卡。",
     "wechatCapOver": "这笔金额超过微信支付 ¥1,000 的限额，请用支付宝或银行卡付款。",
     "wechatGuideTitle": "请在浏览器里付款",
-    "wechatGuideWhy": "微信里无法完成{wallet, select, both {支付宝和微信支付} other {支付宝}}付款，换到手机浏览器就可以。",
+    "wechatGuideWhy": "{subject, select, card {银行卡付款请换到手机浏览器完成。} both {微信里无法完成支付宝和微信支付付款，换到手机浏览器就可以。} other {微信里无法完成支付宝付款，换到手机浏览器就可以。}}",
     "wechatGuideStep1": "点右上角「…」",
     "wechatGuideStep2": "选择「在浏览器打开」",
     "wechatGuideStep3": "登录同一个账号，完成付款",
