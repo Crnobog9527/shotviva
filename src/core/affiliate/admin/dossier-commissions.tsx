@@ -7,6 +7,7 @@ import { COPY, DOSSIER, commissionStatus, money } from './copy'
 import { dossierChanges, dossierCommissions } from './dossier-read'
 import type { DossierProps } from './members-view'
 import { GridTable, LinkTo, NextPage } from './parts'
+import { peopleOn, Person } from './people'
 import { href } from './query'
 
 type Props = DossierProps & { level: 1 | 2 }
@@ -45,6 +46,7 @@ export async function DossierCommissions(props: Props) {
     dossierCommissions(db, id, level, filters.cursor),
     getTranslations({ locale: 'zh', namespace: 'affiliate' }),
   ])
+  const who = await peopleOn(db, page.items.map((r) => r.direct?.user_id))
   return (
     <>
       <GridTable
@@ -55,7 +57,7 @@ export async function DossierCommissions(props: Props) {
           cells: [
             r.id, r.payment_id, formatBeijing(r.created_at), productLabel(r.product_id, t),
             ...(level === 2 ? [r.direct
-              ? <LinkTo key="direct" filters={{ tab: 'affiliates', id: r.direct.user_id }}>{r.direct.slug}</LinkTo>
+              ? <Person key="direct" who={who} id={r.direct.user_id}><LinkTo filters={{ tab: 'affiliates', id: r.direct.user_id }}>{r.direct.slug}</LinkTo></Person>
               : '—'] : []),
             money(r.base_usd), r.rate_bp / 100 + '%', money(r.amount),
             commissionStatus(r.status) + (r.paused_hold ? '（' + PAUSED_HOLD + '）' : ''),

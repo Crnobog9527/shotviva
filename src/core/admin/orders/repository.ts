@@ -7,7 +7,7 @@ import { paymentGrantKey } from '@/core/billing/payment-grants'
 import { AppError } from '@/core/errors'
 
 import { afterCursor, decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import { loadUserIdentities, unknownIdentity, type AdminUserIdentity } from '../user-identity'
+import { identityLookup, type AdminUserIdentity } from '../user-identity'
 import { paymentSource, type PurchaseSource } from './source'
 
 // /admin/orders reads: payments (T10, what was actually charged) and T9's subscription mirror.
@@ -83,13 +83,6 @@ export type AdminPurchase = PurchaseSource & {
   // Where the credits went (migration 2033): an active org's main admin buys into the org's paid
   // pool; null = the buyer's own balance. Refunds and disputes take them back from the same place.
   creditsOrg: { id: string; name: string } | null
-}
-
-// Who is on the page (≤ 30 rows): the shared identity read, a fixed number of database reads plus
-// one Auth call per distinct person for the email and phone (never copied).
-export async function identitiesFor(db: SupabaseClient, ids: string[]): Promise<(id: string) => AdminUserIdentity> {
-  const found = await loadUserIdentities(db, ids)
-  return (id) => found.get(id) ?? unknownIdentity(id)
 }
 
 function acknowledgementOf(row: PaymentRow): AdminPurchase['acknowledgement'] {
@@ -171,7 +164,7 @@ export async function listPurchases(db: SupabaseClient, cursor?: string | null, 
   const rows = paymentRow.array().parse(data)
   const shown = rows.slice(0, PAGE_SIZE)
   const [who, open, orgs] = await Promise.all([
-    identitiesFor(db, shown.map((row) => row.user_id)), openDisputesFor(db, shown), creditOrgsFor(db, shown),
+    identityLookup(db, shown.map((row) => row.user_id)), openDisputesFor(db, shown), creditOrgsFor(db, shown),
   ])
   return toPage(rows, (row) => toPurchase(row, who(row.user_id), open.has(row.id), orgs.get(row.id) ?? null))
 }
@@ -215,7 +208,7 @@ export async function listSubscriptions(db: SupabaseClient, cursor?: string | nu
   const { data, error } = await query
   if (error) fail('subscriptions', error)
   const rows = subscriptionRow.array().parse(data)
-  const who = await identitiesFor(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
+  const who = await identityLookup(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
   return toPage(rows, (row) => ({
     id: String(row.id),
     provider: row.provider,

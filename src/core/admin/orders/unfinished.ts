@@ -7,8 +7,7 @@ import { callRpc } from '@/core/billing'
 import { lookupWaffoOrders, waffoExternalId, type WaffoOrderRef } from '@/core/billing/waffo'
 
 import { decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import type { AdminUserIdentity } from '../user-identity'
-import { identitiesFor } from './repository'
+import { identityLookup, type AdminUserIdentity } from '../user-identity'
 
 // 「发起支付未完成」 (/admin/orders/unfinished, Owner 2026-12-07): every checkout a person opened, from
 // admin_checkout_attempts (2053), newest first. Who each person is comes from the shared identity
@@ -105,7 +104,7 @@ export async function listCheckoutAttempts(
   )
   const shown = rows.slice(0, PAGE_SIZE)
   const [who, orders] = await Promise.all([
-    identitiesFor(db, shown.map((row) => row.user_id)),
+    identityLookup(db, shown.map((row) => row.user_id)),
     lookup(shown.filter((row) => row.channel === 'waffo').map((row) => row.token)),
   ])
   return toPage(

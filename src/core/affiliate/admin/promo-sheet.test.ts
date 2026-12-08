@@ -1,9 +1,12 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
+import { unknownIdentity } from '@/core/admin/user-identity/types'
 import { PROMO_COPY as P } from './promo-copy'
 import type { PromoSheet } from './promo-read'
 import { PromoSheetDetail } from './promo-sheet'
+
+const who = (id: string) => ({ ...unknownIdentity(id), phone: '+8613900000001' })
 
 vi.mock('server-only', () => ({}))
 
@@ -22,7 +25,7 @@ const sheet: PromoSheet = {
     window_start: '2026-11-01T00:00:00Z', window_end: '2026-12-01T00:00:00Z',
   },
 }
-const render = (s: PromoSheet) => renderToStaticMarkup(createElement(PromoSheetDetail, { sheet: s, action: vi.fn(), now }))
+const render = (s: PromoSheet) => renderToStaticMarkup(createElement(PromoSheetDetail, { sheet: s, action: vi.fn(), now, who }))
 
 it('shows every number the grant is made of, the breakdown and the decisions while pending', () => {
   const html = render(sheet)

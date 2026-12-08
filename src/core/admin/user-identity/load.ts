@@ -105,3 +105,16 @@ export async function loadUserIdentities(
 export async function loadUserIdentity(db: SupabaseClient, id: string, options: { contacts?: boolean } = {}): Promise<AdminUserIdentity> {
   return (await loadUserIdentities(db, [id], options)).get(id) ?? unknownIdentity(id)
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// A page's people in one read, as a lookup a table can call per cell: blanks and anything that is
+// not an account id are skipped, and a person the read did not return is still named by id.
+export async function identityLookup(
+  db: SupabaseClient,
+  ids: ReadonlyArray<string | null | undefined>,
+  options: { contacts?: boolean } = {},
+): Promise<(id: string) => AdminUserIdentity> {
+  const found = await loadUserIdentities(db, ids.filter((id): id is string => typeof id === 'string' && UUID.test(id)), options)
+  return (id) => found.get(id) ?? unknownIdentity(id)
+}
