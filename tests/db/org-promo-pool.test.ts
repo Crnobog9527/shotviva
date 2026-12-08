@@ -82,33 +82,21 @@ it('allocates both kinds separately, each once per request id', async () => {
   for (const bad of ['org_promo_topup:x', 'partner_promo:1', 'org_return:x']) await refused(db, () => allocatePromo(owner, staff, 1, bad), 'INVALID_INPUT')
 })
 
-it("gives each member this month's promotion allowance once, the rest when more credits arrive", async () => {
+// 2056: promotion credits are a shared pool (org-promo-shared-pool.test.ts); the allowance setting
+// is still stored for code in production but hands nothing out.
+it('no longer hands out the promotion allowance when credits arrive or it is raised', async () => {
   const { orgId, owner, staff } = await org(0)
-  const second = await createUser(db)
-  await db.query('select org_join($1,(select invite_token from orgs where id=$2))', [second, orgId])
-  await db.query("update org_members set joined_at=now()+interval '1 second' where user_id=$1", [second]) // joined after staff
   await db.query('select org_set_promo_allowance($1,$2,2000)', [owner, staff])
-  await db.query('select org_set_promo_allowance($1,$2,2000)', [owner, second])
-  expect(await seat(orgId, staff)).toMatchObject({ promo_allowance: 2000, held_promo_credits: 0 }) // nothing in the pool yet
-  await topup(orgId, owner, 3000) // join order: staff 2,000, second 1,000 (short 1,000)
-  expect((await seat(orgId, staff)).held_promo_credits).toBe(2000)
-  expect((await seat(orgId, second)).held_promo_credits).toBe(1000)
-  await topup(orgId, owner, 5000) // second gets the missing 1,000; staff nothing more this month
-  expect((await seat(orgId, staff)).held_promo_credits).toBe(2000)
-  expect((await seat(orgId, second)).held_promo_credits).toBe(2000)
-  expect(await pools(orgId)).toMatchObject({ promo: 4000 })
-  expect(await row(db, 'select granted, short from org_member_promo_topups where org_id=$1 and user_id=$2', [orgId, second])).toEqual({ granted: 2000, short: 0 })
-  // Raising the allowance gives the difference at once; lowering it takes nothing back.
+  await topup(orgId, owner, 3000)
+  expect(await seat(orgId, staff)).toMatchObject({ promo_allowance: 2000, held_promo_credits: 0 })
   await db.query('select org_set_promo_allowance($1,$2,2500)', [owner, staff])
-  expect((await seat(orgId, staff)).held_promo_credits).toBe(2500)
-  await db.query('select org_set_promo_allowance($1,$2,0)', [owner, staff])
-  expect((await seat(orgId, staff)).held_promo_credits).toBe(2500)
-  // The paid monthly allowance is a different column and pool.
-  expect(await row(db, 'select monthly_allowance from org_members where org_id=$1 and user_id=$2', [orgId, staff])).toEqual({ monthly_allowance: 0 })
+  expect((await seat(orgId, staff)).held_promo_credits).toBe(0)
+  expect(await pools(orgId)).toMatchObject({ promo: 3000 })
 })
 
 it('spends the org paid share on 2K and the promotion share on 1K, never the member’s own credits; rights follow the pool', async () => {
-  const { orgId, owner, staff } = await org(1000, 1000)
+  // The shared promotion pool (2056) is empty after the hand-out, so only the 15 held count.
+  const { orgId, owner, staff } = await org(15, 1000)
   await db.query('update profiles set free_credits=50 where id=$1', [staff]) // the member's own free credits stay frozen
   await allocate(owner, staff, 25)
   await allocatePromo(owner, staff, 15)
@@ -122,7 +110,7 @@ it('spends the org paid share on 2K and the promotion share on 1K, never the mem
   expect(await freeOf(db, staff)).toBe(55)
 })
 
-it('refunds a failed job to the pool kind it came from and restores the org share', async () => {
+it('refunds a failed job to the pool kind it came from: the paid share, or (2056) the shared promotion pool', async () => {
   const { orgId, owner, staff } = await org(1000, 1000)
   await allocate(owner, staff, 20)
   await allocatePromo(owner, staff, 30)
@@ -132,8 +120,9 @@ it('refunds a failed job to the pool kind it came from and restores the org shar
   await fail(paid.job)
   await fail(free.job)
   await fail(free.job) // a repeat refunds nothing
-  expect(await balances(staff)).toEqual({ credits: 20, free_credits: 30 })
-  expect(await seat(orgId, staff)).toMatchObject({ held_credits: 20, held_promo_credits: 30 })
+  expect(await balances(staff)).toEqual({ credits: 20, free_credits: 20 })
+  expect(await seat(orgId, staff)).toMatchObject({ held_credits: 20, held_promo_credits: 20 })
+  expect(await row(db, "select sum(credits)::int n from org_pool_returns where org_id=$1 and pool='promo'", [orgId])).toEqual({ n: 10 })
   expect(await row(db, 'select drawn, restored, period from org_promo_draws where debit_key=$1', ['job:' + free.job + ':reserve']))
     .toEqual({ drawn: 10, restored: 10, period: m.current })
 })
@@ -340,6 +329,7 @@ it('records a draw under the month its share was funded for, so a refund after t
 it('starts a rejoining member with no promotion allowance, as the paid one (Codex #836)', async () => {
   const { orgId, owner, staff } = await org(1000)
   await db.query('select org_set_promo_allowance($1,$2,700)', [owner, staff])
+  await allocatePromo(owner, staff, 700)
   expect(await seat(orgId, staff)).toMatchObject({ promo_allowance: 700, held_promo_credits: 700 })
   await db.query("select org_leave($1,'leave-rejoin')", [staff])
   await db.query('select org_join($1,(select invite_token from orgs where id=$2))', [staff, orgId])

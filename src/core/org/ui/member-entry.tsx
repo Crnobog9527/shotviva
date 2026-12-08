@@ -10,9 +10,9 @@ import { LinkCallout } from './link-callout'
 import { Stat } from './parts'
 
 // Promotion credits come only with the enterprise affiliate program (1842). An org that has just
-// left it still shows what its member holds until the month-end expiry clears it.
+// left it still shows the shared pool while the member can spend some of it (until month end).
 export function showsPromo(data: StaffCard) {
-  return data.withAffiliate || (data.promo?.held ?? 0) > 0
+  return data.withAffiliate || (data.promo?.usable ?? 0) > 0
 }
 
 // A member's own customers page: only an org that runs the affiliate program has one.
@@ -33,7 +33,7 @@ export function MemberEntry({ data }: { data: StaffCard }) {
         <p className="text-caption text-muted-foreground">{t(data.status === 'suspended' ? 'suspended' : 'entryNote')}</p>
       </div>
       <CreditStats title={t('paidCredits')} figures={{ allowance: data.monthlyAllowance, allocated: data.allocatedThisMonth, held: data.heldCredits }} />
-      {showsPromo(data) ? <CreditStats title={t('promoCredits')} figures={data.promo} note={t('promoCreditsHint')} /> : null}
+      {showsPromo(data) ? <PromoStats promo={data.promo} /> : null}
       <Link href={ORG_WORKS_HREF} className={rowClass}>
         <span className="font-medium">{t('works')}</span>
         <RowValue>{t('worksNote')}</RowValue>
@@ -65,6 +65,25 @@ function CreditStats({ title, figures, note }: { title: string; figures: Figures
         <Stat label={t('left')} value={show((f) => f.held)} />
       </div>
       {note ? <p className="mt-2 text-caption text-muted-foreground">{note}</p> : null}
+    </div>
+  )
+}
+
+// The org's shared promotion pool as this member may spend it (2056): their monthly cap (or 「不限」),
+// what they used of it this promotion month, and what they can use now. Dashes when unread.
+function PromoStats({ promo }: { promo: StaffCard['promo'] }) {
+  const t = useTranslations('app.org.staff')
+  const format = useFormatter()
+  const show = (value: number | undefined) => (value === undefined ? '—' : format.number(value))
+  return (
+    <div className="py-3">
+      <p className="text-label font-medium">{t('promoCredits')}</p>
+      <div className="mt-2 grid grid-cols-3 gap-3">
+        <Stat label={t('promoLimit')} value={promo ? (promo.limit === null ? t('noLimit') : format.number(promo.limit)) : '—'} />
+        <Stat label={t('promoUsed')} value={show(promo?.used)} />
+        <Stat label={t('promoUsable')} value={show(promo?.usable)} />
+      </div>
+      <p className="mt-2 text-caption text-muted-foreground">{t('promoCreditsHint')}</p>
     </div>
   )
 }

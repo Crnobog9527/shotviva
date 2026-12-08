@@ -17,7 +17,7 @@ export type PreflightResult = {
   cells: { expected_credits: number; batch_cell: NonNullable<GenerateBody['batch_cell']> }[]
 }
 
-export type PreflightError = { code: string; message?: string; required_tier?: MembershipTier; template_id?: string }
+export type PreflightError = { code: string; message?: string; required_tier?: MembershipTier; template_id?: string; remaining?: number }
 
 export type PreflightOutcome = { ok: true; result: PreflightResult } | { ok: false; error: PreflightError }
 

@@ -32,7 +32,7 @@ afterAll(async () => { await sql.end() })
 
 // An affiliate org with its workspace on and batch limits lifted, and one member holding `paid`
 // and `promo` org credits; two uploaded photos.
-async function member(paid: number, promo: number) {
+async function member(paid: number, promo: number, cap?: number) {
   const actor = await adminActor(sql)
   const m = await months(sql)
   const { orgId, owner } = await partner(sql, actor)
@@ -43,6 +43,8 @@ async function member(paid: number, promo: number) {
   await sql.query('select org_join($1,(select invite_token from orgs where id=$2))', [userId, orgId])
   if (paid) await sql.query('select org_allocate($1,$2,$3,$4)', [owner, userId, paid, randomUUID()])
   if (promo) await sql.query('select org_allocate_promo($1,$2,$3,$4)', [owner, userId, promo, randomUUID()])
+  // Since 2056 the promotion share is the org's shared pool; a monthly cap limits it per member.
+  if (cap !== undefined) await sql.query('select org_set_promo_limit($1,$2,$3)', [owner, { members: [userId], limit: cap }, randomUUID()])
   const r2 = createMemoryStore()
   const keys = [newInputKey(userId, 'image/jpeg'), newInputKey(userId, 'image/jpeg')]
   for (const key of keys) r2.upload(key, await jpeg(1024, 768), 'image/jpeg')
@@ -61,11 +63,12 @@ describe('an org member\'s 1K batch', () => {
     // Paid short (19 of 20): 100 promotion credits never stand in for it, and the other way round.
     const paidShort = await member(19, 100)
     await expect(preflightBatch(paidShort.db, paidShort.userId, paid(paidShort.cells), fakeProvider().provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
-    const promoShort = await member(100, 19)
-    await expect(preflightBatch(promoShort.db, promoShort.userId, promo(promoShort.cells), fakeProvider().provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
+    // Promotion short because of the member's monthly cap (the pool has plenty): says what is left.
+    const promoShort = await member(100, 0, 19)
+    await expect(preflightBatch(promoShort.db, promoShort.userId, promo(promoShort.cells), fakeProvider().provider)).rejects.toMatchObject({ code: 'ORG_PROMO_LIMIT', remaining: 19 })
   })
 
-  it('pays each cell from the share it chose and gives a failed one back to it', async () => {
+  it('pays each cell from the share it chose and gives a failed one back to the shared pool', async () => {
     const { orgId, userId, cells, r2, db } = await member(30, 30)
     const chosen = promo(cells)
     const quote = await preflightBatch(db, userId, chosen, fakeProvider().provider)
@@ -78,7 +81,9 @@ describe('an org member\'s 1K batch', () => {
     await expect(runGeneration(deps, request)).rejects.toThrow()
     const failed = await row(sql, "select status, credit_pool, credits_cost from generation_jobs where user_id=$1 and status='failed'", [userId])
     expect(failed).toMatchObject({ status: 'failed', credit_pool: 'free', credits_cost: PRICE_1K })
-    expect(await seat(orgId, userId)).toMatchObject({ held_credits: 30, held_promo_credits: 30 - PRICE_1K })
+    // 2056: the refund goes back to the org's promotion pool (queued, settled under the org lock).
+    expect(await seat(orgId, userId)).toMatchObject({ held_credits: 30, held_promo_credits: 30 - 2 * PRICE_1K })
+    expect(await row(sql, "select credits from org_pool_returns where org_id=$1 and pool='promo'", [orgId])).toEqual({ credits: PRICE_1K })
   })
 
   // Workspace off (2034): phase one SQL would fall back to the member's own free credits when the
@@ -107,9 +112,10 @@ describe('an org member\'s 1K batch', () => {
     const jobs = await Promise.all(old.map((cell, i) => runGeneration(deps, toGenerationRequest(userId, { ...cell, ...quote, ...quote.cells[i]! }))))
     expect(jobs.map((job) => job.credit_pool)).toEqual(['free', 'paid'])
     expect(await seat(orgId, userId)).toMatchObject({ held_credits: 30 - 20, held_promo_credits: 30 - PRICE_1K })
-    // The paid share alone could not have paid the 1K cell too: an old page's 1K is checked against the promotion share.
-    const short = await member(20, 0)
+    // The paid share alone could not have paid the 1K cell too: an old page's 1K is checked against
+    // the promotion share (here capped at 0 this month).
+    const short = await member(20, 0, 0)
     const shortOld = [short.cells[0]!, { ...short.cells[1]!, inputs: { ...short.cells[1]!.inputs, resolution: '2k' as const } }]
-    await expect(preflightBatch(short.db, short.userId, shortOld, fakeProvider().provider)).rejects.toMatchObject({ code: 'CREDITS_INSUFFICIENT' })
+    await expect(preflightBatch(short.db, short.userId, shortOld, fakeProvider().provider)).rejects.toMatchObject({ code: 'ORG_PROMO_LIMIT' })
   })
 })

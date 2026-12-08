@@ -19,7 +19,7 @@ export const ORDERS_COPY = {
     form: '类型',
     channel: '渠道',
     status: '状态',
-    link: 'Stripe',
+    link: '渠道单号',
     purchases: '笔数',
     revenue: '收入（净额）',
   },

@@ -28,6 +28,7 @@ const FROM_APP: Record<ErrorCode, PartnerErrorCode> = {
   NOT_FOUND: 'not_found',
   INVALID_INPUT: 'invalid_input',
   CREDITS_INSUFFICIENT: 'quota_exhausted',
+  ORG_PROMO_LIMIT: 'quota_exhausted',
   AUTH_INVALID_CREDENTIALS: 'internal',
   AUTH_EMAIL_NOT_CONFIRMED: 'internal',
   AUTH_CAPTCHA_FAILED: 'internal',

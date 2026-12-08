@@ -22,7 +22,7 @@ const { orgSetup } = await import('@/core/org/ui/org-setup')
 const owner = (over: Partial<OwnerConsole['org']> = {}): OwnerConsole => ({
   kind: 'owner',
   org: { id: '11111111-1111-4111-8111-111111111111', name: 'Acme Studio', refCode: 'SV-K7M2PX', status: 'active', poolCredits: 120000, affiliateEnabled: true, affiliateLevels: 1,
-    promoPoolCredits: 0, promoExpiresAt: null, defaultPaidAllowance: 200, defaultPromoAllowance: 0, ...over },
+    promoPoolCredits: 0, promoExpiresAt: null, defaultPaidAllowance: 200, defaultPromoLimit: null, ...over },
   inviteToken: 'a'.repeat(32), members: [], memberTotal: 1, packages: [], depositable: 0, paymentAccounts: null, poolMonth: null,
 })
 const report = (withAffiliate: boolean): OwnerReport => ({

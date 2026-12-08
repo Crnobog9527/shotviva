@@ -24,11 +24,11 @@ const MEMBER = '00000000-0000-4000-8000-0000000000b2'
 const owner = (over: Partial<OwnerConsole['org']> = {}, extra: Partial<OwnerConsole> = {}): OwnerConsole => ({
   kind: 'owner',
   org: { id: ORG, name: 'Acme Studio', refCode: 'SV-K7M2PX', status: 'active', poolCredits: 120000, affiliateEnabled: true, affiliateLevels: 1,
-    promoPoolCredits: 4321, promoExpiresAt: '2026-12-01T00:00:00Z', defaultPaidAllowance: 200, defaultPromoAllowance: 500, ...over },
+    promoPoolCredits: 4321, promoExpiresAt: '2026-12-01T00:00:00Z', defaultPaidAllowance: 200, defaultPromoLimit: 500, ...over },
   inviteToken: 'a'.repeat(32),
   members: [
-    { userId: '00000000-0000-4000-8000-0000000000a1', account: 'owner@acme.test', role: 'owner', monthlyAllowance: 0, heldCredits: 0, promoAllowance: 500, heldPromoCredits: 0, paidFollowsDefault: true, promoFollowsDefault: true, paidUnset: true, promoUnset: true, customers: 0, joinedAt: '2026-11-01T00:00:00Z' },
-    { userId: MEMBER, account: 'ann@acme.test', role: 'member', monthlyAllowance: 500, heldCredits: 320, promoAllowance: 2000, heldPromoCredits: 1750, paidFollowsDefault: false, promoFollowsDefault: false, paidUnset: false, promoUnset: false, customers: 3, joinedAt: '2026-11-02T00:00:00Z' },
+    { userId: '00000000-0000-4000-8000-0000000000a1', account: 'owner@acme.test', role: 'owner', monthlyAllowance: 0, heldCredits: 0, paidFollowsDefault: true, paidUnset: true, promoLimit: 500, promoLimitCustom: false, promoUsed: 0, customers: 0, joinedAt: '2026-11-01T00:00:00Z' },
+    { userId: MEMBER, account: 'ann@acme.test', role: 'member', monthlyAllowance: 500, heldCredits: 320, paidFollowsDefault: false, paidUnset: false, promoLimit: 2000, promoLimitCustom: true, promoUsed: 1750, customers: 3, joinedAt: '2026-11-02T00:00:00Z' },
   ],
   memberTotal: 2,
   packages: [{ id: ORG, name: 'Starter', priceUsdCents: 123400, credits: 98765 }],
@@ -42,7 +42,7 @@ const ownerActions = {
   deposit: async () => ({ ok: true as const, pool: 1 }), allocate: async () => ({ ok: true as const, pool: 1 }),
   setAllowance: async () => ({ ok: true as const, allowance: 1 }), removeMember: async () => ({ ok: true as const, reclaimed: 1 }),
   resetInvite: async () => ({ ok: true as const, token: 'b'.repeat(32) }),
-  allocatePromo: async () => ({ ok: true as const, pool: 1 }), setPromoAllowance: async () => ({ ok: true as const, allowance: 1 }),
+  setPromoLimit: async () => ({ ok: true as const, members: 1 }), setDefaultPromoLimit: async () => ({ ok: true as const, limit: null }),
   setDefaults: async () => ({ ok: true as const, paid: 1, promo: 1 }), bulkSetAllowance: async () => ({ ok: true as const, members: 1 }),
   bulkGrant: async () => ({ ok: true as const, members: 1, total: 1, pool: 1 }),
   pools: async () => ({ ok: true as const, pool: 0, promoPool: 0 }),
@@ -174,15 +174,15 @@ describe.each(['en', 'zh'] as const)('enterprise block (%s)', (locale) => {
 })
 
 describe.each(['en', 'zh'] as const)('promotion pool (%s)', (locale) => {
-  it('shows both pools, the month of each, and separate paid and promotion allowances per member (企业推广积分池)', () => {
+  it('shows both pools, the month of each, paid allowances and promotion caps per member (企业推广积分池)', () => {
     const { text, errors } = render(locale, createElement(OwnerConsoleView, { data: owner(), actions: ownerActions, report: null, affiliate: true }))
     expect(errors).toEqual([])
     expect(text).toContain(locale === 'en' ? 'Promotion pool' : '推广积分池')
     expect(text).toContain('4,321')
     // Valid through the last day of November (the pool expires at 1 December 00:00 UTC).
     expect(text).toMatch(locale === 'en' ? /Valid through Nov 30, 2026/ : /有效期至 2026年11月30日/)
-    // Each row is compact: what is left of each kind, and the customers.
-    expect(text).toContain(locale === 'en' ? '1,750 promotion credits left' : '推广积分剩 1,750')
+    // Each row is compact: paid credits left, this month's use of the shared promotion pool against the cap, and the customers.
+    expect(text).toContain(locale === 'en' ? 'Promotion used 1,750 / 2,000' : '推广本月已用 1,750 / 2,000')
     expect(text).toContain('1,750')
     expect(text).toContain('10,000') // granted into the promotion pool this month
     // Purchase clawbacks and won-dispute returns (2033): two separate non-negative rows.
@@ -196,12 +196,16 @@ describe.each(['en', 'zh'] as const)('promotion pool (%s)', (locale) => {
     expect(month.text).toMatch(locale === 'en' ? /Returned after a won dispute\s*567/ : /拒付胜诉还回\s*567/)
     // Deposit stays paid-only.
     expect(text).toContain(locale === 'en' ? 'Move in paid credits already on your account' : '转入你账号里已有的付费积分')
-    // Two forms per kind for the member whose editor is open: allowance and top-up.
+  })
+
+  it('opens a member with the paid allowance and top-up, and for the shared promotion pool only the monthly cap', () => {
     const open = render(locale, createElement(MembersPanel, { data: owner(), actions: ownerActions, initialOpen: MEMBER }))
-    expect(open.text).toContain(locale === 'en' ? 'Monthly promotion allowance' : '推广月额度')
+    expect(open.errors).toEqual([])
+    expect(open.text).toContain(locale === 'en' ? 'Monthly promotion limit' : '每月推广积分上限')
+    expect(open.text).toContain(locale === 'en' ? 'Used 1,750 of 2,000 this month, 250 left' : '本月已用 1,750 / 2,000，还能用 250')
     expect(open.html.match(/<fieldset/g)).toHaveLength(2)
     expect(open.text).toContain(locale === 'en' ? 'Top up paid credits manually' : '手动补充付费积分')
-    expect(open.text).toContain(locale === 'en' ? 'Top up promotion credits manually' : '手动补充推广积分')
+    expect(open.text).not.toContain(locale === 'en' ? 'Top up promotion credits manually' : '手动补充推广积分')
     expect(open.text).not.toMatch(/立即划拨|Give now/)
   })
 })
@@ -221,7 +225,7 @@ describe.each(['en', 'zh'] as const)('defaults and bulk (%s)', (locale) => {
   it('shows the default allowances, marks who follows them, offers use-default to personal ones and the selection entry', () => {
     const { text, html, errors } = render(locale, createElement(OwnerConsoleView, { data: owner(), actions: ownerActions, report: null, affiliate: true }))
     expect(errors).toEqual([])
-    expect(text).toContain(locale === 'en' ? 'Default monthly allowances' : '默认月额度')
+    expect(text).toContain(locale === 'en' ? 'Defaults' : '默认设置')
     expect(html).toContain('value="200"')
     expect(html).toContain('value="500"')
     // The owner follows both defaults (marked when open); ann has personal values (two use-default buttons when open).

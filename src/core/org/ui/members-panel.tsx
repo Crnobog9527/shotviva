@@ -8,7 +8,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { Button } from '@/core/ui/button'
 import { Checkbox } from '@/core/ui/checkbox'
 
-import type { ConsoleMember, OwnerConsole } from '../console/types'
+import type { ConsoleMember, ConsoleResult, OwnerConsole } from '../console/types'
 import type { OwnerActions } from './actions'
 import { BulkBar, BulkToolbar } from './bulk-toolbar'
 import { Confirm } from './confirm'
@@ -22,13 +22,11 @@ import { useConsoleAction } from './use-console-action'
 const digits = (raw: string) => raw.replace(/\D/g, '').slice(0, 10)
 
 type RowProps = { member: ConsoleMember; actions: OwnerActions; suspended: boolean; label: string }
-// Paid credits (pool_credits) or promotion credits (promo pool: watermarked, expire at month end).
-type Kind = 'paid' | 'promo'
-type FormProps = RowProps & { kind: Kind }
 
-function AllowanceForm({ member, actions, suspended, label, kind }: FormProps) {
+// The paid monthly allowance (pool_credits, handed out by the owner).
+function AllowanceForm({ member, actions, suspended, label }: RowProps) {
   const t = useTranslations('app.org.members')
-  const [allowance, setAllowance] = useState(String(kind === 'paid' ? member.monthlyAllowance : member.promoAllowance))
+  const [allowance, setAllowance] = useState(String(member.monthlyAllowance))
   const { pending, outcome, run } = useConsoleAction()
   const value = Number(allowance)
   const valid = allowance !== '' && Number.isInteger(value) && value >= 0
@@ -38,47 +36,98 @@ function AllowanceForm({ member, actions, suspended, label, kind }: FormProps) {
       onSubmit={(event) => {
         event.preventDefault()
         if (pending || !valid || suspended) return
-        const save = kind === 'paid' ? actions.setAllowance : actions.setPromoAllowance
-        run(() => save({ member: member.userId, allowance: value }), t('allowanceSaved'))
+        run(() => actions.setAllowance({ member: member.userId, allowance: value }), t('allowanceSaved'))
       }}
     >
       <label className="grid gap-1 text-label">
-        <span className="font-medium">{t(kind === 'paid' ? 'allowance' : 'promoAllowance')}{follows(member, kind) ? <span className="ml-2 text-caption font-normal text-muted-foreground">{t('isDefault')}</span> : null}</span>
+        <span className="font-medium">{t('allowance')}{member.paidFollowsDefault ? <span className="ml-2 text-caption font-normal text-muted-foreground">{t('isDefault')}</span> : null}</span>
         <span className="flex gap-2">
-          <input className={FIELD} inputMode="numeric" aria-label={t(kind === 'paid' ? 'allowanceFor' : 'promoAllowanceFor', { who: label })} value={allowance} onChange={(e) => setAllowance(digits(e.target.value))} />
+          <input className={FIELD} inputMode="numeric" aria-label={t('allowanceFor', { who: label })} value={allowance} onChange={(e) => setAllowance(digits(e.target.value))} />
           <Button type="submit" size="touch" variant="glass" disabled={pending || !valid || suspended}>{t('save')}</Button>
         </span>
       </label>
       <Result outcome={outcome} />
-      {follows(member, kind) ? null : <UseDefault member={member} actions={actions} kind={kind} suspended={suspended} />}
+      {member.paidFollowsDefault ? null : <UseDefault member={member} suspended={suspended}
+        reset={(requestId) => actions.bulkSetAllowance({ requestId, members: [member.userId], paid: 'default' })} kind="paid" />}
     </form>
   )
 }
 
-const follows = (member: ConsoleMember, kind: Kind) => (kind === 'paid' ? member.paidFollowsDefault : member.promoFollowsDefault)
-
-// 「恢复默认」: this member's allowance of this kind follows the org default again (a one-member bulk set).
-function UseDefault({ member, actions, kind, suspended }: Pick<FormProps, 'member' | 'actions' | 'kind' | 'suspended'>) {
+// 「恢复默认」: this member's paid allowance or promotion cap follows the org default again.
+function UseDefault({ member, kind, suspended, reset }: { member: ConsoleMember; kind: 'paid' | 'limit'; suspended: boolean; reset(requestId: string): Promise<ConsoleResult<object>> }) {
   const t = useTranslations('app.org.members')
   const [requestId, setRequestId] = useKeptState(`${member.userId}:${kind}:default:id`, newRequestId)
   const { pending, outcome, run } = useConsoleAction()
-  const reset = () => run(() => actions.bulkSetAllowance({ requestId, members: [member.userId], [kind]: 'default' }), t('defaultRestored'), () => setRequestId(newRequestId()))
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Button type="button" size="touch" variant="ghost" disabled={pending || suspended} onClick={reset}>{t('useDefault')}</Button>
+      <Button type="button" size="touch" variant="ghost" disabled={pending || suspended}
+        onClick={() => run(() => reset(requestId), t('defaultRestored'), () => setRequestId(newRequestId()))}>{t('useDefault')}</Button>
       <Result outcome={outcome} />
     </span>
   )
 }
 
-// "Top up manually": one request id per form, kept until it succeeds, so a double click or a retry after
-// a lost answer is the same request to the database.
-function GiveForm({ member, actions, suspended, label, kind }: FormProps) {
+// The member's monthly cap on the shared promotion pool (2055–2057): empty = no cap. Every member
+// spends from the pool directly; this only limits how much one of them may spend in a month.
+function PromoLimitForm({ member, actions, suspended, label }: RowProps) {
+  const t = useTranslations('app.org.members')
+  const [limit, setLimit] = useState(member.promoLimit === null ? '' : String(member.promoLimit))
+  const [requestId, setRequestId] = useKeptState(`${member.userId}:limit:id`, newRequestId)
+  const { pending, outcome, run } = useConsoleAction()
+  const value = limit === '' ? null : Number(limit)
+  const unchanged = value === member.promoLimit && member.promoLimitCustom
+  return (
+    <form
+      className="grid gap-1"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (pending || suspended || unchanged) return
+        run(() => actions.setPromoLimit({ requestId, members: [member.userId], limit: value }), t('limitSaved'), () => setRequestId(newRequestId()))
+      }}
+    >
+      <label className="grid gap-1 text-label">
+        <span className="font-medium">{t('promoLimit')}<DefaultMark custom={member.promoLimitCustom} /></span>
+        <span className="flex gap-2">
+          <input className={FIELD} inputMode="numeric" aria-label={t('promoLimitFor', { who: label })} value={limit} placeholder={t('noLimit')}
+            onChange={(e) => { setLimit(digits(e.target.value)); setRequestId(newRequestId()) }} />
+          <Button type="submit" size="touch" variant="glass" disabled={pending || suspended || unchanged}>{t('save')}</Button>
+        </span>
+      </label>
+      <PromoUsage member={member} />
+      <Result outcome={outcome} />
+      {member.promoLimitCustom ? <UseDefault member={member} suspended={suspended} kind="limit"
+        reset={(id) => actions.setPromoLimit({ requestId: id, members: [member.userId], limit: 'default' })} /> : null}
+    </form>
+  )
+}
+
+function DefaultMark({ custom }: { custom: boolean }) {
+  const t = useTranslations('app.org.members')
+  return custom ? null : <span className="ml-2 text-caption font-normal text-muted-foreground">{t('isDefault')}</span>
+}
+
+// This month's promotion use against the cap (or the hint when the use could not be read).
+function PromoUsage({ member }: { member: ConsoleMember }) {
+  const t = useTranslations('app.org.members')
+  const format = useFormatter()
+  const { promoUsed: used, promoLimit: limit } = member
+  return (
+    <span className="text-caption text-muted-foreground tabular-nums">
+      {used === null ? t('limitHint') : t(limit === null ? 'promoUsedNoLimit' : 'promoUsedOf', {
+        used: format.number(used), limit: format.number(limit ?? 0), left: format.number(Math.max(0, (limit ?? 0) - used)),
+      })}
+    </span>
+  )
+}
+
+// "Top up manually" (paid): one request id per form, kept until it succeeds, so a double click or a
+// retry after a lost answer is the same request to the database.
+function GiveForm({ member, actions, suspended, label }: RowProps) {
   const t = useTranslations('app.org.members')
   const router = useRouter()
   const format = useFormatter()
-  const [give, setGive] = useKeptState(`${member.userId}:${kind}:give:amount`, () => '')
-  const [requestId, setRequestId] = useKeptState(`${member.userId}:${kind}:give:id`, newRequestId)
+  const [give, setGive] = useKeptState(`${member.userId}:paid:give:amount`, () => '')
+  const [requestId, setRequestId] = useKeptState(`${member.userId}:paid:give:id`, newRequestId)
   const { pending, outcome, run } = useConsoleAction()
   const value = Number(give)
   const valid = Number.isInteger(value) && value > 0
@@ -88,18 +137,17 @@ function GiveForm({ member, actions, suspended, label, kind }: FormProps) {
       onSubmit={(event) => {
         event.preventDefault()
         if (pending || !valid || suspended) return
-        const allocate = kind === 'paid' ? actions.allocate : actions.allocatePromo
         // The action answers without re-rendering the page; the numbers catch up in the background
         // (after a refused give too: the pool shown may have been stale).
-        run(() => allocate({ requestId, member: member.userId, credits: value }), t('given', { count: value }),
+        run(() => actions.allocate({ requestId, member: member.userId, credits: value }), t('given', { count: value }),
           () => { setRequestId(newRequestId()); setGive(''); router.refresh() }, () => router.refresh())
       }}
     >
       <label className="grid gap-1 text-label">
-        <span className="font-medium">{t(kind === 'paid' ? 'giveNow' : 'promoGiveNow')}</span>
+        <span className="font-medium">{t('giveNow')}</span>
         <span className="flex gap-2">
-          <input className={FIELD} inputMode="numeric" aria-label={t(kind === 'paid' ? 'giveFor' : 'promoGiveFor', { who: label })} value={give}
-            placeholder={format.number(kind === 'paid' ? member.monthlyAllowance : member.promoAllowance)} onChange={(e) => setGive(digits(e.target.value))} />
+          <input className={FIELD} inputMode="numeric" aria-label={t('giveFor', { who: label })} value={give}
+            placeholder={format.number(member.monthlyAllowance)} onChange={(e) => setGive(digits(e.target.value))} />
           <Button type="submit" size="touch" variant="glass" disabled={pending || !valid || suspended}>{pending ? t('giving') : t('give')}</Button>
         </span>
       </label>
@@ -135,15 +183,19 @@ function RemoveControl({ member, actions, label, promo }: Omit<RowProps, 'suspen
   )
 }
 
-// One pool's allowance and "give now" for one person, under that pool's name.
-function KindForms(props: FormProps) {
+// The paid allowance and "give now", or the promotion cap, for one person, under the pool's name.
+function KindForms({ kind, ...props }: RowProps & { kind: 'paid' | 'promo' }) {
   const t = useTranslations('app.org.members')
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
-      <legend className="mb-1 text-caption font-medium text-muted-foreground">{t(props.kind === 'paid' ? 'paidKind' : 'promoKind')}</legend>
+      <legend className="mb-1 text-caption font-medium text-muted-foreground">{t(kind === 'paid' ? 'paidKind' : 'promoKind')}</legend>
       {/* Keyed by the value in force, so 恢复默认 or a new org default refreshes the field. */}
-      <AllowanceForm key={`${props.kind}:${props.kind === 'paid' ? props.member.monthlyAllowance : props.member.promoAllowance}:${follows(props.member, props.kind)}`} {...props} />
-      <GiveForm {...props} />
+      {kind === 'paid' ? (
+        <>
+          <AllowanceForm key={`paid:${props.member.monthlyAllowance}:${props.member.paidFollowsDefault}`} {...props} />
+          <GiveForm {...props} />
+        </>
+      ) : <PromoLimitForm key={`limit:${props.member.promoLimit}:${props.member.promoLimitCustom}`} {...props} />}
     </fieldset>
   )
 }
@@ -164,6 +216,12 @@ export function revealInList(row: HTMLElement | null) {
 // What the row shows besides paid credits (see promo-visibility.ts).
 type Shows = { promo: boolean; customers: boolean }
 
+// 「本月推广已用 120 / 500」, or 「（不限）」 without a cap.
+function promoLine(member: ConsoleMember, t: ReturnType<typeof useTranslations>) {
+  const used = member.promoUsed ?? 0
+  return member.promoLimit === null ? t('promoUsedRowNoLimit', { used }) : t('promoUsedRow', { used, limit: member.promoLimit })
+}
+
 function MemberSummary({ member, label, shows }: { member: ConsoleMember; label: string; shows: Shows }) {
   const t = useTranslations('app.org.members')
   return (
@@ -174,7 +232,7 @@ function MemberSummary({ member, label, shows }: { member: ConsoleMember; label:
       </span>
       <span className="flex flex-wrap gap-x-2 text-caption text-muted-foreground tabular-nums">
         <span className="whitespace-nowrap">{t('held', { count: member.heldCredits })}</span>
-        {shows.promo ? <span className="whitespace-nowrap">{t('heldPromo', { count: member.heldPromoCredits })}</span> : null}
+        {shows.promo ? <span className="whitespace-nowrap">{promoLine(member, t)}</span> : null}
         {shows.customers ? <span className="whitespace-nowrap">{t('customers', { count: member.customers })}</span> : null}
       </span>
     </>
