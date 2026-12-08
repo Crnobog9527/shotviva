@@ -4,27 +4,17 @@ import { Checkbox } from '@/core/ui/checkbox'
 import { cn } from '@/core/ui/cn'
 
 import { formatBeijing } from '../shell/format'
-import { accountLabel, formatAdminPhone } from '../users/label'
+import { accountLabel } from '../users/label'
 import type { UserListRow } from '../users/list-types'
 import { USERS_COPY as COPY } from './copy'
 import type { Selection } from './use-selection'
-import { UserLink } from './user-link'
-import { IdentityLines } from './user-identity'
+import { UserIdentityCell } from './identity-cell'
 
 // Pieces shared by the desktop table and the phone cards of the users list.
 
-// Email and phone in full: only admins see this page (ARCHITECTURE §10.a).
+// The shared identity cell; the list has its own status column, so no badges beside the name.
 export function AccountCell({ row }: { row: UserListRow }) {
-  const label = accountLabel(row)
-  return (
-    <div className="grid min-w-0 gap-0.5">
-      <UserLink userId={row.id} className="truncate font-medium" title={COPY.open(label)}>
-        {label}
-      </UserLink>
-      {row.email && row.phone ? <span className="font-mono text-xs text-muted-foreground">{formatAdminPhone(row.phone)}</span> : null}
-      <IdentityLines row={row} />
-    </div>
-  )
+  return <UserIdentityCell user={row} status={false} />
 }
 
 export function CreditsCell({ row }: { row: UserListRow }) {

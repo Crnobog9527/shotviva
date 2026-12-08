@@ -4,18 +4,20 @@ import { disputeAdminPath } from '@/core/billing/stripe'
 
 import { EmptyState } from '../shell'
 import { DISPUTES_COPY as COPY } from '../disputes/copy'
+import { UserIdentityCell } from '../users-ui/identity-cell'
 import { StatusBadge } from './status-badge'
 import type { DisputeCard } from './view-model'
 
 // One card per dispute, the same at every width: a dispute needs amount, reason, deadline and
-// who answers at a glance, which a wide table hides on a phone.
+// who answers at a glance, which a wide table hides on a phone. The buyer sits under the link, as
+// every admin screen shows a person (a link inside a link is not allowed).
 
 function Card({ card }: { card: DisputeCard }) {
   return (
-    <li>
+    <li className="grid overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-primary/50">
       <Link
         href={disputeAdminPath(card.id)}
-        className="grid gap-2 rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-primary"
+        className="grid gap-2 p-4 pb-2 focus-visible:outline-2 focus-visible:outline-primary"
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-lg font-semibold tabular-nums">{card.amount}</span>
@@ -24,11 +26,7 @@ function Card({ card }: { card: DisputeCard }) {
           <span className="ml-auto text-sm text-primary">{COPY.open} →</span>
         </div>
         <p className="text-sm">{card.reason}</p>
-        <dl className="grid gap-x-6 gap-y-1 text-sm text-muted-foreground sm:grid-cols-3">
-          <div className="min-w-0">
-            <dt className="sr-only">{COPY.columns.user}</dt>
-            <dd className="truncate">{card.user}</dd>
-          </div>
+        <dl className="grid gap-x-6 gap-y-1 text-sm text-muted-foreground sm:grid-cols-2">
           <div>
             <dt className="sr-only">{card.due ? COPY.columns.due : COPY.columns.received}</dt>
             <dd className={card.tone === 'urgent' ? 'font-medium text-foreground' : undefined}>
@@ -48,6 +46,10 @@ function Card({ card }: { card: DisputeCard }) {
           </div>
         </dl>
       </Link>
+      <div className="px-4 pb-4 text-sm">
+        <span className="sr-only">{COPY.columns.user}</span>
+        {card.person ? <UserIdentityCell user={card.person} /> : <span className="text-muted-foreground">{card.user}</span>}
+      </div>
     </li>
   )
 }

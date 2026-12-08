@@ -1,13 +1,13 @@
 "use client"
 
 import { useLocale, useTranslations } from "next-intl"
-import { useRef, useState } from "react"
+import { useRef, useState, type MouseEvent } from "react"
 
 import { ResponsiveSheet } from "../../ui/responsive-sheet"
 import type { CheckoutMethod } from "../stripe/catalog"
 import { CheckoutBar } from "./checkout-bar"
 import { usePaymentChannel } from "./channel-context"
-import { discountTerm, planFinePrint } from "./copy"
+import { discountTerm, needsExternalBrowser, planFinePrint } from "./copy"
 import { useProductQuote } from "./discount-context"
 import { offerLabel, type Period } from "./offer"
 import { PayMethods } from "./pay-methods"
@@ -15,7 +15,9 @@ import { checkoutTone, type ResolvedPick } from "./pick"
 import { useStanding } from "./standing-context"
 import { planStanding } from "./standing-pick"
 import { useCheckout } from "./use-checkout"
+import { useInWechat } from "./use-in-wechat"
 import { useMoney } from "./use-money"
+import { useWechatGuide, type CopiedLink } from "./use-wechat-guide"
 
 type Purchase = {
   resolved: ResolvedPick
@@ -54,14 +56,11 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
   const t = useTranslations("paywall")
   const [open, setOpen] = useState(false)
   const [method, setMethod] = useState<CheckoutMethod | null>(null)
-  // Inside WeChat: the buyer switched the wallet line from Alipay to WeChat Pay alone.
-  const [wechatOnly, setWechatOnly] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
-  const { bar, clearStatus } = usePurchaseCheckout(purchase, method, method === "alipay" && wechatOnly)
+  const { bar, clearStatus, copiedLink } = usePurchaseCheckout(purchase, method, open)
   const pending = bar.status === "pending"
   const selectMethod = (next: CheckoutMethod | null) => {
     clearStatus()
-    setWechatOnly(false)
     setMethod(next)
   }
   return (
@@ -94,14 +93,10 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
           <CheckoutBar
             compact
             {...bar}
-            label={t("goToPayment")}
           />
         }
       >
-        <PayMethods
-          method={method} onChange={selectMethod} kind={purchase.resolved.kind} period={purchase.period} cents={purchase.quote.cents} disabled={pending}
-          wechatOnly={wechatOnly} onWechatOnly={() => { clearStatus(); setWechatOnly(true) }}
-        />
+        <PayMethods method={method} onChange={selectMethod} kind={purchase.resolved.kind} period={purchase.period} cents={purchase.quote.cents} disabled={pending} failedLink={copiedLink && !copiedLink.ok ? copiedLink.link : null} />
       </ResponsiveSheet>
     </>
   )
@@ -109,20 +104,32 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
 
 // Keep the checkout attempt in the paywall when its method picker closes, so retrying
 // the same purchase after an unclear response reuses the existing idempotency key.
-function usePurchaseCheckout({ resolved, period, quote, locked, note }: Purchase, method: CheckoutMethod | null, wechatOnly: boolean) {
+// Inside WeChat no method starts a checkout: the primary copies the buy link instead.
+function usePurchaseCheckout({ resolved, period, quote, locked, note }: Purchase, method: CheckoutMethod | null, open: boolean) {
   const t = useTranslations("paywall")
   const checkout = useCheckout()
   const fine = useCheckoutFinePrint(resolved, period, method, quote)
-  const onClick = () => {
-    if (method && !locked) void checkout.start(resolved.product.id, method, quote.cents, quote.discount?.offer.code, resolved.product.revision, wechatOnly ? "wechat_pay" : undefined)
+  const external = needsExternalBrowser(useInWechat(), method) && !locked
+  const guide = useWechatGuide(open && external, resolved.product.id)
+  const pay = () => {
+    if (method && !locked) void checkout.start(resolved.product.id, method, quote.cents, quote.discount?.offer.code, resolved.product.revision)
+  }
+  const bar = {
+    label: t("goToPayment"), fine, note, tone: checkoutTone(resolved), status: checkout.status, onClick: pay,
+    locked: locked ?? (method ? null : t("pricesInUsd")),
   }
   return {
-    clearStatus: checkout.clearStatus,
-    bar: {
-      fine, note, tone: checkoutTone(resolved), status: checkout.status, onClick,
-      locked: locked ?? (method ? null : t("pricesInUsd")),
-    },
+    clearStatus: () => { checkout.clearStatus(); guide.reset() },
+    copiedLink: external ? guide.copied : null,
+    bar: external ? { ...bar, ...copyLinkBar(t, guide), onClick: (event: MouseEvent<HTMLButtonElement>) => void guide.copy(event.currentTarget.parentElement ?? document.body) } : bar,
   }
+}
+
+// Disabled for the moment it takes to learn the partner's slug (use-wechat-guide.ts).
+function copyLinkBar(t: ReturnType<typeof useTranslations<"paywall">>, { ready, copied }: { ready: boolean; copied: CopiedLink | null }) {
+  const done = copied?.ok === true
+  const fine = t(done ? "wechatGuideCopiedHint" : "wechatGuideCopyHint")
+  return { label: t(done ? "wechatGuideCopied" : "wechatGuideCopy"), fine, note: null, status: "idle" as const, locked: ready ? null : fine }
 }
 
 function useCheckoutFinePrint(resolved: ResolvedPick, period: Period, method: CheckoutMethod | null, { discount, priceUsd }: ReturnType<typeof useProductQuote>) {

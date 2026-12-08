@@ -6,11 +6,12 @@ import { z } from 'zod'
 import { callRpc } from '@/core/billing'
 
 import { decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import { emailsFor } from './repository'
+import type { AdminUserIdentity } from '../user-identity'
+import { identitiesFor } from './repository'
 
 // 「发起支付未完成」 (/admin/orders/unfinished, Owner 2026-12-07): every checkout a person opened, from
-// admin_checkout_attempts (2053), newest first. Contacts are read live from Auth like the payment
-// list, one call per distinct person on the page.
+// admin_checkout_attempts (2053), newest first. Who each person is comes from the shared identity
+// read, like the payment list.
 
 const rowSchema = z.object({
   token: z.uuid(),
@@ -41,7 +42,7 @@ export type AdminCheckoutAttempt = {
   token: string
   createdAt: string
   userId: string
-  contact: string | null
+  user: AdminUserIdentity
   productId: string
   // What the buyer was asked to pay, before tax (the provider adds tax on its page).
   netCents: number
@@ -62,12 +63,12 @@ export function minutesBetween(from: string, to: string): number {
   return Math.max(0, Math.floor((Date.parse(to) - Date.parse(from)) / 60_000))
 }
 
-function toAttempt(row: Row, contacts: Map<string, string | null>): AdminCheckoutAttempt {
+function toAttempt(row: Row, who: (id: string) => AdminUserIdentity): AdminCheckoutAttempt {
   return {
     token: row.token,
     createdAt: row.created_at,
     userId: row.user_id,
-    contact: contacts.get(row.user_id) ?? null,
+    user: who(row.user_id),
     productId: row.product_id,
     netCents: row.net_cents,
     channel: row.channel,
@@ -92,9 +93,9 @@ export async function listCheckoutAttempts(db: SupabaseClient, rawCursor: string
     { p_unfinished: !all, p_before: cursor?.c ?? null, p_before_token: cursor?.i ?? null, p_limit: PAGE_SIZE + 1 },
     z.array(rowSchema),
   )
-  const contacts = await emailsFor(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
+  const who = await identitiesFor(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
   return toPage(
     rows.map((row) => ({ ...row, id: row.token })),
-    (row) => toAttempt(row, contacts),
+    (row) => toAttempt(row, who),
   )
 }

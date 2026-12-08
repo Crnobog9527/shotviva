@@ -172,6 +172,10 @@ export function trackPaywallSelect(props: EventProps<'paywall_select'>): void {
   track('paywall_select', props)
 }
 
+export function trackWechatGuideView(productId: EventProps<'wechat_guide_view'>['product_id']): void {
+  track('wechat_guide_view', { product_id: productId })
+}
+
 export function trackUploadError(reason: EventProps<'upload_error'>['reason']): void {
   track('upload_error', { reason })
 }

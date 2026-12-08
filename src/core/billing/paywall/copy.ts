@@ -32,17 +32,20 @@ export function wechatCapNote(channel: PaymentChannel, wechatPay: boolean, cents
   return { key: over ? "wechatCapOver" : "wechatCap", over }
 }
 
-// Inside WeChat's in-app browser Alipay cannot open (its redirect is blocked), so the wallet line
-// gets a notice before the buyer leaves. It offers a one-tap switch to WeChat Pay alone only where
-// Waffo takes it for this price (the same cap rule as wechatCapNote); on Stripe, whose page lists
-// both wallets, the line only points at WeChat Pay; with no WeChat Pay it points at a card.
-export function wechatAlipayNotice(
-  channel: PaymentChannel, wechatPay: boolean, cents: number | null,
-): { key: string; canSwitch: boolean } {
-  if (!wechatPay) return { key: "wechatAlipayBlockedCard", canSwitch: false }
-  const waffoFits = channel === "waffo" && (cents === null || !overWechatLimit(cents))
-  if (channel === "waffo" && !waffoFits) return { key: "wechatAlipayBlockedCard", canSwitch: false }
-  return { key: "wechatAlipayBlocked", canSwitch: waffoFits }
+// Inside WeChat's in-app browser no payment starts, whatever the method: Alipay's redirect is
+// blocked there, Waffo's cashier asks for another browser for WeChat Pay and cards alike (behind a
+// modal that cannot be closed), Stripe's WeChat Pay is a QR code the same phone cannot scan, and
+// nothing shows that Stripe's card page works in that webview. So any picked method shows the way
+// to the phone's browser.
+export function needsExternalBrowser(inWechat: boolean, method: CheckoutMethod | null): boolean {
+  return inWechat && method !== null
+}
+
+// What the guide says needs the browser: the card, or the wallets (WeChat Pay named only where the
+// channel takes it for this price).
+export function guideSubject(channel: PaymentChannel, method: CheckoutMethod, wechatPay: boolean, cents: number | null): "card" | "both" | "alipay" {
+  if (method !== "alipay") return "card"
+  return !wechatPay || wechatCapNote(channel, wechatPay, cents)?.over ? "alipay" : "both"
 }
 
 export function methodNote(

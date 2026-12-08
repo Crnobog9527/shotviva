@@ -4,7 +4,7 @@ import { formatBeijing } from '../shell/format'
 import { ORDERS_COPY as COPY } from './copy'
 import type { AdminSubscription } from './repository'
 import { stripeDashboardUrl } from './source'
-import { UserLink } from '../users-ui/user-link'
+import { UserIdentityCell } from '../users-ui/identity-cell'
 
 const COLUMNS = ['email', 'product', 'status', 'periodEnd', 'cancel'] as const
 
@@ -37,8 +37,8 @@ export function SubscriptionsTable({ subscriptions, counts, stripeLive }: Props)
           <TableBody>
             {subscriptions.map((row) => (
               <TableRow key={row.id}>
-                <TableCell>
-                  <UserLink userId={row.userId} title={row.email || row.userId} className="block max-w-44 truncate">{row.email || row.userId.slice(0, 8)}</UserLink>
+                <TableCell className="max-w-60 min-w-44 align-top whitespace-normal">
+                  <UserIdentityCell user={row.user} />
                 </TableCell>
                 <TableCell className="font-mono text-xs">{row.productId}</TableCell>
                 <TableCell className="text-xs">{COPY.subStatus[row.status] ?? row.status}</TableCell>
