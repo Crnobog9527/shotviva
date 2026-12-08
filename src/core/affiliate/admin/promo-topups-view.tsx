@@ -1,7 +1,7 @@
 import { formatBeijing } from '@/core/admin/shell'
-import { UserLink } from '@/core/admin/users-ui'
 import type { SaveAction } from './form'
 import { Section } from './parts'
+import { Person, type Who } from './people'
 import { PROMO_COPY as P } from './promo-copy'
 import type { PromoPartner, PromoSheet } from './promo-read'
 import { TOPUP_COPY as T } from './promo-topup-copy'
@@ -13,7 +13,6 @@ import { topupsOf, type PromoTopup } from './promo-topup-read'
 // and the top-up form.
 
 const n = (value: number) => value.toLocaleString('zh-CN')
-const short = (id: string) => id.slice(0, 8)
 
 function sheetLine(s: PromoSheet | undefined): string {
   if (!s) return T.sheetNone
@@ -23,7 +22,7 @@ function sheetLine(s: PromoSheet | undefined): string {
 }
 
 // Stacked rather than a table: the reason is free text and stays readable at 375 px.
-function TopupList({ list }: { list: PromoTopup[] }) {
+function TopupList({ list, who }: { list: PromoTopup[]; who: Who }) {
   if (list.length === 0) return <p className="text-sm text-muted-foreground">{T.noTopups}</p>
   return (
     <ul className="grid gap-2 text-sm">
@@ -34,19 +33,22 @@ function TopupList({ list }: { list: PromoTopup[] }) {
             <span className="min-w-0 break-words">{t.reason}</span>
           </p>
           <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-            <span>{T.who} <UserLink userId={t.created_by} className="font-mono">{short(t.created_by)}</UserLink></span>
             <span>{T.when} {formatBeijing(t.created_at)}</span>
             <span>{T.expires} {formatBeijing(t.expires_at)}{t.expired_credits !== null && ` · ${T.expired(t.expired_credits)}`}</span>
           </p>
+          <div className="grid gap-1 text-xs">
+            <span className="text-muted-foreground">{T.who}</span>
+            <Person who={who} id={t.created_by} />
+          </div>
         </li>
       ))}
     </ul>
   )
 }
 
-type CardProps = { partner: PromoPartner; sheet?: PromoSheet; topups: PromoTopup[]; period: string; action: SaveAction }
+type CardProps = { partner: PromoPartner; sheet?: PromoSheet; topups: PromoTopup[]; period: string; action: SaveAction; who: Who }
 
-function PartnerTopups({ partner, sheet, topups, period, action }: CardProps) {
+function PartnerTopups({ partner, sheet, topups, period, action, who }: CardProps) {
   const { list, sum } = topupsOf(topups, partner.id, period)
   const granted = sheet?.status === 'granted' && !sheet.voided_at ? sheet.total : 0
   return (
@@ -61,15 +63,15 @@ function PartnerTopups({ partner, sheet, topups, period, action }: CardProps) {
         <dd><strong className="text-base">{n(granted + sum)}</strong></dd>
       </dl>
       <p className="text-xs text-muted-foreground">{T.monthTotalHint}</p>
-      <TopupList list={list} />
+      <TopupList list={list} who={who} />
       <PromoTopupForm action={action} orgId={partner.id} orgName={partner.name} recipient={partner.owner_user_id} period={period} />
     </article>
   )
 }
 
-type Props = { partners: PromoPartner[]; sheets: PromoSheet[]; topups: PromoTopup[]; period: string; action: SaveAction }
+type Props = { partners: PromoPartner[]; sheets: PromoSheet[]; topups: PromoTopup[]; period: string; action: SaveAction; who: Who }
 
-export function PromoTopups({ partners, sheets, topups, period, action }: Props) {
+export function PromoTopups({ partners, sheets, topups, period, action, who }: Props) {
   const active = partners.filter((p) => p.promo_partner && p.status === 'active')
   return (
     <Section title={`${T.title}（${period}）`}>
@@ -79,7 +81,7 @@ export function PromoTopups({ partners, sheets, topups, period, action }: Props)
       ) : (
         active.map((p) => (
           <PartnerTopups key={p.id} partner={p} sheet={sheets.find((s) => s.org_id === p.id && s.period === period)}
-            topups={topups} period={period} action={action} />
+            topups={topups} period={period} action={action} who={who} />
         ))
       )}
     </Section>

@@ -21,7 +21,7 @@ const dish = {
   phone: dishImage('food-1-photo', 'Real phone photo: spaghetti carbonara on a white plate on a steel kitchen counter'),
   slate: dishImage('food-1-ai', 'Real example: the same carbonara on a slate table in dappled sunlight'),
   dark: dishImage('food-2-ai', 'Real example: spaghetti bolognese on a dark table', true),
-  board: dishImage('food-3-ai', 'Real example: a steak plate on a rustic wooden board', true),
+  board: dishImage('food-steak-ai', 'Real example: a steak plate on a rustic wooden board', true),
 }
 
 const [standard, hd, max] = OUTPUT_TIERS
@@ -76,7 +76,7 @@ export const useCases = {
       visual: {
         kind: 'pair',
         before: caseImage('menu-steak-phone', 'Real phone photo: sliced sirloin steak with fries and asparagus on a white plate on a steel kitchen pass, plate stacks and squeeze bottles behind'),
-        after: caseImage('menu-steak-board', 'Real example: the same sliced sirloin, fries and asparagus on the same white plate on a dark wooden board, warm side light, herbs and a fork beside it'),
+        after: caseImage('menu-steak-board-v2', 'Real example: the same sliced sirloin, fries and asparagus on the same white plate on a dark wooden board, warm side light, herbs and a fork beside it'),
         tags: { before: phoneTag, after: 'Menu photo' },
       },
     },

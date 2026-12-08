@@ -4,7 +4,7 @@ import { privacyCollectSections } from './privacy-collect'
 import { privacyPhoneSections } from './privacy-phone'
 import { privacyRightsSections } from './privacy-rights'
 import { privacyShareSections } from './privacy-share'
-import { LAST_UPDATED, contactSection, entity, legalLinks, operatorSentence } from './shared'
+import { contactSection, entity, legalLinks, operatorSentence } from './shared'
 
 // Structure follows Graylum's staging privacy.html; facts are Shotviva's (ARCHITECTURE §8.3,
 // §14, §16; phone sign-in T63). Split into four files only to stay under the 300-line rule (AGENTS §3.1).
@@ -22,7 +22,7 @@ export const privacyPage = defineLegalPage({
   description: `What ${entity.site} collects, how long uploaded photos and created images are kept, who we share data with, and your choices.`,
   h1: 'Privacy Policy',
   label: 'Privacy',
-  lastUpdated: LAST_UPDATED,
+  lastUpdated: '2026-12-08',
   intro: [
     `${operatorSentence} This policy explains what personal information we collect when you use ${entity.site}, how we use it, and the choices you have.`,
     'The short version:',

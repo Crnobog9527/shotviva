@@ -15,18 +15,19 @@ export type ConsoleMember = {
   role: 'owner' | 'member'
   monthlyAllowance: number
   heldCredits: number
-  // The promotion side (migration 1890): this member's monthly promotion allowance and the org's
-  // promotion credits still in their free pool (expire at month end).
-  promoAllowance: number
-  heldPromoCredits: number
-  // Whether that allowance is the org default (no personal setting); the numbers above are the
+  // Whether that allowance is the org default (no personal setting); the number above is the
   // allowance in force either way (migration 1899).
   paidFollowsDefault: boolean
-  promoFollowsDefault: boolean
   // Follows the default only because nothing was ever set (or 0 was stored before 1899): such a
   // member starts receiving a new default (the save confirm counts them).
   paidUnset: boolean
-  promoUnset: boolean
+  // The promotion side (2055–2057): every member spends from the shared promotion pool; promoLimit
+  // is the monthly cap in force (null: no cap), promoLimitCustom whether it is the member's own
+  // rather than the org default, promoUsed what they spent of the pool this promotion month (null:
+  // unread).
+  promoLimit: number | null
+  promoLimitCustom: boolean
+  promoUsed: number | null
   // Level-1 customers this member brought (profiles.referred_member).
   customers: number
   joinedAt: string
@@ -43,8 +44,9 @@ export type OwnerConsole = {
     id: string; name: string; refCode: string; status: OrgStatus; poolCredits: number; affiliateEnabled: boolean; affiliateLevels: 1 | 2
     // The promotion pool (channel partner grants): balance and when it expires (null: nothing live).
     promoPoolCredits: number; promoExpiresAt: string | null
-    // The default monthly allowance of each kind for members without a personal setting.
-    defaultPaidAllowance: number; defaultPromoAllowance: number
+    // The default monthly paid allowance, and the default monthly promotion cap (null: no cap),
+    // for members without a personal setting.
+    defaultPaidAllowance: number; defaultPromoLimit: number | null
   }
   inviteToken: string
   members: ConsoleMember[]
@@ -80,8 +82,10 @@ export type StaffCard = {
   allocatedThisMonth: number
   // The org's share of the member's balance that is still unspent.
   heldCredits: number
-  // The same for promotion credits (free pool, watermarked, expire at month end); null when unread.
-  promo: { allowance: number; held: number; allocated: number; used: number } | null
+  // The org's shared promotion pool as this member may spend it (watermarked, expires at month end):
+  // usable now (within their cap), their monthly cap (null: none) and what they used of it this
+  // promotion month. null when unread or the org is suspended.
+  promo: { usable: number; limit: number | null; used: number } | null
   customers: number
   // Whether the org runs the enterprise affiliate program: without it (a workspace bought only as a
   // production tool) the member gets no promotion link, customers or promotion credits.

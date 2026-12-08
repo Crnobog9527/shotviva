@@ -1,8 +1,11 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
+import { unknownIdentity } from '@/core/admin/user-identity/types'
 import type { PromoPartner, PromoSheet } from './promo-read'
 import { PromoSheetDetail } from './promo-sheet'
+
+const who = (id: string) => ({ ...unknownIdentity(id), phone: '+8613900000001' })
 import { TOPUP_COPY as T } from './promo-topup-copy'
 import type { PromoTopup } from './promo-topup-read'
 import { PromoTopups } from './promo-topups-view'
@@ -26,13 +29,14 @@ const sheet = {
 } satisfies PromoSheet
 const render = (props: Partial<Parameters<typeof PromoTopups>[0]> = {}) =>
   renderToStaticMarkup(createElement(PromoTopups, {
+    who,
     partners: [partner], sheets: [sheet], topups: [topup('1', 5000), topup('2', 2500), topup('3', 9999, '2026-11')],
     period: '2026-12', action: vi.fn(), ...props,
   }))
 
 it("lists this month's top-ups of each partner with the month's total and the form", () => {
   const html = render()
-  for (const text of ['Acme', '5,000', '2,500', 'launch week 1', 'launch week 2', admin.slice(0, 8), '7,500', '17,500', T.submit, T.reason]) {
+  for (const text of ['Acme', '5,000', '2,500', 'launch week 1', 'launch week 2', `/admin/users?user=${admin}`, '+86 139 0000 0001', '7,500', '17,500', T.submit, T.reason]) {
     expect(html).toContain(text)
   }
   expect(html).not.toContain('launch week 3') // last month's
@@ -52,7 +56,7 @@ it('counts a sheet only once it is granted, and offers no form to a non-partner 
 })
 
 it('adds the top-ups of its month to a sheet', () => {
-  const html = renderToStaticMarkup(createElement(PromoSheetDetail, { sheet, topups: 7500, action: vi.fn(), now: new Date('2026-12-05T00:00:00Z') }))
+  const html = renderToStaticMarkup(createElement(PromoSheetDetail, { sheet, topups: 7500, action: vi.fn(), now: new Date('2026-12-05T00:00:00Z'), who }))
   expect(html).toContain(T.sheetMonthTotal)
   expect(html).toContain('17,500')
 })

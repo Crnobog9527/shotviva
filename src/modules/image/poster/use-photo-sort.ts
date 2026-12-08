@@ -57,7 +57,7 @@ export function usePhotoSort(template: Pick<StudioTemplate, 'id'>, studio: Poste
 
 export type PhotoSort = ReturnType<typeof usePhotoSort>
 
-const ERROR_CODES: Record<string, PhotoError> = { RATE_LIMITED: 'rateLimited', CREDITS_INSUFFICIENT: 'credits' }
+const ERROR_CODES: Record<string, PhotoError> = { RATE_LIMITED: 'rateLimited', CREDITS_INSUFFICIENT: 'credits', ORG_PROMO_LIMIT: 'credits' }
 
 // What a run that gave no text shows: never charged (credits, limit, off) or refunded (failed).
 function photoError(reply: { status: string; code?: string }): PhotoError {

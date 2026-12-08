@@ -34,6 +34,9 @@ export type AdminUserIdentity = {
   email: string | null
   // auth.users.phone, E.164 digits without '+' (T63).
   phone: string | null
+  // The email typed on Waffo's payment page (buyer_contact_emails, 2060, Owner 2026-12-08):
+  // unverified, never a sign-in identifier; for admin viewing and order contact only.
+  contactEmail: string | null
   role: 'user' | 'admin'
   bannedAt: string | null
   // Null when that read failed: the screen still shows the person, and the dialog says so.
@@ -45,5 +48,5 @@ export type AdminUserIdentity = {
 // A person the identity read missed (deleted account, failed read) is still named by id, with the
 // same link to the dialog.
 export const unknownIdentity = (id: string): AdminUserIdentity => ({
-  id, email: null, phone: null, role: 'user', bannedAt: null, identity: null, referrer: null,
+  id, email: null, phone: null, contactEmail: null, role: 'user', bannedAt: null, identity: null, referrer: null,
 })

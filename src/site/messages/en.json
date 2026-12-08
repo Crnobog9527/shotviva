@@ -1193,7 +1193,8 @@
       "refunded": "Your credits were refunded.",
       "onHold": "Your credits are on hold. We'll return them; you can also contact support.",
       "notCharged": "No credits were used.",
-      "TIER_REQUIRED": "This needs the {tier} plan."
+      "TIER_REQUIRED": "This needs the {tier} plan.",
+      "ORG_PROMO_LIMIT": "Only {remaining} promotion credits are left of your monthly limit, not enough for this one. Use paid credits instead, or ask your company's main admin to raise your limit."
     },
     "photos": {
       "batch": {
@@ -1934,7 +1935,7 @@
       },
       "pool": {
         "title": "Credit pools",
-        "hint": "Your company holds two kinds: paid credits (bought or moved in by you) and promotion credits (the monthly channel partner grant). Give them to members, who spend them on their own generations.",
+        "hint": "Your company holds two kinds: paid credits (bought or moved in by you), which you give to members; and promotion credits (the monthly channel partner grant), shared by everyone, who spend them straight from the pool.",
         "balance": "Paid pool",
         "unit": "credits",
         "yours": "Yours to move in",
@@ -1949,7 +1950,7 @@
         "promoBalance": "Promotion pool",
         "promoExpires": "Valid through {at} (UTC)",
         "promoNone": "No promotion credits this month",
-        "promoHint": "Images made with promotion credits are watermarked, public and not for commercial use. What is left in the pool and with members goes at the end of the month (UTC).",
+        "promoHint": "Images made with promotion credits are watermarked, public and not for commercial use. What is left goes at the end of the month (UTC). Set a monthly limit per member under Members.",
         "hintPaidOnly": "The credits you buy are held here. Give them to members, who spend them on their own generations.",
         "purchaseNote": "What you buy while the company is active goes straight into the pool. These purchases can't be refunded by yourself; for a refund, contact support.",
         "purchaseNoteOff": "While the company workspace is off, what you buy goes to your own account, not the pool, and you can use it for your own images."
@@ -1982,7 +1983,7 @@
       },
       "members": {
         "title": "Members",
-        "hint": "Each kind is set separately. The paid monthly allowance tops a person up to that number on the 1st (UTC). The promotion allowance is the most they get automatically each month, given when promotion credits arrive or the allowance changes. Top up paid credits manually and Top up promotion credits manually move credits from that pool straight away.",
+        "hint": "Promotion credits are shared by the whole company: every member (you included) spends straight from the promotion pool, with nothing to hand out. You can set a monthly promotion limit per member; without one there is no limit. Paid credits are still given out: the paid monthly allowance tops a person up on the 1st (UTC), and Top up paid credits manually moves credits from the paid pool straight away.",
         "unknown": "Account",
         "owner": "Main admin",
         "held": "{count, plural, one {# paid credit left} other {# paid credits left}}",
@@ -2004,22 +2005,26 @@
         "cancel": "Cancel",
         "truncated": "Showing {shown} of {total} members.",
         "inviteEmpty": "No one has joined yet. Send them the invite link above.",
-        "heldPromo": "{count, plural, one {# promotion credit left} other {# promotion credits left}}",
         "paidKind": "Paid credits",
-        "promoKind": "Promotion credits (watermarked, expire at month end)",
-        "promoAllowance": "Monthly promotion allowance",
-        "promoAllowanceFor": "Monthly promotion allowance for {who}",
-        "promoGiveNow": "Top up promotion credits manually",
+        "promoKind": "Promotion credits (shared pool, watermarked, expire at month end)",
         "showMore": "Show {count} more ({shown} of {total} shown)",
         "listTitle": "{count, plural, one {Staff (#)} other {Staff (#)}}",
         "noMatch": "No members match.",
-        "promoGiveFor": "Promotion credits to give {who}",
         "isDefault": "(default)",
         "useDefault": "Use default",
         "defaultRestored": "Back on the default.",
         "pick": "Select {who}",
         "hintPaidOnly": "The monthly allowance tops a person up to that number on the 1st (UTC). Top up manually moves credits from the pool straight away.",
-        "removeBodyPaidOnly": "The company's unspent credits go back to the pool. Credits of their own stay with them."
+        "removeBodyPaidOnly": "The company's unspent credits go back to the pool. Credits of their own stay with them.",
+        "promoLimit": "Monthly promotion limit",
+        "promoLimitFor": "Monthly promotion limit for {who}",
+        "noLimit": "No limit",
+        "limitSaved": "Limit saved.",
+        "limitHint": "Leave empty for no limit.",
+        "promoUsedOf": "Used {used} of {limit} this month, {left} left",
+        "promoUsedNoLimit": "Used {used} this month (no limit)",
+        "promoUsedRow": "Promotion used {used, number} / {limit, number}",
+        "promoUsedRowNoLimit": "Promotion used {used, number} (no limit)"
       },
       "performance": {
         "title": "Monthly performance",
@@ -2066,13 +2071,17 @@
         "statsUnavailable": "This month's numbers couldn't be loaded.",
         "paidCredits": "Paid credits",
         "promoCredits": "Promotion credits",
-        "promoCreditsHint": "Promotion credits from your company: images are watermarked, public and not for commercial use. They are used only when paid credits can't cover a generation, before your own free credits, and whatever is left goes at the end of the month (UTC).",
+        "promoCreditsHint": "Your company's shared promotion credits: your images draw straight from the company pool, are watermarked, public and not for commercial use, and whatever is left goes at the end of the month (UTC).",
         "metaTitle": "My customers",
         "pageIntro": "Customers who signed up with your referral link, and what they paid this month. Only your own numbers are shown here.",
         "entryNote": "Credits your company gives you each month for your own images.",
         "works": "Company works",
         "worksNote": "Everything the company made",
-        "left": "Left"
+        "left": "Left",
+        "promoLimit": "Monthly limit",
+        "promoUsed": "Used this month",
+        "promoUsable": "Available now",
+        "noLimit": "No limit"
       },
       "join": {
         "metaTitle": "Join a company",
@@ -2213,20 +2222,24 @@
         "restored": "Returned after a won dispute",
         "held": "Still with members",
         "expired": "Expired at month end",
-        "hintPaidOnly": "UTC month."
+        "hintPaidOnly": "UTC month.",
+        "drawn": "Used by members' images"
       },
       "defaults": {
-        "title": "Default monthly allowances",
-        "hint": "Every member without a setting of their own follows these, people who join later included. A personal value wins; Use default goes back.",
-        "paid": "Paid credits",
-        "promo": "Promotion credits",
+        "title": "Defaults",
+        "hint": "Every member without a setting of their own follows these, people who join later included. A personal value wins; Use default goes back. Leave the promotion limit empty for no limit.",
+        "paid": "Paid monthly allowance",
         "save": "Save defaults",
         "saved": "Defaults saved.",
-        "confirmTitle": "Save the default allowances?",
+        "confirmTitle": "Save the defaults?",
         "cancel": "Cancel",
         "confirmPaid": "Paid default becomes {value}: {followers} members follow it ({unset} of them were at 0 or never set and will start receiving it from the 1st).",
-        "confirmPromo": "Promotion default becomes {value}: {followers} members follow it ({unset} of them were at 0 or never set and will start receiving it); up to {max} leaves the promotion pool now.",
-        "confirmPin": "To keep someone at 0, first set them to 0 with Select members (a personal value)."
+        "confirmPin": "Members with a setting of their own are not affected.",
+        "hintPaidOnly": "Every member without a setting of their own follows this allowance, people who join later included. A personal value wins; Use default goes back.",
+        "limit": "Monthly promotion limit",
+        "noLimit": "No limit",
+        "confirmLimit": "The default promotion limit becomes {value} a month: {followers} members follow it.",
+        "confirmNoLimit": "The default promotion limit becomes no limit: {followers} members follow it."
       },
       "bulk": {
         "select": "Select members",
@@ -2237,30 +2250,30 @@
         "open": "Bulk actions",
         "cancel": "Cancel",
         "title": "Bulk actions for {count}",
-        "hint": "Set the monthly allowance, or give everyone the same one-off amount.",
-        "allowance": "Set allowance",
-        "grant": "One-off grant",
+        "hint": "Set the paid monthly allowance and the monthly promotion limit, or give everyone the same one-off amount of paid credits.",
+        "allowance": "Allowance and limit",
+        "grant": "One-off paid grant",
         "paidAllowance": "Paid monthly allowance",
-        "promoAllowance": "Promotion monthly allowance",
         "setting": {
           "keep": "Keep",
           "set": "Set to",
-          "default": "Use default"
+          "default": "Use default",
+          "none": "No limit"
         },
         "apply": "Apply",
         "saved": "Set for {count}.",
         "confirmTitle": "Apply to {count} members?",
-        "allowanceConfirm": "This replaces their monthly allowances. A promotion allowance gives what this month still lacks from the promotion pool straight away.",
+        "allowanceConfirm": "This replaces their paid monthly allowance and/or monthly promotion limit. Promotion credits are a shared pool: nothing is handed out.",
         "kind": {
-          "paid": "paid",
-          "promo": "promotion"
+          "paid": "paid"
         },
         "each": "Credits each",
         "total": "{count} × {each} = {total} from the {kind} pool ({pool} in it)",
         "short": "The {kind} pool has {pool} now, not enough for everyone, so nobody gets any.",
         "give": "Give",
         "given": "Gave {total} to {count}.",
-        "allowanceConfirmPaidOnly": "This replaces their monthly allowances."
+        "allowanceConfirmPaidOnly": "This replaces their monthly allowances.",
+        "promoLimit": "Monthly promotion limit"
       },
       "workspaceOffBanner": "The company workspace is not active: the pool, member allowances and staff link are off, and the people already here keep the credits they hold. Commissions on customers already linked to the company carry on, and new customers who sign up through the customer referral link in Company affiliate are still linked to the company. Contact us to turn the workspace on."
     },

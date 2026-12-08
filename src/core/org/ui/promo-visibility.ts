@@ -6,8 +6,8 @@ import type { ConsoleMember, OwnerConsole } from '../console/types'
 // back. UI only: the server decides what it accepts.
 export const orgShowsPromo = (org: OwnerConsole['org']) => org.affiliateEnabled || org.promoPoolCredits > 0
 
-// A member's promotion line and forms also stay while they still hold promotion credits.
-export const memberShowsPromo = (org: OwnerConsole['org'], member: ConsoleMember) => orgShowsPromo(org) || member.heldPromoCredits > 0
+// A member's promotion line and cap also stay while they spent some of the pool this month.
+export const memberShowsPromo = (org: OwnerConsole['org'], member: ConsoleMember) => orgShowsPromo(org) || (member.promoUsed ?? 0) > 0
 
 // Customers come with the program too; a member who brought some before it was turned off keeps the count.
 export const memberShowsCustomers = (org: OwnerConsole['org'], member: ConsoleMember) => org.affiliateEnabled || member.customers > 0

@@ -27,7 +27,7 @@ type Dish = { phone: string; ai: string; caption: string; template: string; file
 const DISHES: Record<Locale, readonly Dish[]> = {
   en: [
     { phone: 'Real phone photo: spaghetti bolognese on a white plate on a steel kitchen counter', ai: 'Real example: the same spaghetti on its white plate, dark table, basil and tomatoes beside it', caption: 'Spaghetti, dark table', template: 'wd-dark-flatlay' },
-    { phone: 'Real phone photo: sliced steak with fries and asparagus on a white plate in a kitchen', ai: 'Real example: the same steak plate on a rustic wooden board, warm light', caption: 'Steak, rustic board', template: 'wd-rustic-board' },
+    { phone: 'Real phone photo: sliced steak with fries and asparagus on a white plate in a kitchen', ai: 'Real example: the same steak plate on a rustic wooden board, warm light', caption: 'Steak, rustic board', template: 'wd-rustic-board', file: 'food-steak' },
     { phone: 'Real phone photo: eggs Benedict on a white plate on a kitchen counter', ai: 'Real example: the same eggs Benedict on a gingham cloth with tomatoes on the vine', caption: 'Eggs Benedict, gingham', template: 'wd-gingham-kitchen' },
     { phone: 'Real phone photo: a chocolate lava cake with ice cream and berries on a white plate', ai: 'Real example: the same dessert in garden daylight, leaf shadows on the table', caption: 'Lava cake, garden light', template: 'wd-garden-daylight' },
     { phone: 'Real phone photo: noodles with minced meat and bok choy in a white bowl in a kitchen', ai: 'Real example: the same noodles on a peach backdrop with cherry tomatoes and a fork', caption: 'Noodles, peach table', template: 'fx-pastel-table' },

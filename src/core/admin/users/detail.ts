@@ -33,7 +33,7 @@ export async function loadUserDetail(db: SupabaseClient, input: unknown, affilia
   // The shared identity read (the same one the lists use), without Auth: loadUser read the contacts.
   const [extras, who] = await Promise.all([loadUserExtras(db, user, parsed.data.codesCursor), loadUserIdentity(db, user.id, { contacts: false })])
   const referrer = await withReferrerContacts(db, who.referrer)
-  return { user: { ...user, referrer }, jobs, ledger, ledgerPaged: Boolean(cursor), extras: { ...extras, identity: who.identity } }
+  return { user: { ...user, referrer }, jobs, ledger, ledgerPaged: Boolean(cursor), extras: { ...extras, identity: who.identity, contactEmail: who.contactEmail } }
 }
 
 // The first page of the user's jobs, plus the job a lookup landed on (?job=) on top when it is

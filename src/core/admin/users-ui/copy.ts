@@ -36,6 +36,8 @@ export const USERS_COPY = {
   locked: { admin: '管理员账号不能批量操作', self: '这是你自己的账号，不能批量操作' },
   pages: { previous: '上一页', next: '下一页', label: '翻页', page: (n: number) => `第 ${n} 页` },
   identity: {
+    contactEmail: '联系邮箱',
+    unverified: '来自付款页，未验证',
     addLabel: '加备注',
     editLabel: '改备注',
     labelPlaceholder: '这个人是谁，例如：KOC 小王（小红书）',
@@ -119,6 +121,8 @@ export const USERS_COPY = {
     loading: '正在读取用户…',
     missing: '这个用户不存在，可能已经删号。',
     failed: '读取失败，请重试。',
+    tabFailed: '这一栏没能显示出来，其他栏不受影响。',
+    dialogFailed: '用户详情没能显示出来，后面的页面不受影响。',
     retry: '重试',
     email: '邮箱',
     phone: '手机号',
@@ -183,6 +187,7 @@ export const USERS_COPY = {
   },
   jobColumns: { createdAt: '时间', ref: '编号', template: '模板', status: '状态', model: '模型 · 清晰度', credits: '积分 · 池', compensation: '补偿', actions: '操作' },
   ledgerColumns: { createdAt: '时间', pool: '池', kind: '类型', delta: '变动', balance: '变动后余额', reason: '原因' },
+  ledgerActor: '操作人',
   pools: { free: '免费', paid: '付费' },
   kinds: {
     grant: '赠送',

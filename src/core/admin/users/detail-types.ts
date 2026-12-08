@@ -1,5 +1,6 @@
 import type { Page } from '../cursor'
 import type { JobsPage } from '../jobs/repository'
+import type { UserCheckouts } from '../orders/unfinished'
 import type { UserIdentity } from './list-types'
 import type { LedgerEntry, UserDetail } from './types'
 
@@ -40,6 +41,9 @@ export type UserExtras = {
   codeHistory: Awaited<ReturnType<typeof import('./code-history').userCodeHistory>>
   signupIp: string | null
   payments: UserPayment[]
+  // Checkouts the person opened (paid or not) and the 概览 payment summary; null when that read
+  // failed (the rest of the dialog still shows).
+  checkouts: UserCheckouts | null
   subscription: UserSubscription
   graylum: GraylumLink | null
   sameIp: SameIpAccount[]
@@ -49,6 +53,8 @@ export type UserExtras = {
   // The admin's note, the affiliate status and the org seat, as the list row shows them; null
   // when that read failed (the dialog still opens).
   identity: UserIdentity | null
+  // Unverified, from Waffo's payment page (user-identity contactEmail).
+  contactEmail: string | null
 }
 
 export const DETAIL_ROWS = 10

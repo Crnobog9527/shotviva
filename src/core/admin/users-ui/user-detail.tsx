@@ -6,8 +6,10 @@ import type { JobSupportActions } from '../support-ui'
 import { DetailTabPanel } from '../ui/detail-tabs'
 import type { UserDetailData } from '../users/detail-types'
 import { GraylumBlock, RequestsBlock, SameIpBlock, SubscriptionBlock } from './account-blocks'
+import { CheckoutsBlock } from './checkouts-block'
 import { USERS_COPY as COPY } from './copy'
 import { DETAIL_COPY } from './detail-copy'
+import { DialogBoundary } from './dialog-boundary'
 import { USER_TABS, type UserTab } from './dialog-url'
 import { PaymentsBlock } from './payments-block'
 import type { UserAdminActions } from './user-actions'
@@ -45,6 +47,7 @@ export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPa
     payments: (
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <PaymentsBlock payments={extras.payments} stripeLive={support.stripeLive} />
+        <CheckoutsBlock checkouts={extras.checkouts} />
         <SubscriptionBlock subscription={extras.subscription} />
       </div>
     ),
@@ -69,7 +72,7 @@ export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPa
     <>
       {USER_TABS.map((id) => (
         <DetailTabPanel key={id} id={id} active={tab === id} idPrefix={USER_TABS_PREFIX}>
-          {panels[id]}
+          <DialogBoundary message={COPY.dialog.tabFailed}>{panels[id]}</DialogBoundary>
         </DetailTabPanel>
       ))}
     </>
