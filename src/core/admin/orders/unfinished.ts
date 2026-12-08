@@ -6,8 +6,7 @@ import { z } from 'zod'
 import { callRpc } from '@/core/billing'
 
 import { decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import type { AdminUserIdentity } from '../user-identity'
-import { identitiesFor } from './repository'
+import { identityLookup, type AdminUserIdentity } from '../user-identity'
 
 // 「发起支付未完成」 (/admin/orders/unfinished, Owner 2026-12-07): every checkout a person opened, from
 // admin_checkout_attempts (2053), newest first. Who each person is comes from the shared identity
@@ -93,7 +92,7 @@ export async function listCheckoutAttempts(db: SupabaseClient, rawCursor: string
     { p_unfinished: !all, p_before: cursor?.c ?? null, p_before_token: cursor?.i ?? null, p_limit: PAGE_SIZE + 1 },
     z.array(rowSchema),
   )
-  const who = await identitiesFor(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
+  const who = await identityLookup(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
   return toPage(
     rows.map((row) => ({ ...row, id: row.token })),
     (row) => toAttempt(row, who),

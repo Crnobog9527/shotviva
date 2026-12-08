@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import { AdminPage, StatCard } from '@/core/admin'
+import { AdminPage, identityLookup, StatCard } from '@/core/admin'
 import { listOrgWorks, OrgWorksSection, parseOrgWorkFilters, type OrgWorkFilters } from '@/core/admin/org-works'
 import { CUSTOMER_COPY, loadOrgCustomerCounts, loadOrgHeld, loadOrgPromoMonth, loadOrgCustomers, loadOrgDetail, loadOrgInviteToken, ORG_DETAIL_TABS, orgDetailTabHref, ORGS_COPY as COPY, parseOrgDetailTab, type OrgDetail, type OrgDetailTab } from '@/core/admin/orgs'
 import { AddMemberForm, AffiliateCard, PoolCards, BindCustomerCard, CustomerTable, MemberTable, num, OrgStatusBadge, SignupBonusForm, StaffLinkCard } from '@/core/admin/orgs-ui'
@@ -47,6 +47,9 @@ async function Overview({ db, detail }: { db: SupabaseClient; detail: OrgDetail 
 // 推广名单 tab: the affiliate account, the signup bonus, 绑定已有客户 (2029), one page of customers.
 async function PromoTab({ db, detail, page }: { db: SupabaseClient; detail: OrgDetail; page: number }) {
   const { org, affiliate } = detail
+  const customers = await loadOrgCustomers(db, org, affiliate?.status ?? null, page)
+  // Who each customer is, and the staff and partner they came through (Owner 2026-12-08).
+  const who = await identityLookup(db, customers.rows.flatMap((row) => [row.userId, row.memberUserId, row.viaUserId]))
   return (
     <>
       <AffiliateCard affiliate={affiliate} levels={org.affiliateLevels} />
@@ -54,7 +57,7 @@ async function PromoTab({ db, detail, page }: { db: SupabaseClient; detail: OrgD
       {affiliate ? (
         <BindCustomerCard orgId={org.id} orgName={org.name} account={affiliate} actions={{ search: searchUsersAction, referrer: userReferrerAction, bind: bindPartnerAction }} />
       ) : null}
-      <CustomerTable orgId={org.id} data={await loadOrgCustomers(db, org, affiliate?.status ?? null, page)} hasAccount={affiliate !== null} />
+      <CustomerTable orgId={org.id} data={customers} hasAccount={affiliate !== null} who={who} />
     </>
   )
 }

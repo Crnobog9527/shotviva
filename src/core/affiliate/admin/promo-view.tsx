@@ -14,6 +14,7 @@ import type { BatchAction, PromoRow } from './promo-table/types'
 import { currentPeriod, promoTopups, topupsOf, type PromoTopup } from './promo-topup-read'
 import { PromoTopups } from './promo-topups-view'
 import { href, promoPath } from './query'
+import { peopleOn, type Who } from './people'
 
 // 企业客户 › 月度发放单 (ARCHITECTURE §6.5 渠道商推广积分; under 联盟营销 until 2026-12-03): the pending notice, "generate now", the
 // monthly sheets as a filtered table with batch confirm / void, the ad-hoc top-ups per partner and
@@ -56,14 +57,14 @@ function rowState(s: PromoSheet, now: Date) {
   }
 }
 
-function toRow(s: PromoSheet, topups: PromoTopup[], action: ViewProps['action'], now: Date): PromoRow {
+function toRow(s: PromoSheet, topups: PromoTopup[], action: ViewProps['action'], now: Date, who: Who): PromoRow {
   return {
     id: s.id, fingerprint: s.fingerprint, org: s.orgs?.name ?? s.org_id.slice(0, 8), period: s.period,
     ...rowState(s, now),
     base: s.base, bonus: s.bonus, clawback: s.clawback_applied, carry: s.clawback_owed - s.clawback_applied, total: s.total,
     expires: formatBeijing(s.expires_at) ?? '—',
     time: formatBeijing(s.voided_at ?? s.decided_at ?? s.computed_at) ?? '—',
-    detail: <PromoSheetDetail sheet={s} topups={topupsOf(topups, s.org_id, s.period).sum} action={action} now={now} />,
+    detail: <PromoSheetDetail sheet={s} topups={topupsOf(topups, s.org_id, s.period).sum} action={action} now={now} who={who} />,
   }
 }
 
@@ -86,6 +87,10 @@ export async function PromoView({ db, action, filters, batch }: PromoViewProps) 
   const [list, waiting, monthSheets, partners, topups] = await Promise.all([
     promoSheetList(db, filter), pendingPromoCount(db, now), promoMonthSheets(db, period), promoPartners(db), promoTopups(db),
   ])
+  const who = await peopleOn(db, [
+    ...list.rows.flatMap((s) => [s.recipient_user_id, ...s.detail.per.map((c) => c.customer)]),
+    ...topups.map((t) => t.created_by),
+  ])
   return (
     <div className="grid min-w-0 gap-8">
       <Section title={P.title}>
@@ -102,10 +107,10 @@ export async function PromoView({ db, action, filters, batch }: PromoViewProps) 
       </Section>
       <Section title={P.sheets}>
         <PromoFilters filter={filter} now={now} />
-        <Sheets list={list} rows={list.rows.map((s) => toRow(s, topups, action, now))} batch={batch} />
+        <Sheets list={list} rows={list.rows.map((s) => toRow(s, topups, action, now, who))} batch={batch} />
         <PromoPager filter={filter} pages={list.pages} />
       </Section>
-      <PromoTopups partners={partners} sheets={monthSheets} topups={topups} period={period} action={action} />
+      <PromoTopups partners={partners} sheets={monthSheets} topups={topups} period={period} action={action} who={who} />
       <Partners partners={partners} action={action} />
     </div>
   )

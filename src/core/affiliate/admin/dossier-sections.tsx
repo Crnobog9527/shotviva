@@ -8,6 +8,7 @@ import { snapshotText } from './financial-view'
 import { Adjust } from './member-forms'
 import type { DossierProps } from './members-view'
 import { GridTable, LinkTo, NextPage } from './parts'
+import { PEOPLE_COPY, peopleOn, Person } from './people'
 import { payoutAmountHeaders, payoutAmounts } from './payout-amounts'
 import { DecidePayout } from './payout-decision'
 import { dossierSections, href, type Filters } from './query'
@@ -30,8 +31,9 @@ function DossierNav({ filters }: { filters: Filters }) {
 
 async function Team({ db, id, actor, filters }: DossierProps) {
   const page = await dossiers(db, actor, { parent: id, cursor: filters.cursor })
+  const who = await peopleOn(db, page.items.map((r) => r.user_id))
   return <>
-    <DirectoryTable items={page.items} filters={{ tab: 'affiliates' }} />
+    <DirectoryTable items={page.items} filters={{ tab: 'affiliates' }} who={who} />
     <NextPage filters={filters} cursor={page.nextCursor} />
   </>
 }
@@ -48,9 +50,10 @@ async function Payouts({ db, filters, action, id }: DossierProps) {
 
 async function Referrals({ db, id, filters }: DossierProps) {
   const page = await referred(db, id, filters.cursor)
+  const who = await peopleOn(db, page.items.map((r) => r.id))
   return <>
     <GridTable heads={[COPY.account, COPY.activeDate, COPY.source]} rows={page.items.map(r => ({ key: r.id, cells: [
-      <LinkTo key="user" filters={{ tab: 'attribution', q: r.id }}>{r.id}</LinkTo>,
+      <Person key="user" who={who} id={r.id}><LinkTo filters={{ tab: 'attribution', q: r.id }}>{PEOPLE_COPY.attribution}</LinkTo></Person>,
       formatBeijing(r.referred_at), STATUS[r.referred_source] ?? r.referred_source,
     ] }))} />
     <NextPage filters={filters} cursor={page.nextCursor} />
@@ -59,10 +62,11 @@ async function Referrals({ db, id, filters }: DossierProps) {
 
 async function Audit({ db, id, filters, actor }: DossierProps) {
   const page = await dossierAudit(db, actor, id, filters.cursor)
+  const who = await peopleOn(db, page.items.flatMap((r) => [r.user_id, r.target_id]))
   return <>
     <GridTable heads={[DOSSIER.at, DOSSIER.operation, DOSSIER.actor, DOSSIER.target, COPY.actualReason]}
       rows={page.items.map(r => ({ key: r.id, cells: [formatBeijing(r.created_at), DOSSIER.actions[r.action] ?? r.action,
-        r.user_id ?? '—', r.target_id ?? '—', r.reason === r.action ? '—' : r.reason] }))} />
+        <Person key="actor" who={who} id={r.user_id} />, <Person key="target" who={who} id={r.target_id} />, r.reason === r.action ? '—' : r.reason] }))} />
     <NextPage filters={filters} cursor={page.nextCursor} />
   </>
 }
