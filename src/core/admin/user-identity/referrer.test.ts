@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}))
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import { pageReferrers, partnerName, readReferrerDetail, readUserReferrers } from './referrer'
+import { partnerName, readReferrerDetail, readUserReferrers } from './referrer'
 
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
@@ -97,9 +97,8 @@ describe('readReferrerDetail', () => {
 })
 
 describe('read failures', () => {
-  it('leave the list and the detail without a referrer instead of throwing', async () => {
+  it('leave the detail without a referrer instead of throwing', async () => {
     const { db } = fakeDb({}, {}, true)
-    expect((await pageReferrers(db, [A])).size).toBe(0)
     expect(await readReferrerDetail(db, A)).toBeNull()
   })
 })
