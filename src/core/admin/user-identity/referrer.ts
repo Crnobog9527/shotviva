@@ -6,22 +6,26 @@ import { z } from 'zod'
 import { AppError } from '@/core/errors'
 import { logger } from '@/core/logger'
 
-import { accountContact } from './label'
-import type { UserReferrer } from './list-types'
+import { accountContact } from '../users/label'
+import type { UserReferrer } from './types'
 
-// Who brought an account in (联盟营销 上家), for the /admin/users list and detail. The binding sits
-// on profiles (referred_by → affiliates.user_id, 0900; org level and member in 1640), so the list
-// reads it in three batched queries for the whole page (profiles by primary key, affiliates by
-// primary key, orgs by primary key), never one per row. Server-side, service role, admin pages only.
+// Who brought an account in (联盟营销 上家). The binding sits on profiles (referred_by →
+// affiliates.user_id, 0900; org level and member in 1640), so a page is read in three batched
+// queries (profiles by primary key, affiliates by primary key, orgs by primary key), never one per
+// row. Server-side, service role, admin pages only.
 
-const bindingRow = z.object({
+export const BINDING_COLUMNS = 'referred_by,referred_at,referred_source,referred_member,referred_via'
+
+export const bindingRow = z.object({
   id: z.string(),
-  referred_by: z.string(),
+  referred_by: z.string().nullable(),
   referred_at: z.string().nullable(),
   referred_source: z.string().nullable(),
   referred_member: z.string().nullable(),
   referred_via: z.string().nullable(),
 })
+export type Binding = z.infer<typeof bindingRow>
+
 const partnerRow = z.object({
   user_id: z.string(),
   slug: z.string(),
@@ -42,17 +46,13 @@ function rows<T>(result: { data: unknown; error: { message: string } | null }, s
 export const partnerName = (p: { admin_label: string | null; name: string | null; slug: string }, org: string | null) =>
   p.admin_label || org || p.name?.trim() || p.slug
 
-export async function readUserReferrers(db: SupabaseClient, ids: readonly string[]): Promise<Map<string, UserReferrer>> {
+// The partners behind bindings already read from profiles (the shared loader reads them with the
+// account's role and ban): two more reads for the whole page.
+export async function referrersFor(db: SupabaseClient, bindings: readonly Binding[]): Promise<Map<string, UserReferrer>> {
   const out = new Map<string, UserReferrer>()
-  if (ids.length === 0) return out
-  const bindings = rows(
-    await db.from('profiles')
-      .select('id,referred_by,referred_at,referred_source,referred_member,referred_via')
-      .in('id', [...new Set(ids)]).not('referred_by', 'is', null),
-    bindingRow, 'bindings',
-  )
-  if (bindings.length === 0) return out
-  const partnerIds = [...new Set(bindings.map((b) => b.referred_by))]
+  const bound = bindings.filter((b): b is Binding & { referred_by: string } => b.referred_by !== null)
+  if (bound.length === 0) return out
+  const partnerIds = [...new Set(bound.map((b) => b.referred_by))]
   const partners = rows(
     await db.from('affiliates').select('user_id,slug,status,admin_label,org_id,name:application->>name').in('user_id', partnerIds),
     partnerRow, 'partners',
@@ -61,7 +61,7 @@ export async function readUserReferrers(db: SupabaseClient, ids: readonly string
   const orgs = orgIds.length ? rows(await db.from('orgs').select('id,name').in('id', orgIds), orgRow, 'orgs') : []
   const orgName = new Map(orgs.map((o) => [o.id, o.name]))
   const partnerBy = new Map(partners.map((p) => [p.user_id, p]))
-  for (const b of bindings) {
+  for (const b of bound) {
     const p = partnerBy.get(b.referred_by)
     if (!p) continue
     out.set(b.id, {
@@ -79,26 +79,18 @@ export async function readUserReferrers(db: SupabaseClient, ids: readonly string
   return out
 }
 
-// The list still shows without the tag when a read fails (or before migration 1640 has run).
-export async function pageReferrers(db: SupabaseClient, ids: readonly string[]): Promise<Map<string, UserReferrer>> {
-  try {
-    return await readUserReferrers(db, ids)
-  } catch (error) {
-    logger.warn('admin.users.referrer_unavailable', { error })
-    return new Map()
-  }
+export async function readUserReferrers(db: SupabaseClient, ids: readonly string[]): Promise<Map<string, UserReferrer>> {
+  if (ids.length === 0) return new Map()
+  const bindings = rows(
+    await db.from('profiles').select(`id,${BINDING_COLUMNS}`).in('id', [...new Set(ids)]).not('referred_by', 'is', null),
+    bindingRow, 'bindings',
+  )
+  return referrersFor(db, bindings)
 }
 
-// The detail adds how to reach the partner and the colleague or customer who passed the link on:
+// The dialog adds how to reach the partner and the colleague or customer who passed the link on:
 // at most three Auth reads for one account.
-export async function readReferrerDetail(db: SupabaseClient, userId: string): Promise<UserReferrer | null> {
-  let referrer: UserReferrer | undefined
-  try {
-    referrer = (await readUserReferrers(db, [userId])).get(userId)
-  } catch (error) {
-    logger.warn('admin.users.referrer_unavailable', { error })
-    return null
-  }
+export async function withReferrerContacts(db: SupabaseClient, referrer: UserReferrer | null): Promise<UserReferrer | null> {
   if (!referrer) return null
   const contact = async (id: string | null) => {
     if (!id) return null
@@ -107,4 +99,15 @@ export async function readReferrerDetail(db: SupabaseClient, userId: string): Pr
   }
   const [partnerContact, memberContact, viaContact] = await Promise.all([contact(referrer.partnerId), contact(referrer.memberId), contact(referrer.viaId)])
   return { ...referrer, partnerContact, memberContact, viaContact }
+}
+
+export async function readReferrerDetail(db: SupabaseClient, userId: string): Promise<UserReferrer | null> {
+  let referrer: UserReferrer | undefined
+  try {
+    referrer = (await readUserReferrers(db, [userId])).get(userId)
+  } catch (error) {
+    logger.warn('admin.users.referrer_unavailable', { error })
+    return null
+  }
+  return withReferrerContacts(db, referrer ?? null)
 }

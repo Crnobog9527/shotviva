@@ -134,7 +134,8 @@ describe('purchase list (payments)', () => {
     expect(mine[0]).toMatchObject({ currency: 'eur', amountTotal: 1500 })
     expect(mine[2]).toMatchObject({ amountTotal: 5427, amountTax: 437, amountRefunded: 1000, currency: 'usd', providerId: expect.stringMatching(/^ch_/) })
     expect(mine[3]).toMatchObject({ amountTotal: 2490, amountTax: 0, providerId: expect.stringMatching(/^py_/) })
-    expect(mine[0]?.email).toMatch(/@example\.test$/)
+    expect(mine[0]?.user.email).toMatch(/@example\.test$/)
+    expect(mine[0]?.user).toMatchObject({ id: buyer, role: 'user', bannedAt: null })
   })
 
   it('pages with the keyset cursor, without repeats', async () => {

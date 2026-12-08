@@ -134,6 +134,7 @@ export {
   type UserIdentity,
   type UserListRow,
 } from './users'
+export { loadUserIdentities, type AdminUserIdentity } from './user-identity'
 export {
   costSummary,
   legacyEstimate,
@@ -180,6 +181,8 @@ export {
   USERS_COPY,
   UserDetailView,
   UserDialogHost,
+  UserIdentityCell,
+  LabelSaverProvider,
   UserLink,
   UsersListView,
   type UserAdminActions,
