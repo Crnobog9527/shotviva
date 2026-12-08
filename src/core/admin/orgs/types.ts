@@ -63,6 +63,12 @@ export type MemberRow = {
   monthlyAllowance: number
   heldCredits: number
   heldPromoCredits: number
+  // The monthly cap on the shared promotion pool in force (null: none), whether it is the member's
+  // own rather than the org default, and what they spent of the pool this promotion month (null:
+  // unread). 2055–2057.
+  promoLimit: number | null
+  promoLimitCustom: boolean
+  promoUsed: number | null
   status: 'active' | 'removed'
   joinedAt: string
 }

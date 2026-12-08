@@ -98,6 +98,14 @@ export default defineConfig([
           selector: "Property[key.name='head'][value.value=true]",
           message: "Don't send HEAD to PostgREST (`head: true`); select a column with .limit(1) instead.",
         },
+        // An effect's return value is its cleanup. A method call in an arrow's expression body
+        // returns whatever the method returns; DOM methods such as Chrome's scrollTo() now return
+        // a Promise, and React later calls it as the cleanup ("is not a function"), which took a
+        // whole admin page to the error boundary (2026-12-08). Use a block body.
+        ...["[body.type='CallExpression'][body.callee.type='MemberExpression']", "[body.type='ChainExpression'][body.expression.callee.type='MemberExpression']"].map((body) => ({
+          selector: `CallExpression[callee.name=/^use(Layout|Insertion)?Effect$/] > ArrowFunctionExpression${body}`,
+          message: 'An effect arrow returns its body as the cleanup: wrap a method call in braces, e.g. useEffect(() => { el.scrollTo(0, 0) }, deps).',
+        })),
       ],
       'no-restricted-imports': ['error', { patterns: [deepModuleImport, analyticsSdkImport] }],
       'import/no-restricted-paths': ['error', { zones: [...layerZones, ...crossModuleZones] }],

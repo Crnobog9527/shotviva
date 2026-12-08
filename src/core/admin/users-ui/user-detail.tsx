@@ -9,6 +9,7 @@ import { GraylumBlock, RequestsBlock, SameIpBlock, SubscriptionBlock } from './a
 import { CheckoutsBlock } from './checkouts-block'
 import { USERS_COPY as COPY } from './copy'
 import { DETAIL_COPY } from './detail-copy'
+import { DialogBoundary } from './dialog-boundary'
 import { USER_TABS, type UserTab } from './dialog-url'
 import { PaymentsBlock } from './payments-block'
 import type { UserAdminActions } from './user-actions'
@@ -71,7 +72,7 @@ export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPa
     <>
       {USER_TABS.map((id) => (
         <DetailTabPanel key={id} id={id} active={tab === id} idPrefix={USER_TABS_PREFIX}>
-          {panels[id]}
+          <DialogBoundary message={COPY.dialog.tabFailed}>{panels[id]}</DialogBoundary>
         </DetailTabPanel>
       ))}
     </>

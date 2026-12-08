@@ -17,7 +17,7 @@ const { MemberOrgView } = await import('@/core/org/ui/staff-card')
 // Fake data only: no real company, account or price.
 const staff = (over: Partial<StaffCard> = {}): StaffCard => ({
   kind: 'member', orgName: 'Acme Studio', status: 'active', monthlyAllowance: 500, allocatedThisMonth: 600, heldCredits: 80, customers: 3,
-  promo: { allowance: 2000, allocated: 2000, used: 250, held: 1750 },
+  promo: { usable: 1750, limit: 2000, used: 250 },
   withAffiliate: true, withLevel2: false, period: '2026-11', performance: { l1: { customers: 3, signups: 1, paying: 2, paidCents: 12345 }, l2: { customers: 4, signups: 0, paying: 1, paidCents: 6789 } },
   ...over,
 })
@@ -36,8 +36,8 @@ describe.each(['en', 'zh'] as const)('a member of an org (%s)', (locale) => {
     const { html, text, errors } = render(locale, createElement(MemberEntry, { data: staff() }))
     expect(errors).toEqual([])
     expect(text).toContain('Acme Studio')
-    // Paid: 500 a month, 600 given, 80 left; promotion: 2,000 given, 1,750 left.
-    for (const figure of ['500', '600', '2,000', '1,750']) expect(text).toContain(figure)
+    // Paid: 500 a month, 600 given, 80 left; promotion: 2,000 cap, 250 used, 1,750 usable now.
+    for (const figure of ['500', '600', '2,000', '250', '1,750']) expect(text).toContain(figure)
     expect(text).toMatch(/\b80\b/)
     expect(text).toMatch(locale === 'en' ? /watermarked/ : /带水印/)
     expect(html).toContain(`href="${ORG_WORKS_HREF}"`)
@@ -48,7 +48,7 @@ describe.each(['en', 'zh'] as const)('a member of an org (%s)', (locale) => {
   })
 
   it('gives a member of a workspace-only org the credits and 企业作品, and no page of their own', () => {
-    const { html, text, errors } = render(locale, createElement(MemberEntry, { data: staff({ withAffiliate: false, promo: { allowance: 0, allocated: 0, used: 0, held: 0 } }) }))
+    const { html, text, errors } = render(locale, createElement(MemberEntry, { data: staff({ withAffiliate: false, promo: { usable: 0, limit: null, used: 0 } }) }))
     expect(errors).toEqual([])
     expect(text).toContain('600')
     expect(html).toContain(`href="${ORG_WORKS_HREF}"`)

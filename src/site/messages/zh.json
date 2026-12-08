@@ -1183,7 +1183,8 @@
       "refunded": "积分已退回。",
       "onHold": "你的积分暂时被冻结，我们会退回给你；如有疑问，可以联系客服。",
       "notCharged": "没有扣积分。",
-      "TIER_REQUIRED": "需要开通{tier}才能使用。"
+      "TIER_REQUIRED": "需要开通{tier}才能使用。",
+      "ORG_PROMO_LIMIT": "你本月的推广积分用量上限只剩 {remaining} 积分，不够这次生成。可以改用付费积分，或请企业主管理员调高你的上限。"
     },
     "photos": {
       "batch": {
@@ -1924,7 +1925,7 @@
       },
       "pool": {
         "title": "积分池",
-        "hint": "企业持有两种积分：付费积分（你买的或转入的）和推广积分（渠道商每月发放）。分给成员后，由成员用于自己的出图。",
+        "hint": "企业持有两种积分：付费积分（你买的或转入的）分给成员后由成员使用；推广积分（渠道商每月发放）全企业共享，所有成员出图时直接从池里扣。",
         "balance": "付费积分池",
         "unit": "积分",
         "yours": "你可转入",
@@ -1939,7 +1940,7 @@
         "promoBalance": "推广积分池",
         "promoExpires": "有效期至 {at}（UTC）",
         "promoNone": "本月还没有推广积分",
-        "promoHint": "推广积分生成的图带水印、公开展示且不可商用；每月底（UTC），企业池和成员未用完的推广积分一并清零。",
+        "promoHint": "推广积分生成的图带水印、公开展示且不可商用；每月底（UTC）未用完的推广积分清零。可在成员里给每人设每月用量上限。",
         "hintPaidOnly": "你买的积分存在这里，分给成员后，由成员用于自己的出图。",
         "purchaseNote": "企业正常使用期间，你购买的积分会直接存入积分池。这些购买不能自助申请退款，如需退款请联系客服。",
         "purchaseNoteOff": "企业工作台未开启期间，你购买的积分进入你自己的账号、不进积分池，出图时可以直接使用。"
@@ -1972,7 +1973,7 @@
       },
       "members": {
         "title": "成员",
-        "hint": "付费积分和推广积分分开设置：付费月额度会在每月 1 日（UTC）补足到设定值；推广月额度是每月自动分配的推广积分上限，在推广积分到账或修改额度时分配。手动补充付费积分或推广积分，会立即从对应积分池划给成员。",
+        "hint": "推广积分是全企业共享的：所有成员（包括你）出图时直接从推广积分池扣，不用分配；你可以给成员设每月推广积分用量上限，不设就是不限。付费积分仍需分配：付费月额度会在每月 1 日（UTC）补足到设定值，手动补充会立即从付费积分池划给成员。",
         "unknown": "账号",
         "owner": "主管理员",
         "held": "付费积分剩 {count, number}",
@@ -1994,22 +1995,26 @@
         "cancel": "取消",
         "truncated": "显示 {shown} / {total} 位成员。",
         "inviteEmpty": "还没有成员加入，把上方的员工专用链接发给员工即可。",
-        "heldPromo": "推广积分剩 {count, number}",
         "paidKind": "付费积分",
-        "promoKind": "推广积分（带水印，月底清零）",
-        "promoAllowance": "推广月额度",
-        "promoAllowanceFor": "{who} 的推广月额度",
-        "promoGiveNow": "手动补充推广积分",
+        "promoKind": "推广积分（共享池，带水印，月底清零）",
         "showMore": "再显示 {count} 位（已显示 {shown} / {total}）",
         "listTitle": "员工（{count, number}）",
         "noMatch": "没有符合条件的成员。",
-        "promoGiveFor": "划给 {who} 的推广积分",
         "isDefault": "（默认）",
         "useDefault": "恢复默认",
         "defaultRestored": "已恢复默认。",
         "pick": "选择 {who}",
         "hintPaidOnly": "月额度会在每月 1 日（UTC）补足到设定值。手动补充积分会立即从积分池划给成员。",
-        "removeBodyPaidOnly": "企业没用完的积分回到积分池；他自己的积分仍归他。"
+        "removeBodyPaidOnly": "企业没用完的积分回到积分池；他自己的积分仍归他。",
+        "promoLimit": "每月推广积分上限",
+        "promoLimitFor": "{who} 的每月推广积分上限",
+        "noLimit": "不限",
+        "limitSaved": "上限已保存。",
+        "limitHint": "留空表示不限。",
+        "promoUsedOf": "本月已用 {used} / {limit}，还能用 {left}",
+        "promoUsedNoLimit": "本月已用 {used}（不限）",
+        "promoUsedRow": "推广本月已用 {used, number} / {limit, number}",
+        "promoUsedRowNoLimit": "推广本月已用 {used, number}（不限）"
       },
       "performance": {
         "title": "月度业绩",
@@ -2056,13 +2061,17 @@
         "statsUnavailable": "本月数据加载失败。",
         "paidCredits": "付费积分",
         "promoCredits": "推广积分",
-        "promoCreditsHint": "企业分给你的推广积分：生成的图带水印、公开展示且不可商用；仅在付费积分不足时使用，优先于你自己的免费积分扣除，每月底（UTC）未用完的部分清零。",
+        "promoCreditsHint": "企业共享的推广积分：出图时直接从企业推广积分池扣，生成的图带水印、公开展示且不可商用；每月底（UTC）未用完的部分清零。",
         "metaTitle": "我的客户",
         "pageIntro": "通过你的推广链接注册的客户，以及他们本月的付费情况。这里只显示你自己的数据。",
         "entryNote": "企业每月分给你的积分，用于你自己的出图。",
         "works": "企业作品",
         "worksNote": "全公司的作品",
-        "left": "剩余"
+        "left": "剩余",
+        "promoLimit": "本月上限",
+        "promoUsed": "本月已用",
+        "promoUsable": "现在可用",
+        "noLimit": "不限"
       },
       "join": {
         "metaTitle": "加入企业",
@@ -2198,25 +2207,29 @@
         "promo": "推广积分",
         "in": "进池（到账 / 存入 / 发放）",
         "allocated": "分给成员",
-        "reclaimed": "收回到池",
+        "reclaimed": "收回 / 退回到池",
         "clawedBack": "退款扣回",
         "restored": "拒付胜诉还回",
         "held": "成员手里还剩",
         "expired": "月底清零",
-        "hintPaidOnly": "按 UTC 月统计。"
+        "hintPaidOnly": "按 UTC 月统计。",
+        "drawn": "成员出图用掉"
       },
       "defaults": {
-        "title": "默认月额度",
-        "hint": "未单独设置的成员（包括之后加入的）都按此默认值。单独设置的值优先；点「恢复默认」可改回。",
-        "paid": "付费积分",
-        "promo": "推广积分",
+        "title": "默认设置",
+        "hint": "未单独设置的成员（包括之后加入的）都按此默认值。单独设置的值优先；点「恢复默认」可改回。推广积分上限留空表示不限。",
+        "paid": "付费积分月额度",
         "save": "保存默认",
-        "saved": "默认月额度已保存。",
-        "confirmTitle": "保存默认月额度？",
+        "saved": "默认设置已保存。",
+        "confirmTitle": "保存默认设置？",
         "cancel": "取消",
         "confirmPaid": "付费默认额度将改为 {value}：共 {followers} 人按默认值（其中 {unset} 人原为 0 或未设置，将按新默认值补发，下月 1 日生效）。",
-        "confirmPromo": "推广默认额度将改为 {value}：共 {followers} 人按默认值（其中 {unset} 人原为 0 或未设置，将开始收到推广积分），本月最多立即从推广积分池分出 {max}。",
-        "confirmPin": "如需让部分成员保持 0，请先在批量选择中将他们单独设为 0。"
+        "confirmPin": "单独设置过的成员不受影响。",
+        "hintPaidOnly": "未单独设置的成员（包括之后加入的）都按此默认月额度。单独设置的值优先；点「恢复默认」可改回。",
+        "limit": "每月推广积分上限",
+        "noLimit": "不限",
+        "confirmLimit": "推广积分默认上限将改为每月 {value}：共 {followers} 人按默认值。",
+        "confirmNoLimit": "推广积分默认上限将改为不限：共 {followers} 人按默认值。"
       },
       "bulk": {
         "select": "批量选择",
@@ -2227,30 +2240,30 @@
         "open": "批量设置",
         "cancel": "取消",
         "title": "批量设置 {count} 人",
-        "hint": "设月额度，或给每人一次性划拨同样的积分。",
-        "allowance": "设月额度",
-        "grant": "一次性划拨",
+        "hint": "设付费月额度和每月推广积分上限，或给每人一次性划拨同样的付费积分。",
+        "allowance": "设额度和上限",
+        "grant": "一次性划拨付费积分",
         "paidAllowance": "付费月额度",
-        "promoAllowance": "推广月额度",
         "setting": {
           "keep": "不改",
           "set": "设为",
-          "default": "恢复默认"
+          "default": "恢复默认",
+          "none": "不限"
         },
         "apply": "应用",
         "saved": "已为 {count} 人设置。",
         "confirmTitle": "确认操作 {count} 人？",
-        "allowanceConfirm": "会覆盖这些人的月额度；推广月额度会立刻从推广积分池补发本月还差的部分。",
+        "allowanceConfirm": "会覆盖这些人的付费月额度和/或每月推广积分上限。推广积分是共享池，不会划拨。",
         "kind": {
-          "paid": "付费积分",
-          "promo": "推广积分"
+          "paid": "付费积分"
         },
         "each": "每人积分",
         "total": "{count} 人 × {each} = {total}，从{kind}池扣（池里 {pool}）",
         "short": "{kind}池当前仅有 {pool}，不足以给每人划拨，本次不会向任何人划拨。",
         "give": "划拨",
         "given": "已给 {count} 人共划拨 {total}。",
-        "allowanceConfirmPaidOnly": "会覆盖这些人的月额度。"
+        "allowanceConfirmPaidOnly": "会覆盖这些人的月额度。",
+        "promoLimit": "每月推广积分上限"
       },
       "workspaceOffBanner": "企业工作台未开启：积分池、成员额度和员工链接暂不可用，已加入的成员和他们手里的积分保持不变。已绑定客户的佣金照常计算，新客户通过企业联盟里的客户推广链接注册照常绑定到企业。需要开启工作台请联系我们。"
     },

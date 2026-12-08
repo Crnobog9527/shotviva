@@ -134,6 +134,8 @@ export function MemberTable({ orgId, rows, total }: { orgId: string; rows: Membe
               <TableHead className="text-right">{COPY.colAllowance}</TableHead>
               <TableHead className="text-right">{COPY.colHeld}</TableHead>
               <TableHead className="text-right">{COPY.colHeldPromo}</TableHead>
+              <TableHead className="text-right">{COPY.colPromoLimit}</TableHead>
+              <TableHead className="text-right">{COPY.colPromoUsed}</TableHead>
               <TableHead>{COPY.colJoined}</TableHead>
               <TableHead><span className="sr-only">{ORG_WORKS_COPY.memberWorksHint}</span></TableHead>
             </TableRow>
@@ -151,6 +153,10 @@ export function MemberTable({ orgId, rows, total }: { orgId: string; rows: Membe
                 <TableCell className="text-right font-mono tabular-nums">{num(row.monthlyAllowance)}</TableCell>
                 <TableCell className="text-right font-mono tabular-nums">{num(row.heldCredits)}</TableCell>
                 <TableCell className="text-right font-mono tabular-nums">{num(row.heldPromoCredits)}</TableCell>
+                <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
+                  {row.promoLimit === null ? COPY.promoNoLimit : num(row.promoLimit)}{row.promoLimitCustom ? '' : COPY.promoDefaultMark}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">{row.promoUsed === null ? '—' : num(row.promoUsed)}</TableCell>
                 <TableCell className="whitespace-nowrap">{formatBeijing(row.joinedAt)}</TableCell>
                 <TableCell>
                   <Link className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" href={orgWorksHref(orgId, { member: row.userId })} title={ORG_WORKS_COPY.memberWorksHint}>

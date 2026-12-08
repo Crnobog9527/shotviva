@@ -8,7 +8,7 @@ import { logger } from '@/core/logger'
 
 import { allocateOrgCredits, depositOrgCredits, joinOrg, removeOrgMember, rotateOrgInvite, setOrgAllowance } from '../actions'
 import { bulkGrantOrgCredits, bulkSetOrgAllowance, setOrgDefaultAllowances } from '../bulk-actions'
-import { allocateOrgPromoCredits, setOrgPromoAllowance } from '../promo-actions'
+import { setOrgDefaultPromoLimit, setOrgPromoLimit } from '../promo-limit'
 import type { ConsoleError, ConsoleResult } from './types'
 
 // Server-side commands of the account centre's enterprise block. The signed-in account's id comes
@@ -88,32 +88,38 @@ export const setAllowance = (d: Deps, input: unknown) => run(async () => {
   return { allowance: await setOrgAllowance(d.db, d.user, form.member, form.allowance) }
 })
 
-// The promotion pool (migration 1893): the same forms, the other pool. Request ids are namespaced
-// by kind too, so a paid and a promotion give can never share one.
-export const allocatePromo = (d: Deps, input: unknown) => run(async () => {
-  const form = allocateInput.parse(input)
+// The shared promotion pool (2056, Owner 2026-12-08): nothing is handed out; the owner only caps
+// what a member may spend of it in a promotion month. limit: credits, '' / null for no cap, or
+// 'default' (follow the org default).
+const limitValue = z.union([z.literal('').transform(() => null), z.null(), z.coerce.number().int().min(0).max(1_000_000_000)])
+export const promoLimitInput = z.object({ requestId: formId, members: z.array(uuid).min(1).max(200), limit: z.union([z.literal('default'), limitValue]) })
+export const defaultPromoLimitInput = z.object({ requestId: formId, limit: limitValue })
+
+export const setPromoLimit = (d: Deps, input: unknown) => run(async () => {
+  const { requestId, ...values } = promoLimitInput.parse(input)
   const org = await ownedOrg(d)
-  const moved = await allocateOrgPromoCredits(d.db, d.user, form.member, form.credits, requestFor(org, 'allocate_promo', form.requestId))
-  return { pool: moved.promo_pool_credits }
+  return { members: (await setOrgPromoLimit(d.db, d.user, values, requestFor(org, 'promo_limit', requestId))).members }
 })
 
-export const setPromoAllowance = (d: Deps, input: unknown) => run(async () => {
-  const form = allowanceInput.parse(input)
-  await ownedOrg(d)
-  return { allowance: await setOrgPromoAllowance(d.db, d.user, form.member, form.allowance) }
+export const setDefaultPromoLimit = (d: Deps, input: unknown) => run(async () => {
+  const { requestId, ...values } = defaultPromoLimitInput.parse(input)
+  const org = await ownedOrg(d)
+  return { limit: (await setOrgDefaultPromoLimit(d.db, d.user, values, requestFor(org, 'default_promo_limit', requestId))).default_promo_limit }
 })
 
-// Defaults and bulk actions (migration 1899): one request id per form, namespaced like the rest.
-export const defaultsInput = z.object({ requestId: formId, paid: z.coerce.number().int().min(0).max(1_000_000_000).optional(), promo: z.coerce.number().int().min(0).max(1_000_000_000).optional() })
-const bulkValue = z.union([z.literal('default'), z.coerce.number().int().min(0).max(1_000_000_000)]).optional()
-export const bulkSetInput = z.object({ requestId: formId, members: z.array(uuid).min(1).max(200), paid: bulkValue, promo: bulkValue })
-export const bulkGrantInput = z.object({ requestId: formId, members: z.array(uuid).min(1).max(200), kind: z.enum(['paid', 'promo']), each: credits })
+// Paid defaults and bulk actions (migration 1899): one request id per form, namespaced like the rest.
+// The promotion side of them is the cap above (2056).
+export const defaultsInput = z.object({ requestId: formId, paid: z.coerce.number().int().min(0).max(1_000_000_000) })
+const bulkValue = z.union([z.literal('default'), z.coerce.number().int().min(0).max(1_000_000_000)])
+export const bulkSetInput = z.object({ requestId: formId, members: z.array(uuid).min(1).max(200), paid: bulkValue })
+// Paid only: promotion credits are shared, never handed out (2056).
+export const bulkGrantInput = z.object({ requestId: formId, members: z.array(uuid).min(1).max(200), kind: z.literal('paid'), each: credits })
 
 export const setDefaults = (d: Deps, input: unknown) => run(async () => {
   const { requestId, ...values } = defaultsInput.parse(input)
   const org = await ownedOrg(d)
   const saved = await setOrgDefaultAllowances(d.db, d.user, values, requestFor(org, 'defaults', requestId))
-  return { paid: saved.default_paid_allowance, promo: saved.default_promo_allowance }
+  return { paid: saved.default_paid_allowance }
 })
 
 export const bulkSetAllowance = (d: Deps, input: unknown) => run(async () => {
@@ -129,9 +135,9 @@ export const bulkGrant = (d: Deps, input: unknown) => run(async () => {
   return { members: done.members, total: done.total, pool: done.pool_credits }
 })
 
-// The pools as they are now, for a confirm step: the page may be stale (the promotion pool is
-// handed out at once to members following the default when it is topped up). Promo is 0 outside
-// its month, as the console shows it.
+// The pools as they are now, for a confirm step: the page may be stale (deposits, grants and other
+// gives move the paid pool; members spend the promotion pool). Promo is 0 outside its month, as
+// the console shows it.
 const poolsRow = z.object({ pool_credits: z.number(), promo_pool_credits: z.number(), promo_expires_at: z.string().nullable() })
 export const pools = (d: Deps) => run(async () => {
   const { data, error } = await d.db.from('orgs').select('pool_credits,promo_pool_credits,promo_expires_at').eq('owner_user_id', d.user).maybeSingle()

@@ -4,16 +4,18 @@ vi.mock('next-intl', () => ({ useTranslations: () => (k: string) => k, useFormat
 
 const { defaultsImpact } = await import('./defaults-panel')
 
-const member = (paidFollows: boolean, promoFollows: boolean, unset: boolean) => ({
-  userId: crypto.randomUUID(), account: null, role: 'member' as const, monthlyAllowance: 0, heldCredits: 0, promoAllowance: 0, heldPromoCredits: 0,
-  paidFollowsDefault: paidFollows, promoFollowsDefault: promoFollows, paidUnset: unset, promoUnset: unset, customers: 0, joinedAt: '2026-11-01T00:00:00Z',
+const member = (paidFollows: boolean, limitCustom: boolean, unset: boolean) => ({
+  userId: crypto.randomUUID(), account: null, role: 'member' as const, monthlyAllowance: 0, heldCredits: 0,
+  paidFollowsDefault: paidFollows, paidUnset: unset, promoLimit: null, promoLimitCustom: limitCustom, promoUsed: 0, customers: 0, joinedAt: '2026-11-01T00:00:00Z',
 })
 
 describe('defaultsImpact (the 保存默认 confirm)', () => {
-  const data = { org: { promoPoolCredits: 1200 }, members: [member(true, true, true), member(true, true, false), member(false, false, false)] } as never
-  it('counts who follows the changed default, who starts from 0, and caps the promotion draw at the pool', () => {
-    expect(defaultsImpact(data, { promo: 500 })).toEqual({ paid: null, promo: { followers: 2, unset: 1, maxDraw: 1000 } })
-    expect(defaultsImpact(data, { promo: 900 }).promo).toMatchObject({ maxDraw: 1200 })
-    expect(defaultsImpact(data, { paid: 200 })).toEqual({ paid: { followers: 2, unset: 1 }, promo: null })
+  const data = { org: { promoPoolCredits: 1200 }, members: [member(true, false, true), member(true, false, false), member(false, true, false)] } as never
+  it('counts who follows the changed paid default and who starts from 0', () => {
+    expect(defaultsImpact(data, { paid: 200 })).toEqual({ paid: { followers: 2, unset: 1 }, limit: null })
+  })
+  it('counts the members a new default cap reaches (no personal cap), for a cap and for "no cap"', () => {
+    expect(defaultsImpact(data, { limit: 500 })).toEqual({ paid: null, limit: { followers: 2 } })
+    expect(defaultsImpact(data, { limit: null }).limit).toEqual({ followers: 2 })
   })
 })
