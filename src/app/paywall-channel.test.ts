@@ -1,8 +1,8 @@
 import { createTranslator } from 'next-intl'
 import { describe, expect, it } from 'vitest'
 
-import { methodLabel, methodNote, planFinePrint, wechatCapNote, type PaywallMessage } from '@/core/billing/paywall'
-import { CHECKOUT_METHODS } from '@/core/billing/stripe'
+import { listedMethods, methodLabel, methodNote, planFinePrint, preselectedMethod, wechatCapNote, type PaywallMessage } from '@/core/billing/paywall'
+import { CHECKOUT_METHODS, offeredMethods } from '@/core/billing/stripe'
 import type { PaymentChannel } from '@/core/config'
 import { pricingFaq } from '@/site/content'
 import messages from '@/site/messages/en.json'
@@ -30,6 +30,41 @@ function paywallLines(channel: PaymentChannel): string[] {
   }
   return lines
 }
+
+describe('method picker order and starting pick', () => {
+  // Owner 2026-12-08: mainland buyers tapped through the picker and paid with the card listed first,
+  // which often failed. zh pages list 支付宝 / 微信支付 first and open on it; English pages are unchanged.
+  const picker = (channel: PaymentChannel, locale: string) => {
+    const offered = offeredMethods(channel, locale)
+    return { listed: listedMethods(offered, locale), start: preselectedMethod(offered, locale) }
+  }
+
+  it('zh on Waffo: the wallet line first and picked, then the card', () => {
+    expect(picker('waffo', 'zh')).toEqual({ listed: ['alipay', 'card'], start: 'alipay' })
+  })
+
+  it('zh on Stripe: the wallet line first and picked, then 中国银行卡 and 海外银行卡', () => {
+    expect(picker('stripe', 'zh')).toEqual({ listed: ['alipay', 'cn_card', 'card'], start: 'alipay' })
+  })
+
+  it('English pages keep the card first and open with nothing picked, on either channel', () => {
+    expect(picker('waffo', 'en')).toEqual({ listed: ['card', 'alipay'], start: null })
+    expect(picker('stripe', 'en')).toEqual({ listed: ['card', 'alipay'], start: null })
+  })
+
+  it('only reorders: every offered method is still listed, and nothing else', () => {
+    for (const channel of ['waffo', 'stripe'] as const) {
+      for (const locale of ['zh', 'en']) {
+        const offered = offeredMethods(channel, locale)
+        expect([...listedMethods(offered, locale)].sort()).toEqual([...offered].sort())
+      }
+    }
+  })
+
+  it('a zh page without the wallet line opens on nothing rather than a card', () => {
+    expect(preselectedMethod(['card'], 'zh')).toBeNull()
+  })
+})
 
 describe('WeChat Pay cap note', () => {
   // Owner 2026-11-21: Waffo's WeChat Pay cap (CN¥1,000 a payment and a month) before leaving for

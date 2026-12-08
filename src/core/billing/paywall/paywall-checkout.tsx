@@ -4,10 +4,10 @@ import { useLocale, useTranslations } from "next-intl"
 import { useRef, useState, type MouseEvent } from "react"
 
 import { ResponsiveSheet } from "../../ui/responsive-sheet"
-import type { CheckoutMethod } from "../stripe/catalog"
+import { offeredMethods, type CheckoutMethod } from "../stripe/catalog"
 import { CheckoutBar } from "./checkout-bar"
 import { usePaymentChannel } from "./channel-context"
-import { discountTerm, needsExternalBrowser, planFinePrint } from "./copy"
+import { discountTerm, needsExternalBrowser, planFinePrint, preselectedMethod } from "./copy"
 import { useProductQuote } from "./discount-context"
 import { offerLabel, type Period } from "./offer"
 import { PayMethods } from "./pay-methods"
@@ -53,6 +53,9 @@ function checkoutNote(t: ReturnType<typeof useTranslations<"paywall">>, standing
 }
 
 function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
+  // zh pages open on the wallet line, English ones on nothing (copy.ts preselectedMethod).
+  const locale = useLocale()
+  const startMethod = preselectedMethod(offeredMethods(usePaymentChannel(), locale), locale)
   const t = useTranslations("paywall")
   const [open, setOpen] = useState(false)
   const [method, setMethod] = useState<CheckoutMethod | null>(null)
@@ -74,7 +77,7 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
         locked={purchase.locked}
         onClick={(event) => {
           opener.current = event.currentTarget
-          selectMethod(null)
+          selectMethod(startMethod)
           setOpen(true)
         }}
       />
