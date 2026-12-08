@@ -1,7 +1,8 @@
 // WeChat's in-app browser identifies itself with `MicroMessenger` in the User-Agent (also the
-// WeChat desktop and mini-program webviews). It cannot open Alipay's app redirect, so a buyer
-// there who picks Alipay is stuck on Waffo's page. Pure, shared by the paywall (browser) and the
-// checkout route (server: the `in_wechat` flag on checkout_start).
+// WeChat desktop and mini-program webviews). A payment cannot be finished there, so the paywall
+// sends the buyer to the phone's browser whichever method they pick (paywall/copy). Pure, shared by
+// the paywall (browser) and the checkout route (server: the `in_wechat` flag on checkout_start,
+// now only from a page loaded before that guide).
 export function isWechatBrowser(userAgent: string | null | undefined): boolean {
   return /MicroMessenger/i.test(userAgent ?? '')
 }

@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { AppError } from '@/core/errors'
 
-import { partnerName } from './referrer'
+import { partnerName } from '../user-identity/referrer'
 import { BACKDATE_MAX_DAYS, type BindOutcome, type PartnerOption } from './bind-partner-types'
 
 // 后台手动绑定渠道 (migration 2029, ARCHITECTURE §6.5): binds an account, also one that already paid,

@@ -13,11 +13,12 @@ vi.mock('@/core/auth', () => ({ requireAdmin: () => requireAdmin(), createAdminS
 vi.mock('@/core/admin', () => ({
   AdminShell: () => null,
   UserDialogHost: () => null,
+  LabelSaverProvider: () => null,
   adminNavItems: (flags: unknown, counts: unknown) => adminNavItems(flags, counts),
 }))
 vi.mock('@/core/env', () => ({ serverEnv: () => ({ VERCEL_ENV: 'preview' }) }))
 vi.mock('./jobs/actions', () => ({ compensateJobAction: vi.fn(), listUserJobsAction: vi.fn(), viewWorkAction: vi.fn() }))
-vi.mock('./users/actions', () => ({ adjustCreditsAction: vi.fn(), banUserAction: vi.fn(), bindPartnerAction: vi.fn(), searchPartnersAction: vi.fn(), unbanUserAction: vi.fn(), userDetailAction: vi.fn() }))
+vi.mock('./users/actions', () => ({ adjustCreditsAction: vi.fn(), banUserAction: vi.fn(), bindPartnerAction: vi.fn(), searchPartnersAction: vi.fn(), setUserLabelAction: vi.fn(), unbanUserAction: vi.fn(), userDetailAction: vi.fn() }))
 vi.mock('@/core/support', () => ({ openTicketCount: () => openTicketCount() }))
 vi.mock('@/core/inquiries', () => ({ newInquiryCount: () => newInquiryCount() }))
 vi.mock('@/core/logger', () => ({ logger: { warn: () => undefined } }))

@@ -7,12 +7,13 @@ import { callRpc } from '@/core/billing'
 import { lookupWaffoOrders, waffoExternalId, type WaffoOrderRef } from '@/core/billing/waffo'
 
 import { decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import { emailsFor } from './repository'
+import type { AdminUserIdentity } from '../user-identity'
+import { identitiesFor } from './repository'
 
 // 「发起支付未完成」 (/admin/orders/unfinished, Owner 2026-12-07): every checkout a person opened, from
-// admin_checkout_attempts (2053), newest first. Contacts are read live from Auth like the payment
-// list, one call per distinct person on the page. Waffo rows also carry what Waffo's dashboard
-// shows for them (one request per page, order-lookup.ts).
+// admin_checkout_attempts (2053), newest first. Who each person is comes from the shared identity
+// read, like the payment list. Waffo rows also carry what Waffo's dashboard shows for them (one
+// request per page, order-lookup.ts).
 
 const rowSchema = z.object({
   token: z.uuid(),
@@ -43,7 +44,7 @@ export type AdminCheckoutAttempt = {
   token: string
   createdAt: string
   userId: string
-  contact: string | null
+  user: AdminUserIdentity
   productId: string
   // What the buyer was asked to pay, before tax (the provider adds tax on its page).
   netCents: number
@@ -66,13 +67,13 @@ export function minutesBetween(from: string, to: string): number {
   return Math.max(0, Math.floor((Date.parse(to) - Date.parse(from)) / 60_000))
 }
 
-function toAttempt(row: Row, contacts: Map<string, string | null>, orders: Map<string, WaffoOrderRef[]> | null): AdminCheckoutAttempt {
+function toAttempt(row: Row, who: (id: string) => AdminUserIdentity, orders: Map<string, WaffoOrderRef[]> | null): AdminCheckoutAttempt {
   return {
     waffo: row.channel === 'waffo' ? { externalId: waffoExternalId(row.token), orders: orders ? (orders.get(row.token) ?? []) : null } : null,
     token: row.token,
     createdAt: row.created_at,
     userId: row.user_id,
-    contact: contacts.get(row.user_id) ?? null,
+    user: who(row.user_id),
     productId: row.product_id,
     netCents: row.net_cents,
     channel: row.channel,
@@ -103,12 +104,12 @@ export async function listCheckoutAttempts(
     z.array(rowSchema),
   )
   const shown = rows.slice(0, PAGE_SIZE)
-  const [contacts, orders] = await Promise.all([
-    emailsFor(db, shown.map((row) => row.user_id)),
+  const [who, orders] = await Promise.all([
+    identitiesFor(db, shown.map((row) => row.user_id)),
     lookup(shown.filter((row) => row.channel === 'waffo').map((row) => row.token)),
   ])
   return toPage(
     rows.map((row) => ({ ...row, id: row.token })),
-    (row) => toAttempt(row, contacts, orders),
+    (row) => toAttempt(row, who, orders),
   )
 }

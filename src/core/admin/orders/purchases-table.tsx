@@ -2,31 +2,20 @@ import { Badge } from '@/core/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/core/ui/table'
 
 import { formatBeijing } from '../shell/format'
-import { AcknowledgeCell, type AcknowledgeActions } from './acknowledge-cell'
+import { AcknowledgeCell } from './acknowledge-cell'
 import { ORDERS_COPY as COPY } from './copy'
 import { formatMinor } from './money'
 import type { AdminPurchase } from './repository'
-import { stripeDashboardUrl } from './source'
-import { WaffoPaymentRefs } from './waffo-refs'
-import { ClawbackButton, ClawbackStatus, type ClawbackActions } from '../clawback-ui'
-import { UserLink } from '../users-ui/user-link'
+import { ClawbackButton, ClawbackStatus } from '../clawback-ui'
+import { UserIdentityCell } from '../users-ui/identity-cell'
+import { PurchaseCards } from './purchases-cards'
+import { ProviderLink, type PurchaseActions } from './purchase-parts'
+
+export type { PurchaseActions } from './purchase-parts'
 
 // ARCHITECTURE §10: time, buyer, product, amount, method, channel, status, link. Amounts are
 // what was charged (payments, T10), in the charge's own currency.
 const COLUMNS = ['createdAt', 'email', 'product', 'amount', 'discount', 'tax', 'refunded', 'credits', 'method', 'form', 'channel', 'status', 'link'] as const
-
-function ProviderLink({ row, stripeLive }: { row: AdminPurchase; stripeLive: boolean }) {
-  if (row.channel === 'waffo') return <WaffoPaymentRefs orderId={row.providerId} paymentId={row.waffoPaymentId} />
-  if (!row.providerId) return <span className="font-mono text-xs">{COPY.noLink}</span>
-  return (
-    <a href={stripeDashboardUrl(row.providerId, stripeLive)} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
-      {COPY.openInStripe}
-    </a>
-  )
-}
-
-// T71 clawback and 1881 「标记已知晓」, both optional (absent outside the orders page).
-export type PurchaseActions = { clawback?: ClawbackActions; acknowledge?: AcknowledgeActions }
 
 type RowProps = { row: AdminPurchase; stripeLive: boolean; actions: PurchaseActions }
 
@@ -35,8 +24,8 @@ function PurchaseRow({ row, stripeLive, actions: { clawback, acknowledge } }: Ro
   return (
     <TableRow>
       <TableCell className="font-mono text-xs whitespace-nowrap">{formatBeijing(row.createdAt)}</TableCell>
-      <TableCell>
-        <UserLink userId={row.userId} title={row.email || row.userId} className="block max-w-44 truncate">{row.email || row.userId.slice(0, 8)}</UserLink>
+      <TableCell className="max-w-60 min-w-44 align-top whitespace-normal">
+        <UserIdentityCell user={row.user} />
       </TableCell>
       <TableCell className="font-mono text-xs">{row.productId}</TableCell>
       <TableCell className="font-mono">{money(row.amountTotal)}</TableCell>
@@ -71,6 +60,9 @@ type TableProps = { purchases: AdminPurchase[]; stripeLive: boolean; actions?: P
 export function PurchasesTable({ purchases, stripeLive, actions = {}, empty = COPY.noPurchases }: TableProps) {
   if (purchases.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>
   return (
+    <>
+    <PurchaseCards purchases={purchases} stripeLive={stripeLive} actions={actions} />
+    <div className="hidden md:block">
     <Table>
       <TableHeader>
         <TableRow>
@@ -85,5 +77,7 @@ export function PurchasesTable({ purchases, stripeLive, actions = {}, empty = CO
         ))}
       </TableBody>
     </Table>
+    </div>
+    </>
   )
 }

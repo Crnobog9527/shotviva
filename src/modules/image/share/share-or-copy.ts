@@ -1,5 +1,9 @@
 // Shared by the template share button and the collection share sheet.
 
+import { copyText } from '../../../core/ui/copy-to-clipboard'
+
+export { copyText }
+
 export type ShareOutcome = 'shared' | 'copied' | 'cancelled' | 'failed'
 
 // The phone's share sheet where there is one and the screen is a touch screen (a desktop
@@ -38,22 +42,4 @@ const isAbort = (error: unknown) => typeof error === 'object' && error !== null 
 
 function browserShareEnv(): ShareEnv {
   return { share: typeof navigator.share === 'function' ? (data) => navigator.share(data) : undefined, copy: copyText }
-}
-
-export async function copyText(value: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(value)
-    return true
-  } catch {
-    // Older WebViews (WeChat) without the async clipboard: a hidden field and the copy command.
-    const field = document.createElement('textarea')
-    field.value = value
-    field.setAttribute('readonly', '')
-    field.style.cssText = 'position:fixed;opacity:0'
-    document.body.append(field)
-    field.select()
-    const ok = document.execCommand('copy')
-    field.remove()
-    return ok
-  }
 }

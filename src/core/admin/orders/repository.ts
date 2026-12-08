@@ -7,12 +7,12 @@ import { paymentGrantKey } from '@/core/billing/payment-grants'
 import { AppError } from '@/core/errors'
 
 import { afterCursor, decodeCursor, PAGE_SIZE, toPage, type Page } from '../cursor'
-import { accountContact } from '../users/label'
+import { loadUserIdentities, unknownIdentity, type AdminUserIdentity } from '../user-identity'
 import { paymentSource, type PurchaseSource } from './source'
 
 // /admin/orders reads: payments (T10, what was actually charged) and T9's subscription mirror.
 // Indexes: payments_created_at_id_idx (0105) for the payment list; subscriptions keyset on its
-// created_at with the primary key; subscriber emails by primary key through Auth.
+// created_at with the primary key; who paid through the shared identity read (user-identity).
 
 const fail = (what: string, error: { message: string }): never => {
   throw new AppError('INTERNAL', `admin orders ${what} failed`, { cause: new Error(error.message) })
@@ -58,7 +58,8 @@ export type AdminPurchase = PurchaseSource & {
   id: string
   createdAt: string
   userId: string
-  email: string | null
+  // Who paid, as every admin screen shows a person (Owner 2026-12-08).
+  user: AdminUserIdentity
   productId: string
   // Waffo's transaction id (PAY_), beside its order id in providerId; both searchable at Waffo.
   waffoPaymentId: string | null
@@ -84,17 +85,11 @@ export type AdminPurchase = PurchaseSource & {
   creditsOrg: { id: string; name: string } | null
 }
 
-// Who paid, named live from Auth (one call per distinct user on the page, ≤ 30, never copied):
-// the email, else the phone (phone sign-ups have no email; Auth returns "" then), else null.
-export async function emailsFor(db: SupabaseClient, ids: string[]): Promise<Map<string, string | null>> {
-  const unique = [...new Set(ids)]
-  const found = await Promise.all(
-    unique.map(async (id) => {
-      const user = (await db.auth.admin.getUserById(id)).data.user
-      return [id, user ? accountContact(user) : null] as const
-    }),
-  )
-  return new Map(found)
+// Who is on the page (≤ 30 rows): the shared identity read, a fixed number of database reads plus
+// one Auth call per distinct person for the email and phone (never copied).
+export async function identitiesFor(db: SupabaseClient, ids: string[]): Promise<(id: string) => AdminUserIdentity> {
+  const found = await loadUserIdentities(db, ids)
+  return (id) => found.get(id) ?? unknownIdentity(id)
 }
 
 function acknowledgementOf(row: PaymentRow): AdminPurchase['acknowledgement'] {
@@ -135,14 +130,14 @@ async function creditOrgsFor(db: SupabaseClient, rows: PaymentRow[]): Promise<Ma
   }))
 }
 
-function toPurchase(row: PaymentRow, email: string | null, openDispute: boolean, creditsOrg: AdminPurchase['creditsOrg'] = null): AdminPurchase {
+function toPurchase(row: PaymentRow, user: AdminUserIdentity, openDispute: boolean, creditsOrg: AdminPurchase['creditsOrg'] = null): AdminPurchase {
   return {
     ...paymentSource(row),
     waffoPaymentId: row.waffo_payment_id ?? null,
     id: row.id,
     createdAt: row.created_at,
     userId: row.user_id,
-    email,
+    user,
     productId: row.product_id,
     amountTotal: row.amount_total,
     amountTax: row.amount_tax,
@@ -175,10 +170,10 @@ export async function listPurchases(db: SupabaseClient, cursor?: string | null, 
   if (error) fail('payments', error)
   const rows = paymentRow.array().parse(data)
   const shown = rows.slice(0, PAGE_SIZE)
-  const [emails, open, orgs] = await Promise.all([
-    emailsFor(db, shown.map((row) => row.user_id)), openDisputesFor(db, shown), creditOrgsFor(db, shown),
+  const [who, open, orgs] = await Promise.all([
+    identitiesFor(db, shown.map((row) => row.user_id)), openDisputesFor(db, shown), creditOrgsFor(db, shown),
   ])
-  return toPage(rows, (row) => toPurchase(row, emails.get(row.user_id) ?? null, open.has(row.id), orgs.get(row.id) ?? null))
+  return toPage(rows, (row) => toPurchase(row, who(row.user_id), open.has(row.id), orgs.get(row.id) ?? null))
 }
 
 const subscriptionRow = z.object({
@@ -200,7 +195,7 @@ export type AdminSubscription = {
   provider: 'stripe' | 'waffo'
   externalId: string
   userId: string
-  email: string | null
+  user: AdminUserIdentity
   productId: string
   status: string
   currentPeriodEnd: string
@@ -220,13 +215,13 @@ export async function listSubscriptions(db: SupabaseClient, cursor?: string | nu
   const { data, error } = await query
   if (error) fail('subscriptions', error)
   const rows = subscriptionRow.array().parse(data)
-  const emails = await emailsFor(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
+  const who = await identitiesFor(db, rows.slice(0, PAGE_SIZE).map((row) => row.user_id))
   return toPage(rows, (row) => ({
     id: String(row.id),
     provider: row.provider,
     externalId: row.stripe_subscription_id ?? row.waffo_order_id ?? '',
     userId: row.user_id,
-    email: emails.get(row.user_id) ?? null,
+    user: who(row.user_id),
     productId: row.product_id,
     status: row.status,
     currentPeriodEnd: row.current_period_end,

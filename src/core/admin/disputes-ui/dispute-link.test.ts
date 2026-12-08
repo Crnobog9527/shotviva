@@ -25,6 +25,7 @@ const card: DisputeCard = {
   reason: '盗刷 / 非本人交易',
   user: 'qa@example.test',
   userId: null,
+  person: null,
   status: '待提交证据',
   tone: 'urgent',
   due: '2026-11-18 23:59（北京时间）',

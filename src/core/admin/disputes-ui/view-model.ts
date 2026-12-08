@@ -2,6 +2,7 @@ import { formatAmount, formatDeadline, REASON_ZH, STATUS_ZH, type FileField, typ
 
 import { DISPUTES_COPY as COPY } from '../disputes/copy'
 import type { DisputeListItem } from '../disputes/repository'
+import type { AdminUserIdentity } from '../user-identity/types'
 
 // Display strings for one dispute (T82). Pure: the client parts receive these, never the
 // server-only Stripe folder.
@@ -34,6 +35,8 @@ export type DisputeCard = {
   reason: string
   user: string
   userId: string | null
+  // Who the buyer is, as every admin screen shows a person (user-identity); null without an account.
+  person: AdminUserIdentity | null
   status: string
   tone: StatusTone
   // Shown only while Stripe still takes evidence; a closed or submitted one shows when it came in.
@@ -77,7 +80,7 @@ function userLabel(item: DisputeListItem): string {
   return item.user_id ? item.user_id.slice(0, 8) : COPY.unknownUser
 }
 
-export function toCard(item: DisputeListItem, now: Date): DisputeCard {
+export function toCard(item: DisputeListItem, now: Date, person: AdminUserIdentity | null = null): DisputeCard {
   const dueBy = item.live?.dueBy ?? item.due_by
   return {
     id: item.stripe_dispute_id,
@@ -85,6 +88,7 @@ export function toCard(item: DisputeListItem, now: Date): DisputeCard {
     reason: REASON_ZH[item.reason] ?? item.reason,
     user: userLabel(item),
     userId: item.user_id,
+    person,
     status: statusLabel(item),
     tone: tone(item),
     due: item.live?.open ? formatDeadline(dueBy) : null,
