@@ -53,7 +53,7 @@ export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPa
     other: (
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <UserCodesRow history={extras.codeHistory} onPage={onCodesPage} />
-        <NoteBlock identity={extras.identity} />
+        <NoteBlock userId={user.id} identity={extras.identity} />
         <p className="text-sm">
           <span className="text-muted-foreground">{DETAIL_COPY.other.refusals}　</span>
           {COPY.refusalCount(extras.identityRefusals.total, extras.identityRefusals.last24h)}
