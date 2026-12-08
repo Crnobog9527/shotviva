@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TEST_PRODUCTS } from "../stripe/test-products"
-import { buyLink, buyOptions, heldLink, holdBuyLink } from "./buy-link"
+import { buyLink, heldLink, holdBuyLink } from "./buy-link"
+import { buyOptions } from "./buy-options"
 
 const SITE = "https://shotviva.com"
 

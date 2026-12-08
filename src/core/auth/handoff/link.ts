@@ -10,7 +10,7 @@ import { sanitizeNext } from '../redirect-target'
 // the request line (so no request log, CDN or function log sees it) and never in a Referer. PostHog,
 // PVUV and Sentry already drop every fragment (posthog-config scrubUrl, pvuv-scrub, sentry-scrub),
 // and the logger redacts the svh_ shape anywhere. The page that reads it removes it from the
-// address at once (use-handoff-landing.ts, handoff-screen.tsx).
+// address at once (billing/paywall/handoff-landing.ts, ui/use-handoff-fragment.ts).
 
 export const HANDOFF_PARAM = 'h'
 
