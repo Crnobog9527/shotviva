@@ -55,17 +55,33 @@ describe("holdBuyLink", () => {
 
   it("puts the buy link in the address bar, adds the partner once known, and puts the address back", async () => {
     const { location } = browserAt("/zh/generate?t=1")
-    const undo = holdBuyLink("pro_monthly", "zh", async () => "cafe-one")
+    const known = vi.fn()
+    const undo = holdBuyLink("pro_monthly", "zh", known, async () => "cafe-one")
     expect(location.href).toBe(`${SITE}/zh/pricing?buy=pro_monthly`)
+    // Not known yet: the copy button is still waiting.
+    expect(known).not.toHaveBeenCalled()
     await Promise.resolve()
     expect(location.href).toBe(`${SITE}/zh/pricing?buy=pro_monthly&ref=cafe-one`)
+    expect(known).toHaveBeenCalledWith("cafe-one")
     undo()
     expect(location.href).toBe(`${SITE}/zh/generate?t=1`)
   })
 
+  it("says there is no partner too, and nothing once the guide is gone", async () => {
+    browserAt("/pricing")
+    const known = vi.fn()
+    holdBuyLink("pack_s", "en", known, async () => null)
+    await Promise.resolve()
+    expect(known).toHaveBeenCalledWith(null)
+    const late = vi.fn()
+    holdBuyLink("pack_s", "en", late, async () => "cafe-one")()
+    await Promise.resolve()
+    expect(late).not.toHaveBeenCalled()
+  })
+
   it("leaves a page the buyer has moved on to alone", async () => {
     const { location, go } = browserAt("/pricing")
-    const undo = holdBuyLink("pack_s", "en", async () => "cafe-one")
+    const undo = holdBuyLink("pack_s", "en", vi.fn(), async () => "cafe-one")
     go("/account")
     await Promise.resolve()
     undo()
