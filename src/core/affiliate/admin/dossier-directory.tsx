@@ -6,6 +6,7 @@ import { DOSSIER, COPY, money } from './copy'
 import { enrollmentLabel } from './enrollment'
 import { href, type Filters } from './query'
 import type { Dossier } from './dossier-read'
+import { Person, type Who } from './people'
 
 const metrics = ['earned', 'confirmed', 'unwithdrawn', 'paid'] as const
 
@@ -21,7 +22,7 @@ export function DossierMetrics({ row }: { row: Dossier }) {
   )
 }
 
-export function DirectoryTable({ items, filters }: { items: Dossier[]; filters: Filters }) {
+export function DirectoryTable({ items, filters, who }: { items: Dossier[]; filters: Filters; who: Who }) {
   if (!items.length) return <p className="rounded border border-dashed p-4 text-muted-foreground">{COPY.empty}</p>
   return (
     <div className="rounded-md border">
@@ -43,7 +44,7 @@ export function DirectoryTable({ items, filters }: { items: Dossier[]; filters: 
                   <span className="block font-mono text-xs text-muted-foreground">{r.slug}</span>
                 </Link>
               </TableCell>
-              <TableCell><div>{r.email ?? '—'}</div><div className="text-xs text-muted-foreground">{r.phone ?? '—'}</div></TableCell>
+              <TableCell className="max-w-60 min-w-44 align-top whitespace-normal"><Person who={who} id={r.user_id} /></TableCell>
               <TableCell>
                 <Badge variant="outline">{enrollmentLabel(r)}</Badge>
                 {r.is_org && <Badge className="ml-1" variant="secondary">{DOSSIER.orgTag}</Badge>}

@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/core/ui/table'
 
 import { formatBeijing } from '../shell/format'
+import type { AdminUserIdentity } from '../user-identity/types'
+import { UserIdentityCell } from '../users-ui/identity-cell'
 import { bonusLabel, CUSTOMER_COPY as COPY, sourceLabel } from '../orgs/customer-copy'
 import { orgDetailTabHref } from '../orgs/detail-tabs'
 import type { OrgCustomer, OrgCustomerPage } from '../orgs/types'
@@ -10,7 +12,6 @@ import { Card } from './fields'
 import { num } from './views'
 
 const usd = (cents: number) => (cents === 0 ? '—' : `$${(cents / 100).toFixed(2)}`)
-const userHref = (id: string) => `/admin/users?user=${id}`
 const LINK = 'inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline'
 
 export function customerPageHref(orgId: string, page: number) {
@@ -18,26 +19,27 @@ export function customerPageHref(orgId: string, page: number) {
   return page > 1 ? `${base}&page=${page}` : base
 }
 
-function From({ row }: { row: OrgCustomer }) {
+type Who = (id: string) => AdminUserIdentity
+
+// Where the customer came from, and the staff member and partner it came through, each named as
+// on every other admin screen (Owner 2026-12-08).
+function From({ row, who }: { row: OrgCustomer; who: Who }) {
   return (
-    <div className="grid gap-0.5">
+    <div className="grid gap-1.5">
       <span>{sourceLabel(row.source)}</span>
-      {row.memberUserId ? (
-        <Link className="text-xs text-muted-foreground underline-offset-4 hover:underline [overflow-wrap:anywhere]" href={userHref(row.memberUserId)}>
-          {row.memberContact ?? row.memberUserId.slice(0, 8)}
-        </Link>
-      ) : null}
+      {row.memberUserId ? <UserIdentityCell user={who(row.memberUserId)} /> : null}
       {row.viaUserId ? (
-        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          {COPY.via} <Link className="underline-offset-4 hover:underline" href={userHref(row.viaUserId)}>{row.viaContact ?? row.viaUserId.slice(0, 8)}</Link>
-        </span>
+        <div className="grid gap-0.5 text-xs">
+          <span className="text-muted-foreground">{COPY.via}</span>
+          <UserIdentityCell user={who(row.viaUserId)} />
+        </div>
       ) : null}
     </div>
   )
 }
 
 // 推广名单: every account bound to the org's affiliate account, one server page at a time.
-export function CustomerTable({ orgId, data, hasAccount }: { orgId: string; data: OrgCustomerPage; hasAccount: boolean }) {
+export function CustomerTable({ orgId, data, hasAccount, who }: { orgId: string; data: OrgCustomerPage; hasAccount: boolean; who: Who }) {
   const { rows, total, page, pageSize } = data
   const from = (page - 1) * pageSize + 1
   const to = from + rows.length - 1
@@ -66,11 +68,11 @@ export function CustomerTable({ orgId, data, hasAccount }: { orgId: string; data
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.userId}>
-                  <TableCell className="min-w-40 [overflow-wrap:anywhere]">
-                    <Link className="underline-offset-4 hover:underline" href={userHref(row.userId)}>{row.contact ?? row.userId}</Link>
+                  <TableCell className="max-w-60 min-w-44 align-top whitespace-normal">
+                    <UserIdentityCell user={who(row.userId)} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{COPY.level(row.level)}</TableCell>
-                  <TableCell className="min-w-36"><From row={row} /></TableCell>
+                  <TableCell className="max-w-60 min-w-44 align-top whitespace-normal"><From row={row} who={who} /></TableCell>
                   <TableCell className="whitespace-nowrap">
                     <div>{formatBeijing(row.signedUpAt)}</div>
                     {row.referredAt && formatBeijing(row.referredAt) !== formatBeijing(row.signedUpAt) ? (

@@ -134,7 +134,7 @@ export {
   type UserIdentity,
   type UserListRow,
 } from './users'
-export { loadUserIdentities, type AdminUserIdentity } from './user-identity'
+export { identityLookup, loadUserIdentities, type AdminUserIdentity } from './user-identity'
 export {
   costSummary,
   legacyEstimate,

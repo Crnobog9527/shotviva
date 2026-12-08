@@ -11,6 +11,7 @@ import { adminPath, href, orgPayoutsPath, type Filters } from './query'
 import { FEE_COPY } from './payment-fees-copy'
 import { PaymentLink } from './payment-fees-view'
 import { commissions, duePayoutCount, payouts, type Commission, type Payout } from './read'
+import { PEOPLE_COPY, peopleOn, Person, type Who } from './people'
 
 const cStatus = { ...STATUS, pending: commissionStatus('pending') }
 // The enterprise statements (scope 'org') are listed under 企业客户 and filtered by org name; the
@@ -72,6 +73,7 @@ function ReviewCommission({ r, action }: { r: Commission; action: SaveAction }) 
 }
 export async function CommissionsView({ db, filters, action }: ViewProps) {
   const list = await commissions(db, filters)
+  const who = await peopleOn(db, list.items.map((r) => r.affiliate_user_id))
   return (
     <>
       <FilterBar f={filters} />
@@ -97,9 +99,9 @@ export async function CommissionsView({ db, filters, action }: ViewProps) {
           cells: [
             <PaymentLink key="payment" id={r.payment_id} />,
             r.created_at.slice(0, 10),
-            <LinkTo key="member" filters={{ tab: 'affiliates', id: r.affiliate_user_id }}>
-              {r.affiliate_user_id}
-            </LinkTo>,
+            <Person key="member" who={who} id={r.affiliate_user_id}>
+              <LinkTo filters={{ tab: 'affiliates', id: r.affiliate_user_id }}>{PEOPLE_COPY.openDossier}</LinkTo>
+            </Person>,
             r.product_id,
             r.level === 2 ? COPY.teamBonus : COPY.selfCommission,
             money(r.base_usd),
@@ -143,10 +145,14 @@ function Flags({ r }: { r: Payout }) {
 }
 // Who a statement belongs to: the org (linked to its page) for an enterprise account, the member's
 // id (linked to the dossier) for a personal one. The org and its name come embedded in the row.
-function Owner({ r }: { r: Payout }) {
+function Owner({ r, who }: { r: Payout; who: Who }) {
   const orgId = r.account?.org_id
   if (orgId) return <Link className="text-primary hover:underline" href={`/admin/orgs/${orgId}`}>{r.account?.org?.name ?? orgId}</Link>
-  return <LinkTo filters={{ tab: 'affiliates', id: r.affiliate_user_id }}>{r.affiliate_user_id}</LinkTo>
+  return (
+    <Person who={who} id={r.affiliate_user_id}>
+      <LinkTo filters={{ tab: 'affiliates', id: r.affiliate_user_id }}>{PEOPLE_COPY.openDossier}</LinkTo>
+    </Person>
+  )
 }
 // What sits above the list. The enterprise list says when it is narrowed to one account (a link
 // from that org's page) and how to see them all; the personal list says how many enterprise
@@ -174,6 +180,7 @@ async function ScopeNote({ db, f }: { db: ViewProps['db']; f: Filters }) {
 export async function PayoutsView({ db, filters, action }: ViewProps) {
   const org = filters.scope === 'org'
   const list = await payouts(db, filters, true)
+  const who = await peopleOn(db, list.items.filter((r) => !r.account?.org_id).map((r) => r.affiliate_user_id))
   return (
     <>
       <ScopeNote db={db} f={filters} />
@@ -184,7 +191,7 @@ export async function PayoutsView({ db, filters, action }: ViewProps) {
           key: r.id,
           cells: [
             r.period,
-            <Owner key="member" r={r} />,
+            <Owner key="member" r={r} who={who} />,
             ...payoutAmounts(r, money, '—'),
             STATUS[r.status],
             snapshotText(r),
