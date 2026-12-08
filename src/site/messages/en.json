@@ -2436,7 +2436,7 @@
     "wechatCap": "WeChat Pay takes up to ¥1,000 per payment and per month. Above that, use Alipay (no limit) or a card.",
     "wechatCapOver": "This purchase is over WeChat Pay's ¥1,000 limit. Pay with Alipay or a card.",
     "wechatGuideTitle": "Pay in your browser",
-    "wechatGuideWhy": "{wallet, select, both {Alipay and WeChat Pay} other {Alipay}} can't finish inside WeChat. Your phone's browser can.",
+    "wechatGuideWhy": "{subject, select, card {Please pay by card in your phone's browser.} both {Alipay and WeChat Pay can't finish inside WeChat. Your phone's browser can.} other {Alipay can't finish inside WeChat. Your phone's browser can.}}",
     "wechatGuideStep1": "Tap “…” at the top right",
     "wechatGuideStep2": "Choose “Open in Browser”",
     "wechatGuideStep3": "Sign in to the same account and pay",

@@ -104,7 +104,7 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
 
 // Keep the checkout attempt in the paywall when its method picker closes, so retrying
 // the same purchase after an unclear response reuses the existing idempotency key.
-// Inside WeChat the wallet line starts no checkout: the primary copies the buy link instead.
+// Inside WeChat no method starts a checkout: the primary copies the buy link instead.
 function usePurchaseCheckout({ resolved, period, quote, locked, note }: Purchase, method: CheckoutMethod | null, open: boolean) {
   const t = useTranslations("paywall")
   const checkout = useCheckout()
