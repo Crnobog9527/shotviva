@@ -614,5 +614,3 @@ jobs:
           WAIT_MINUTES: '20'
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/ci/codex-findings-post.mjs
-
-# Temporary validation branch only: matched pre-change CI timing.
