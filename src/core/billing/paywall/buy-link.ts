@@ -2,12 +2,13 @@
 // WeChat): /pricing with the product picked, in the page's language. /pricing is public, so it
 // opens before any sign-in, and the sign-in on the way to checkout comes back to the same address.
 
-import { isHandoffToken, withHandoff } from "../../auth/handoff/link"
+import { isHandoffToken, withHandoffQuery } from "../../auth/handoff/link"
 import { hasSessionCookie } from "../../auth/session-hint"
 import type { SiteProduct } from "../../config"
 import type { Locale } from "../../i18n/locales"
 import { localizePath } from "../../i18n/paths"
 import { BUY_PARAM } from "./buy-options"
+import { quietReferrer } from "./quiet-referrer"
 
 // What the next browser would otherwise lose: a Graylum top-up's way back, and a partner's `ref`
 // (its cookie stays behind in WeChat; the new browser sets its own from the address).
@@ -25,7 +26,7 @@ export function buyLink(href: string, productId: SiteProduct["id"], locale: Loca
   return url.toString()
 }
 
-// The address with its fragment: the hand-off reference rides there (core/auth/handoff/link.ts).
+// The address with its query and fragment, as the buyer sees it.
 const address = () => `${window.location.pathname}${window.location.search}${window.location.hash}`
 
 // Bounded: the copy button waits for these answers.
@@ -61,9 +62,10 @@ async function mintHandoff(): Promise<string | null> {
 export type HeldLink = { ref: string | null; handoff: string | null }
 type Readers = { ref: () => Promise<string | null>; handoff: () => Promise<string | null> }
 
-// The link as copied and as put in the address bar: the buy link, plus the hand-off as its fragment.
+// The link as copied and as put in the address bar: the buy link, plus the hand-off as ?handoff=
+// (WeChat drops fragments on the way out; core/auth/handoff/link.ts).
 export function heldLink(href: string, productId: SiteProduct["id"], locale: Locale, held: HeldLink): string {
-  return withHandoff(buyLink(href, productId, locale, held.ref), held.handoff)
+  return withHandoffQuery(buyLink(href, productId, locale, held.ref), held.handoff)
 }
 
 // While the guide is on screen the address bar holds the buy link, so WeChat's own 「在浏览器打开」
@@ -71,7 +73,7 @@ export function heldLink(href: string, productId: SiteProduct["id"], locale: Loc
 // null when there is none) once both are known, and the copy button waits for them: a link copied
 // earlier would leave the partner, or the hand-off, behind. Returns the undo; neither step touches
 // an address the buyer has since navigated away to. The undo also takes the hand-off back out of
-// the address bar.
+// the address bar. Meanwhile the page sends its origin only as Referer (quiet-referrer.ts).
 export function holdBuyLink(
   productId: SiteProduct["id"], locale: Locale, onReady: (held: HeldLink) => void,
   read: Readers = { ref: readRef, handoff: mintHandoff },
@@ -79,6 +81,7 @@ export function holdBuyLink(
   const original = address()
   let shown = ""
   let live = true
+  const loud = quietReferrer()
   const show = (held: HeldLink) => {
     const url = new URL(heldLink(window.location.href, productId, locale, held))
     shown = `${url.pathname}${url.search}${url.hash}`
@@ -94,5 +97,6 @@ export function holdBuyLink(
   return () => {
     live = false
     if (address() === shown) window.history.replaceState(null, "", original)
+    loud()
   }
 }

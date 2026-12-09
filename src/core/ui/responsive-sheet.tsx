@@ -64,7 +64,7 @@ export function ResponsiveSheet({ open, onOpenChange, title, description, childr
   return (
     <Drawer open={open} onOpenChange={change} dismissible={!locked} nested={nested} autoFocus={nested}>
       <DrawerContent
-        className={cn((wide || tall) && "h-[calc(100dvh-var(--sat)-12px)]", layers.content)}
+        className={cn((wide || tall) && "h-[calc(100dvh-var(--sat)-var(--sheet-top-room,12px))]", layers.content)}
         overlayClassName={layers.overlay}
         onCloseAutoFocus={onCloseAutoFocus}
       >

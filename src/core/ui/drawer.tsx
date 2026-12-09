@@ -26,6 +26,8 @@ function DrawerOverlay({ className, ...props }: React.ComponentProps<typeof Draw
   )
 }
 
+// --sheet-top-room: what the sheet leaves free above it on a phone (12px; more while something sits
+// there, billing/paywall/wechat-menu-pointer.tsx).
 function DrawerContent({ className, overlayClassName, children, ...props }: React.ComponentProps<typeof DrawerPrimitive.Content> & { overlayClassName?: string }) {
   return (
     <DrawerPrimitive.Portal data-slot="drawer-portal">
@@ -33,7 +35,7 @@ function DrawerContent({ className, overlayClassName, children, ...props }: Reac
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         className={cn(
-          "shadow-sheet fixed inset-x-0 bottom-0 z-100 flex max-h-[calc(100dvh-var(--sat)-12px)] flex-col rounded-t-sheet bg-popover text-popover-foreground outline-none",
+          "shadow-sheet fixed inset-x-0 bottom-0 z-100 flex max-h-[calc(100dvh-var(--sat)-var(--sheet-top-room,12px))] flex-col rounded-t-sheet bg-popover text-popover-foreground outline-none",
           className
         )}
         {...props}
