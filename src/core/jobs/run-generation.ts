@@ -42,6 +42,7 @@ import { settleGeneration, type SettleDeps } from './settle-generation'
 import { backgroundInput } from './job-background'
 import { recordJobClientIp } from './job-download'
 import type { TemplateProvider } from './provider'
+import { arkRecoveryConfigured } from './recovery-hold'
 import { reserveJob } from './settlement'
 import { callRpc } from '../billing/rpc'
 import { logger } from '../logger'
@@ -315,6 +316,8 @@ async function settleOwnJob(deps: GenerationDeps, req: GenerationRequest, prepar
     const step = await foodStep(deps, food, { call, photos: images, inputs, decision: screenCost(deps.identityJudge, prepared.screen) }, { templateId: template.id, runId: job.id }, provider)
     return settleGeneration({ ...deps, provider }, job, step.call, outputKeyFor(req.userId, job.id), {
       inputKeys: prepared.keys, decision: step.decision, finishOutput: prepared.finishOutput,
+      // Posters finish in code after the image (QR code, free redraw), so they are never held.
+      recoverable: !prepared.poster && arkRecoveryConfigured(),
     })
   }
   const settled = await settleTracked(job, template.category, settle, {

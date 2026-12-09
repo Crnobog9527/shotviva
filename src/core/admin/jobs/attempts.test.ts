@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { attemptLine, parseAttempts, reasonLabel } from './attempts'
+import { jobRowSchema, toJob } from './job-row'
 
 describe('出图尝试 in the job drawer', () => {
   it('says the reason in plain words, with the network code', () => {
@@ -25,5 +26,22 @@ describe('出图尝试 in the job drawer', () => {
     expect(parseAttempts([])).toBeNull()
     expect(parseAttempts([{ n: 1, reason: 'made_up' }])).toBeNull()
     expect(parseAttempts([{ n: 1, reason: 'ok' }])).toEqual([{ n: 1, reason: 'ok' }])
+  })
+})
+
+describe('a job held for Ark log recovery (2072)', () => {
+  const base = {
+    id: '00000000-0000-4000-8000-000000000001', created_at: '2026-12-09T12:00:00Z', finished_at: null, user_id: '00000000-0000-4000-8000-000000000002',
+    template_id: 't', status: 'running' as const, source: 'web' as const, provider: null, credit_pool: 'paid' as const, credits_cost: 90, error_code: null,
+    org_id: null, resolution: '2k', cost_usd: null, provider_usage: null, provider_attempts: [], compensation: null,
+    recovery_until: '2026-12-09T12:08:00Z',
+  }
+  const lines = (over: Partial<typeof base> | Record<string, unknown>) => toJob(jobRowSchema.parse({ ...base, ...over })).attemptLines
+
+  it('says it is waiting, recovered or refunded', () => {
+    expect(lines({})).toEqual(['等待补图（至北京时间 20:08，未找到则退款）'])
+    expect(lines({ status: 'succeeded' })).toEqual(['已从火山调用日志补回图片（按日志计费）'])
+    expect(lines({ status: 'failed' })).toEqual(['补图未找到，已退款'])
+    expect(lines({ recovery_until: null })).toEqual([])
   })
 })

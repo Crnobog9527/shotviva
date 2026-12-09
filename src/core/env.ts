@@ -56,6 +56,11 @@ const serverEnvSchema = z.object({
   VOLC_ARK_USAGE_ACCESS_KEY_ID: optionalSecret,
   VOLC_ARK_USAGE_SECRET_ACCESS_KEY: optionalSecret,
   ARK_RECONCILE_APIKEY_ID: optionalSecret,
+  // Seedream recovery D: a read-only IAM sub-user's key allowed only tls:SearchLogs on Ark's
+  // ark-inference-log topic, and that topic's id. Any unset → failures refund at once as before.
+  VOLC_TLS_ACCESS_KEY_ID: optionalSecret,
+  VOLC_TLS_SECRET_ACCESS_KEY: optionalSecret,
+  ARK_TLS_TOPIC_ID: optionalSecret,
   OPENAI_IMAGE_MODEL: z.preprocess(blankAsUnset, z.string().min(1).default('gpt-image-2.5-sunburst')),
   // Yuan per US dollar for providers that bill in CNY (Volcano Engine Ark, ARCHITECTURE §10.0):
   // their per-image list price is converted with this rate into cost_usd. Default: the PBOC

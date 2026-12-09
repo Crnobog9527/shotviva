@@ -1,0 +1,63 @@
+import 'server-only'
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { z } from 'zod'
+
+import { callRpc } from '../billing/rpc'
+import { serverEnv } from '../env'
+import { CLIENT_REQUEST_ID, type StoredAttempt } from './provider-attempt'
+import type { JobCost } from './settlement'
+
+// Seedream recovery D (Owner 2026-12-09: 「先等几分钟再退」): when a user's job ends with a provider
+// attempt that may have been billed, its refund waits while /api/cron/ark-recovery looks the image
+// up in Ark's call log. The job stays 'running' (credits reserved, the page still shows it as
+// generating) until that cron confirms it (image found: charged once) or refunds it (not found by
+// the deadline), whichever happens; the stale sweep (15 minutes) remains the last backstop.
+
+// From the hold. The database caps it at 13 minutes after the job started (2072).
+export const RECOVERY_HOLD = '8 minutes'
+
+// The cron can only look calls up with its read-only TLS access key and the log topic; without
+// them nothing is held and every failure is refunded at once, as before.
+export function arkRecoveryConfigured(env = serverEnv()): boolean {
+  return Boolean(env.VOLC_TLS_ACCESS_KEY_ID && env.VOLC_TLS_SECRET_ACCESS_KEY && env.ARK_TLS_TOPIC_ID)
+}
+
+// What the cron needs to finish the job the way settlement would have.
+export const recoveryNote = z.object({
+  error_code: z.string().min(1),
+  // The job's own uploads, copied next to a recovered image like any result (T40).
+  input_keys: z.array(z.string().min(1)).max(30),
+  // A cut-out template keeps its alpha; everything else is stored opaque (job-background).
+  keep_alpha: z.boolean(),
+  // The tier, ratio and photo size the PNG is made to.
+  shape: z.object({
+    resolution: z.enum(['1k', '2k', '4k']),
+    aspect_ratio: z.string().min(1),
+    source: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).nullable(),
+  }),
+})
+export type RecoveryNote = z.infer<typeof recoveryNote>
+
+// The client request ids of the attempts Ark may have billed: what the cron looks up.
+export function recoverableIds(attempts: readonly StoredAttempt[]): string[] {
+  return attempts
+    .filter((attempt) => attempt.maybe_billed && attempt.client_request_id && CLIENT_REQUEST_ID.test(attempt.client_request_id))
+    .map((attempt) => attempt.client_request_id!)
+}
+
+// true: the job is held (still running, refund deferred). false: not running any more, already
+// held, or too late in its life to wait; the caller refunds as before.
+export async function holdJob(
+  db: SupabaseClient,
+  input: { jobId: string; note: RecoveryNote; attempts: StoredAttempt[] } & JobCost,
+): Promise<boolean> {
+  return callRpc(db, 'hold_generation_job', {
+    p_job_id: input.jobId,
+    p_hold: RECOVERY_HOLD,
+    p_recovery: recoveryNote.parse(input.note),
+    p_attempts: input.attempts,
+    p_provider_usage: input.usage ?? null,
+    p_cost_usd: input.costUsd ?? null,
+  }, z.boolean())
+}
