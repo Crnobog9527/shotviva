@@ -121,11 +121,11 @@ it('retries only a still-propagating old head with unchanged PR metadata', () =>
   const old = { head: 'old', base: 'main', title: 'PR' }
   const next = { ...old, head: 'new' }
   const probes = [
-    { replies: [old, next], success: true, calls: 2 },
+    { replies: [...Array(7).fill(old), next], success: true, calls: 8 },
     { replies: [{ ...old, title: 'edited' }, next], success: false, calls: 1 },
     { replies: [{ ...old, base: 'retargeted' }, next], success: false, calls: 1 },
     { replies: [{ ...old, head: 'some-other-push' }, next], success: false, calls: 1 },
-    { replies: [old, old, old, old], success: false, calls: 4 },
+    { replies: Array(8).fill(old), success: false, calls: 8 },
   ]
   for (const probe of probes) {
     write('calls', '0')

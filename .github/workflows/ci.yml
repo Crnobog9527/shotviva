@@ -39,9 +39,20 @@ jobs:
     name: Classify PR edit
     if: github.event_name == 'pull_request' && github.event.action == 'edited'
     runs-on: ubuntu-latest
+    permissions:
+      checks: write
     outputs:
       body_only: ${{ steps.edit.outputs.body_only }}
     steps:
+      - name: Mark CI gate pending for the edited title or base
+        if: github.event.changes.title != null || github.event.changes.base != null
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/check-runs" --silent \
+            -f name='CI gate' -f head_sha="$PR_HEAD" -f status=in_progress \
+            -f details_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - id: edit
         run: |
           value=$(jq -r '(.changes | type == "object" and keys == ["body"])' "$GITHUB_EVENT_PATH")
@@ -659,7 +670,7 @@ jobs:
 
   # T88: commits the schema.sql the db job regenerated to the PR branch, once both required jobs
   # and the gate have finished, and posts their results on the new commit
-  # (scripts/ci/schema-commit.sh). The only job with write access, and it installs and builds
+  # (scripts/ci/schema-commit.sh). The only job with contents write access, and it installs and builds
   # nothing. Runs for same-repo PRs only (the db job prepares a fix for nothing else) and never
   # on top of its own commit.
   schema-sql:
