@@ -30877,6 +30877,10 @@ GRANT SELECT ON TABLE "public"."generation_jobs" TO "authenticated";
 
 
 
+GRANT UPDATE("provider_attempts") ON TABLE "public"."generation_jobs" TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."_org_work_mark_deleted"("p_job" "public"."generation_jobs", "p_actor" "uuid") FROM PUBLIC;
 
 
