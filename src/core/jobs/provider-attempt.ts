@@ -33,6 +33,8 @@ export const ATTEMPT_REASONS = [
   'provider_error',
   // The image arrived but would not decode.
   'unusable_image',
+  // The vendor made the image and returned its link, but every download of it failed.
+  'download_failed',
   // The job's deadline stopped the attempt before any response header arrived.
   'deadline_no_headers',
   // The deadline stopped it while the body was still arriving.
@@ -87,6 +89,16 @@ export type ProviderAttempt = {
   client_request_id?: string
   // The vendor reported a generated image for this attempt (Ark bills those).
   billed?: boolean
+  // Ark's response_format url: the image fetched from its storage after the answer. Tries
+  // (Range-resumed), bytes received, and time from the start of the download (after Ark answered)
+  // to its end: the download alone, not the generation (body_ms is when Ark's answer ended).
+  download_tries?: number
+  download_bytes?: number
+  download_ms?: number
+  // Not reported as billed, but the request reached the vendor and the answer never fully came
+  // back (gateway timeout, cut-off body, deadline, a connection dropped after sending): the
+  // vendor may have made and billed the image. Set when stored; check the vendor's call records.
+  maybe_billed?: boolean
 }
 
 // The deadline stopped an attempt that had no reason yet: which phase it was in.
@@ -131,17 +143,33 @@ const stored = z.object({
   request_id: z.string().max(200).optional(),
   client_request_id: z.string().regex(CLIENT_REQUEST_ID).optional(),
   billed: z.boolean().optional(),
+  download_tries: z.number().int().nonnegative().optional(),
+  download_bytes: z.number().int().nonnegative().optional(),
+  download_ms: z.number().int().nonnegative().optional(),
+  maybe_billed: z.boolean().optional(),
 })
 export type StoredAttempt = z.infer<typeof stored>
 export const storedAttempts = z.array(stored).max(10)
 
-// An attempt still open is closed as stopped by the deadline (the only way one stays open).
+// Codes of a connection that never opened: the request cannot have reached the vendor.
+const NEVER_SENT = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'])
+const UNCERTAIN = new Set<AttemptReason>(['gateway_timeout', 'http_5xx', 'truncated_body', 'empty_body', 'non_json', 'deadline_no_headers', 'deadline_in_body', 'deadline'])
+
+function maybeBilled(attempt: ProviderAttempt): boolean {
+  if (attempt.billed || !attempt.reason) return false
+  if (attempt.reason === 'network') return !NEVER_SENT.has(attempt.network ?? '')
+  return UNCERTAIN.has(attempt.reason)
+}
+
+// An attempt still open is closed as stopped by the deadline (the only way one stays open). The
+// last ten are kept: the end of a long run says how the job ended.
 export function toStored(attempts: readonly ProviderAttempt[], now = Date.now()): StoredAttempt[] {
-  return attempts.slice(0, 10).map((attempt) => {
-    const rest: Omit<ProviderAttempt, 'started_at'> & { started_at?: number } = { ...closeAtDeadline(attempt, now) }
+  return attempts.slice(-10).map((attempt) => {
+    const closed = closeAtDeadline(attempt, now)
+    const rest: Omit<ProviderAttempt, 'started_at'> & { started_at?: number } = { ...closed, ...(maybeBilled(closed) ? { maybe_billed: true } : {}) }
     delete rest.started_at
     const clean = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined))
-    for (const key of ['headers_ms', 'body_ms'] as const) if (typeof clean[key] === 'number') clean[key] = Math.round(clean[key] as number)
+    for (const key of ['headers_ms', 'body_ms', 'download_ms'] as const) if (typeof clean[key] === 'number') clean[key] = Math.round(clean[key] as number)
     const parsed = stored.safeParse(clean)
     return parsed.success ? parsed.data : { n: rest.n, reason: rest.reason ?? 'deadline_no_headers' }
   })
