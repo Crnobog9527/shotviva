@@ -2466,6 +2466,7 @@
     "wechatGuideStep3": "登录同一个账号，完成付款",
     "wechatGuideStep3Handoff": "在浏览器里输入短信验证码，完成付款",
     "wechatGuidePersonal": "链接只限你本人使用，10 分钟内有效，请勿转发。",
+    "wechatGuidePointer": "点击这里选择在浏览器中打开",
     "wechatGuideCopy": "复制链接",
     "wechatGuideCopied": "链接已复制",
     "wechatGuideCopyHint": "也可以复制链接，到手机浏览器粘贴打开。",
