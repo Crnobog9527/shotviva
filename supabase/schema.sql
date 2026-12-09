@@ -5613,6 +5613,7 @@ CREATE TABLE IF NOT EXISTS "public"."generation_jobs" (
     "org_access_ended_at" timestamp with time zone,
     "unlocked_at" timestamp with time zone,
     "unlock_credits" integer,
+    "provider_attempts" "jsonb",
     CONSTRAINT "generation_jobs_check" CHECK ((("status" = 'running'::"text") = ("finished_at" IS NULL))),
     CONSTRAINT "generation_jobs_check1" CHECK ((("status" <> 'succeeded'::"text") OR ("output_key" IS NOT NULL))),
     CONSTRAINT "generation_jobs_cost_usd_nonnegative" CHECK ((("cost_usd" IS NULL) OR ("cost_usd" >= (0)::numeric))),
@@ -5623,6 +5624,7 @@ CREATE TABLE IF NOT EXISTS "public"."generation_jobs" (
     CONSTRAINT "generation_jobs_moderation_reason_check" CHECK (("moderation_reason" = ANY (ARRAY['auto'::"text", 'sexual'::"text", 'violence'::"text", 'hate'::"text", 'minor'::"text", 'privacy'::"text", 'ip'::"text", 'spam'::"text", 'quality'::"text", 'other'::"text"]))),
     CONSTRAINT "generation_jobs_moderation_status_check" CHECK (("moderation_status" = ANY (ARRAY['pending'::"text", 'approved'::"text", 'rejected'::"text"]))),
     CONSTRAINT "generation_jobs_module_check" CHECK (("module" = ANY (ARRAY['image'::"text", 'video'::"text"]))),
+    CONSTRAINT "generation_jobs_provider_attempts_array" CHECK ((("provider_attempts" IS NULL) OR ("jsonb_typeof"("provider_attempts") = 'array'::"text"))),
     CONSTRAINT "generation_jobs_provider_usage_object" CHECK ((("provider_usage" IS NULL) OR ("jsonb_typeof"("provider_usage") = 'object'::"text"))),
     CONSTRAINT "generation_jobs_screen_attempts_check" CHECK (("screen_attempts" >= 0)),
     CONSTRAINT "generation_jobs_source_check" CHECK (("source" = ANY (ARRAY['web'::"text", 'graylum'::"text"]))),
@@ -5655,6 +5657,10 @@ COMMENT ON COLUMN "public"."generation_jobs"."unlocked_at" IS 'When the owner un
 
 
 COMMENT ON COLUMN "public"."generation_jobs"."unlock_credits" IS 'Paid credits the unlock cost (2044): the work''s credits_cost at that time.';
+
+
+
+COMMENT ON COLUMN "public"."generation_jobs"."provider_attempts" IS 'Provider attempts of this job (reason, status, bytes, timings, request ids); see src/core/jobs/provider-attempt.ts.';
 
 
 
