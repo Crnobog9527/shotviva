@@ -3,6 +3,7 @@ import type { NextFetchEvent, NextRequest, NextResponse } from 'next/server'
 
 import { isAffiliateEnabled, requiresAffiliateProgram } from '@/core/affiliate/feature'
 import { notFoundResponse } from '@/core/auth/proxy-gates'
+import { captureHandoffLink } from '@/core/auth/handoff/proxy-link'
 import { recordReferral } from '@/core/affiliate/referral'
 import { analyticsCookiesAllowed, withAnalyticsRegion } from '@/core/analytics/consent'
 import { reportCrawlerHit } from '@/core/analytics/pvuv/crawler'
@@ -39,13 +40,15 @@ const localeRouter = createMiddleware(routing)
 // Pages and APIs never answer through the image CDN (core/storage/image-cdn-guard.ts); then the
 // canonical-host redirect.
 // Then Create's app shell and its navigation preload (ARCHITECTURE §18.3), before any session work
-// or cookie (core/offline/shell-proxy.ts).
+// or cookie (core/offline/shell-proxy.ts). Then the WeChat sign-in hand-off link (?handoff=), straight
+// to the same page with the reference in the fragment, before any session work, cookie or referral
+// (core/auth/handoff/proxy-link.ts).
 function earlyResponse(request: NextRequest) {
   if (viaImageCdn(request.headers)) return notFoundResponse()
   const redirect = canonicalRedirectResponse(request, hosts)
   if (redirect) return redirect
-  const shell = shellProxyAnswer(request, publicEnv.NEXT_PUBLIC_APP_VERSION)
-  return shell ? withHostNoindex(shell, request, hosts.canonicalHost) : null
+  const answer = shellProxyAnswer(request, publicEnv.NEXT_PUBLIC_APP_VERSION) ?? captureHandoffLink(request)
+  return answer ? withHostNoindex(answer, request, hosts.canonicalHost) : null
 }
 
 // /gallery?page= outside 1–20 (T108): a real 404 here, since the page reads the number inside a
