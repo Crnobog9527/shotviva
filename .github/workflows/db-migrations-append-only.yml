@@ -13,8 +13,8 @@ on:
       - 'scripts/check-migrations-append-only.sh'
 
 concurrency:
-  # Edits get their own run so neither a body edit nor a title recheck cancels a head check.
-  group: db-append-only-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && github.run_id || 'head' }}
+  # Only newer title checks supersede title checks. Edits never displace a head check.
+  group: db-append-only-${{ github.event.pull_request.number }}-${{ github.event.action != 'edited' && 'head' || (github.event.changes.title != null && 'title' || 'metadata') }}
   cancel-in-progress: true
 
 permissions:
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   append-only:
-    name: merged migrations unchanged
+    name: merged migrations unchanged${{ github.event.action == 'edited' && (github.event.changes.title != null && ' (title recheck)' || ' (edit ignored)') || '' }}
     # `edited` matters only for the title ([baseline]); a description edit skips the job.
     if: github.event.action != 'edited' || github.event.changes.title != null
     runs-on: ubuntu-latest
