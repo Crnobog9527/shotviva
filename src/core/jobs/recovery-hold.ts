@@ -30,6 +30,9 @@ export const recoveryNote = z.object({
   input_keys: z.array(z.string().min(1)).max(30),
   // A cut-out template keeps its alpha; everything else is stored opaque (job-background).
   keep_alpha: z.boolean(),
+  // The upload the photo page's 原图小图 is made from, written only when the image is recovered
+  // (a refunded job has no photo page, and the stale sweep cannot delete files). Absent: none.
+  preview_key: z.string().min(1).optional(),
   // The tier, ratio and photo size the PNG is made to.
   shape: z.object({
     resolution: z.enum(['1k', '2k', '4k']),

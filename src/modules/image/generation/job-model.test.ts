@@ -75,7 +75,9 @@ describe('job model', () => {
     const back = restore(raw, 2_000)
     expect(back).toHaveLength(1)
     expect(back[0]).not.toHaveProperty('previewUrl')
-    expect(restore(raw, 1_000 + 7 * 60_000)).toEqual([])
+    // A job held for recovery is still running at 13 minutes; past the stale sweep's 15 it is gone.
+    expect(restore(raw, 1_000 + 13 * 60_000)).toHaveLength(1)
+    expect(restore(raw, 1_000 + 16 * 60_000)).toEqual([])
     expect(restore('not json', 0)).toEqual([])
   })
 })

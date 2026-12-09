@@ -74,10 +74,10 @@ export function applyError(job: TrackedJob, body: ErrorBodyLike, now = Date.now(
 
 // What a reload brings back: every unsettled job, and the settled ones a workspace is still
 // showing (`keep`), so a refresh lands on the same developing list or result. A running job
-// older than the function limit died with its function (same 6 minutes as core/jobs
-// RUNNING_STALE_MS); a queued one is dropped after an hour, the photo's moment has passed; a
-// settled one after 30 minutes (it is in Photos anyway).
-const RUNNING_STALE_MS = 6 * 60 * 1000
+// older than the stale sweep's 15 minutes is gone (a job held for recovery stays running up to 13
+// minutes, and the page's poll shows how it ends); a queued one is dropped after an hour, the
+// photo's moment has passed; a settled one after 30 minutes (it is in Photos anyway).
+const RUNNING_STALE_MS = 15 * 60 * 1000
 const QUEUED_STALE_MS = 60 * 60 * 1000
 const SETTLED_KEEP_MS = 30 * 60 * 1000
 

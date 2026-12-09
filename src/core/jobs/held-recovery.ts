@@ -9,7 +9,7 @@ import { callRpc } from '../billing/rpc'
 import { AppError } from '../errors'
 import { logger } from '../logger'
 import { scheduleScreen } from '../moderation'
-import { opaquePng, type ObjectStore } from '../storage'
+import { opaquePng, writeInputPreview, type ObjectStore } from '../storage'
 import { inputPreviewKeyFor, outputKeyFor, protectedCopyKeysFor, workThumbKeysFor } from '../storage/keys'
 import { jobRowSchema, type Job } from './job-schema'
 import { storedAttempts, type StoredAttempt } from './provider-attempt'
@@ -85,6 +85,17 @@ async function quietly(store: ObjectStore, keys: readonly string[]) {
   await Promise.all(keys.map((key) => store.delete(key).catch(() => undefined)))
 }
 
+// The photo page's 原图小图, made now that the job is a work (run-generation skipped it while the
+// job was held). Best effort, as for a live success: a missing preview never fails the delivery.
+async function keepPreview(store: ObjectStore, job: HeldJob, note: RecoveryNote) {
+  if (!note.preview_key) return
+  try {
+    await writeInputPreview(store, { userId: job.userId, jobId: job.id, bytes: await store.get(note.preview_key) })
+  } catch (error) {
+    logger.warn('recovered job preview not written', { jobId: job.id, error: error instanceof Error ? error.message : 'unknown' })
+  }
+}
+
 async function deliver(deps: RecoveryDeps, job: HeldJob, note: RecoveryNote, found: Found, calls: RecoverableCall[]): Promise<RecoveryOutcome> {
   const image = found.image!
   const key = outputKeyFor(job.userId, job.id)
@@ -93,6 +104,7 @@ async function deliver(deps: RecoveryDeps, job: HeldJob, note: RecoveryNote, fou
   try {
     const settled = await confirmJob(deps.db, { jobId: job.id, outputKey: key, keptInputs: kept, ...costOf(job, found.usages, calls) })
     scheduleScreen(settled)
+    await keepPreview(deps.store, job, note)
     return 'recovered'
   } catch (error) {
     if (!endedElsewhere(error)) throw error
@@ -109,7 +121,7 @@ async function refund(deps: RecoveryDeps, job: HeldJob, errorCode: string, usage
     if (!endedElsewhere(error)) throw error
     return 'settled_elsewhere'
   }
-  // Written when the job was held (run-generation keeps it for a success); a failed job has none.
+  // Only jobs held before previews moved to delivery have one here; a failed job has none.
   await quietly(deps.store, [inputPreviewKeyFor(job.userId, job.id)])
   noteGenerationFailure()
   return 'refunded'

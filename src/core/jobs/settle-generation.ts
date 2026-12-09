@@ -161,6 +161,8 @@ export async function storeOutput(store: ObjectStore, job: Job, output: { key: s
 // set by a user's generation only, when the recovery cron is configured.
 export type SettleExtras = {
   decision?: DecisionCost; inputKeys?: string[]; finishOutput?: (bytes: Uint8Array) => Promise<Uint8Array>; recoverable?: boolean
+  // The upload a held job's 原图小图 is made from once it is recovered (run-generation's choice).
+  previewKey?: string
 }
 
 // Who pays and where the result goes: a user's job (credits, generation_jobs, outputs/) or an
@@ -359,7 +361,7 @@ export function settleGeneration(
   job: Job,
   call: Omit<ProviderInput, 'signal'>,
   outputKey: string,
-  { decision, inputKeys = [], finishOutput, recoverable }: SettleExtras = {},
+  { decision, inputKeys = [], finishOutput, recoverable, previewKey }: SettleExtras = {},
 ): Promise<Job> {
   const ledger: SettleLedger<Job> = {
     id: job.id,
@@ -376,7 +378,7 @@ export function settleGeneration(
         .abortSignal(AbortSignal.timeout(3_000))
       if (error) throw new Error(error.message)
     },
-    ...(recoverable && !finishOutput ? { hold: holdFor(deps, job, call, inputKeys) } : {}),
+    ...(recoverable && !finishOutput ? { hold: holdFor(deps, job, call, inputKeys, previewKey) } : {}),
   }
   // A finished public work goes to the content screen right after the response (§9 第 5 条).
   return settleProviderCall(deps, ledger, call, decision).then((settled) => {
@@ -391,11 +393,12 @@ export function settleGeneration(
 }
 
 // A user's job held for recovery: the cron finishes it with what settlement had here.
-function holdFor(deps: SettleDeps, job: Job, call: Omit<ProviderInput, 'signal'>, inputKeys: readonly string[]) {
+function holdFor(deps: SettleDeps, job: Job, call: Omit<ProviderInput, 'signal'>, inputKeys: readonly string[], previewKey?: string) {
   const photo = call.photoCount === 0 ? undefined : call.images[0]
   const note: Omit<RecoveryNote, 'error_code'> = {
     input_keys: [...inputKeys],
     keep_alpha: keepsAlpha(call.params),
+    ...(previewKey ? { preview_key: previewKey } : {}),
     shape: {
       resolution: call.resolution,
       aspect_ratio: call.aspectRatio,

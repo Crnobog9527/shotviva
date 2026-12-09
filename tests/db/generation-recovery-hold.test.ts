@@ -5,8 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { callRpc } from '@/core/billing'
-import { reserveJob } from '@/core/jobs'
+import { listOwnJobs, listOwnRunning, reserveJob } from '@/core/jobs'
 
+import { serviceSupabase } from './supabase-env'
 import { anonClient, connectAdmin, createPricedTemplate, createUser, ledgerOf, profileOf, serviceClient } from './helpers'
 
 // Seedream recovery D (SQL 2072): a held job stays 'running' until exactly one of confirm_job,
@@ -151,6 +152,23 @@ describe('one outcome per held job', () => {
     await expect(confirm(jobId)).rejects.toThrow()
     await refund(jobId)
     expect((await profileOf(db, user)).credits).toBe(10)
+  })
+})
+
+describe('what the user sees while a job is held', () => {
+  it('a held job stays in progress past six minutes; an unheld one of the same age does not', async () => {
+    const user = await createUser(db, { credits: 30 })
+    const heldJob = await running(user, '7 minutes')
+    const dead = await running(user, '7 minutes')
+    left.push(heldJob, dead)
+    await hold(heldJob)
+    const now = new Date()
+    const company = (await listOwnRunning(serviceSupabase(), user, now)).map((job) => job.id)
+    expect(company).toContain(heldJob)
+    expect(company).not.toContain(dead)
+    const personal = (await listOwnJobs(serviceSupabase(), user, now)).running.map((job) => job.id)
+    expect(personal).toContain(heldJob)
+    expect(personal).not.toContain(dead)
   })
 })
 

@@ -44,10 +44,12 @@ export type Job = {
   finishedAt: Date | null
   // When the owner deleted the work (T41); user-facing reads never return such a row.
   deletedAt: Date | null
+  // Seedream recovery D: a running job held while its image is looked up, until then (2072).
+  recoveryUntil?: Date | null
 }
 
 export const JOB_COLUMNS = 'id,user_id,module,template_id,parent_job_id,inputs,provider,source,idempotency_key,' +
-  'status,credit_pool,org_id,unlocked_at,visibility,gallery_excluded,credits_cost,output_key,error_code,created_at,finished_at,deleted_at'
+  'status,credit_pool,org_id,unlocked_at,visibility,gallery_excluded,credits_cost,output_key,error_code,created_at,finished_at,deleted_at,recovery_until'
 
 const toDate = (value: string | null): Date | null => (value === null ? null : new Date(value))
 
@@ -88,6 +90,8 @@ export const jobRowSchema = z
     finished_at: z.string().nullable(),
     // Absent on rows read before T41's migration.
     deleted_at: z.string().nullable().optional(),
+    // Absent on rows read before migration 2072.
+    recovery_until: z.string().nullable().optional(),
   })
   .transform(
     (row): Job => ({
@@ -113,5 +117,6 @@ export const jobRowSchema = z
       createdAt: new Date(row.created_at),
       finishedAt: toDate(row.finished_at),
       deletedAt: toDate(row.deleted_at ?? null),
+      recoveryUntil: toDate(row.recovery_until ?? null),
     }),
   )

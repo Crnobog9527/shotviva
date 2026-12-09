@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { TIER_LIMITS } from '../billing/tier-limits'
-import { RATE_LIMIT, countsAgainst, rateLimitVerdict } from './rate-limit'
+import { RATE_LIMIT, countsAgainst, isShownRunning, rateLimitVerdict } from './rate-limit'
 
 const now = new Date('2026-11-05T12:00:00Z')
 const ago = (ms: number) => new Date(now.getTime() - ms).toISOString()
@@ -56,5 +56,20 @@ describe('countsAgainst', () => {
     expect(countsAgainst(job, { jobId: 'job-2', idempotencyKey: 'call-2' })).toBe(true)
     expect(countsAgainst({ id: 'job-3', idempotency_key: null }, { idempotencyKey: null })).toBe(true)
     expect(countsAgainst(job, {})).toBe(true)
+  })
+})
+
+describe('isShownRunning', () => {
+  const at = (ms: number) => new Date(now.getTime() - ms)
+  it('shows a live job and a held one until its recovery_until, but not a dead one', () => {
+    expect(isShownRunning({ status: 'running', createdAt: at(60_000) }, now)).toBe(true)
+    expect(isShownRunning({ status: 'running', createdAt: at(10 * 60_000), recoveryUntil: new Date(now.getTime() + 60_000) }, now)).toBe(true)
+    expect(isShownRunning({ status: 'running', createdAt: at(10 * 60_000), recoveryUntil: at(1) }, now)).toBe(false)
+    expect(isShownRunning({ status: 'running', createdAt: at(RATE_LIMIT.RUNNING_STALE_MS + 1) }, now)).toBe(false)
+    expect(isShownRunning({ status: 'succeeded', createdAt: at(60_000) }, now)).toBe(false)
+  })
+
+  it('a held job past six minutes no longer counts against the concurrency limit', () => {
+    expect(rateLimitVerdict([{ status: 'running', created_at: ago(RATE_LIMIT.RUNNING_STALE_MS + 1) }], now, limits(1))).toBe('ok')
   })
 })
