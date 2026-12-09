@@ -61,5 +61,6 @@ export function attemptLine(attempt: StoredAttempt): string {
   if (attempt.billed) parts.push('模型已计费')
   else if (attempt.maybe_billed) parts.push('可能已计费（以火山调用记录为准）')
   if (attempt.request_id) parts.push(`请求号 ${attempt.request_id}`)
+  if (attempt.client_request_id) parts.push(`我方请求号 ${attempt.client_request_id}`)
   return parts.join(' · ')
 }

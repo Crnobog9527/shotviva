@@ -14,7 +14,7 @@ import { estimatedRouterCost, jobCostUsd } from './job-cost'
 import { copyKindFor } from '../storage/rules'
 import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
-import { attemptFromError, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
+import { attemptFromError, clientRequestPrefix, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
 import { confirmJob, refundJob, type JobCost } from './settlement'
 import { totalUsage } from './usage-total'
 
@@ -257,7 +257,7 @@ export async function settleProviderCall<T>(
   const context = { provider: deps.provider.id, timeoutMs, ...callShape(call) }
   try {
     const output = await withDeadline(
-      (signal) => generateRetrying(deps.provider, { ...call, signal, noteUsage: (receipt) => { receipts.current = receipt }, noteAttempt: log.note }, plan, receipts),
+      (signal) => generateRetrying(deps.provider, { ...call, clientRequestId: clientRequestPrefix(ledger.id), signal, noteUsage: (receipt) => { receipts.current = receipt }, noteAttempt: log.note }, plan, receipts),
       timeoutMs,
       controller,
     )

@@ -29,6 +29,10 @@ export type ProviderInput = {
   // it works (headers, bytes read, reason), so a deadline that wins mid-call still sees how far it
   // got. Optional: an adapter that does not report gets one record built from its error.
   noteAttempt?(attempt: ProviderAttempt): void
+  // sv-<first 12 of the job id>: the adapter appends -<attempt n> and sends it to the vendor as
+  // X-Client-Request-Id, so the vendor's own call logs (Ark → TLS) can be matched to the job and a
+  // generated image whose answer never reached us can be found again. Ids only, nothing private.
+  clientRequestId?: string
   signal: AbortSignal
 }
 
