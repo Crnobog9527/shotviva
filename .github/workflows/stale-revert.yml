@@ -6,90 +6,31 @@
 name: No silent reverts
 
 on:
-  workflow_call:
-    outputs:
-      title_hash:
-        description: Digest of the stable live title used for this verdict.
-        value: ${{ jobs.stale-revert.outputs.title_hash }}
-      verified_head:
-        description: PR head verified by this guard.
-        value: ${{ jobs.stale-revert.outputs.verified_head }}
-      append:
-        description: Whether the append-only guard is required.
-        value: ${{ jobs.stale-revert.outputs.append }}
-      expand:
-        description: Whether the expand-only guard is required.
-        value: ${{ jobs.stale-revert.outputs.expand }}
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 concurrency:
-  # Head and title changes supersede their own kind. A rerun of an older event cannot cancel either.
-  group: stale-revert-${{ github.event.pull_request.number }}-${{ github.run_attempt > 1 && format('rerun-{0}', github.run_id) || (github.event.action != 'edited' && 'head' || (github.event.changes.title != null && 'title' || 'metadata')) }}
+  group: stale-revert-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
   stale-revert:
     name: no silent reverts of recent main
+    # `edited` matters only for the title ([revert]); a description edit skips the job.
+    if: github.event.action != 'edited' || github.event.changes.title != null
     runs-on: ubuntu-latest
-    outputs:
-      title_hash: ${{ steps.verified.outputs.title_hash }}
-      verified_head: ${{ steps.verified.outputs.verified_head }}
-      append: ${{ steps.paths.outputs.append }}
-      expand: ${{ steps.paths.outputs.expand }}
     steps:
-      # Only main supplies the executable. The branch (including a fork) is fetched as Git objects.
+      # The PR head itself, not the merge ref, with full history so origin/main, the merge
+      # base and the recent commits on main are all available.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: refs/heads/main
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - name: Fetch the exact PR commit
+      - name: Check no changed file is back to an earlier state of main
         env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: git fetch --no-tags origin "$PR_HEAD"
-      - id: paths
-        name: Decide which migration guards apply
-        env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          base=$(git merge-base HEAD "$PR_HEAD")
-          for guard in append expand; do
-            case "$guard" in
-              append) workflow=db-migrations-append-only.yml; script=check-migrations-append-only.sh ;;
-              expand) workflow=db-migrations-expand-only.yml; script=check-migrations-destructive.ts ;;
-            esac
-            if git diff --quiet --no-renames "$base" "$PR_HEAD" -- supabase/migrations ".github/workflows/$workflow" "scripts/$script" .github/workflows/ci.yml .github/workflows/stale-revert.yml; then
-              echo "$guard=false" >> "$GITHUB_OUTPUT"
-            else
-              status=$?
-              [ "$status" -eq 1 ] || exit "$status"
-              echo "$guard=true" >> "$GITHUB_OUTPUT"
-            fi
-          done
-      - id: verified
-        name: Check no changed file is back to an earlier state of main
-        env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PR_BASE: ${{ github.event.pull_request.base.ref }}
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          # A rerun keeps its old event payload. Read the live title before and after the guard.
-          read_pr() { gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '{head:.head.sha,base:.base.ref,title}'; }
-          for attempt in 1 2 3; do
-            before=$(read_pr)
-            title=$(jq -er --arg head "$PR_HEAD" --arg base "$PR_BASE" 'select(.head == $head and .base == $base) | .title | strings | select(length > 0)' <<< "$before")
-            result=0
-            PR_TITLE="$title" scripts/check-stale-revert.sh HEAD "$PR_HEAD" || result=$?
-            after=$(read_pr)
-            if [[ "$after" == "$before" ]]; then
-              echo "title_hash=$(printf %s "$title" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-              if [ "$result" -eq 0 ]; then echo "verified_head=$PR_HEAD" >> "$GITHUB_OUTPUT"; fi
-              exit "$result"
-            fi
-            echo "::notice::PR metadata changed during guard attempt $attempt; checking again."
-          done
-          echo "::error::Could not verify a stable title for the event head."
-          exit 1
+          # Through env, never interpolated into the script: titles are untrusted input.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: scripts/check-stale-revert.sh origin/main HEAD

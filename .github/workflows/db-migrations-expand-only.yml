@@ -23,32 +23,28 @@
 # when the title changes.
 name: DB migrations expand-only
 
+# Also exercise the trusted checkout and PR fetch when this check itself changes.
 on:
-  workflow_call:
-    outputs:
-      title_hash:
-        description: Digest of the stable live title used for this verdict.
-        value: ${{ jobs.expand-only.outputs.title_hash }}
-      verified_head:
-        description: PR head verified by this guard.
-        value: ${{ jobs.expand-only.outputs.verified_head }}
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - 'supabase/migrations/**'
+      - '.github/workflows/db-migrations-expand-only.yml'
+      - 'scripts/check-migrations-destructive.ts'
 
 concurrency:
-  # Head and title changes supersede their own kind. A rerun of an older event cannot cancel either.
-  group: db-expand-only-${{ github.event.pull_request.number }}-${{ github.run_attempt > 1 && format('rerun-{0}', github.run_id) || (github.event.action != 'edited' && 'head' || (github.event.changes.title != null && 'title' || 'metadata')) }}
+  group: db-expand-only-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
   expand-only:
     name: new migrations keep the deployed code working
+    # `edited` matters only for the title ([contract]); a description edit skips the job.
+    if: github.event.action != 'edited' || github.event.changes.title != null
     runs-on: ubuntu-latest
-    outputs:
-      title_hash: ${{ steps.verified.outputs.title_hash }}
-      verified_head: ${{ steps.verified.outputs.verified_head }}
     env:
       PR_HEAD: ${{ github.event.pull_request.head.sha }}
     steps:
@@ -64,28 +60,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-      - id: verified
-        name: Scan added migrations for destructive SQL
+      - name: Scan added migrations for destructive SQL
         env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PR_BASE: ${{ github.event.pull_request.base.ref }}
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          # A rerun keeps its old event payload. Read the live title before and after the guard.
-          read_pr() { gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '{head:.head.sha,base:.base.ref,title}'; }
-          for attempt in 1 2 3; do
-            before=$(read_pr)
-            title=$(jq -er --arg head "$PR_HEAD" --arg base "$PR_BASE" 'select(.head == $head and .base == $base) | .title | strings | select(length > 0)' <<< "$before")
-            result=0
-            PR_TITLE="$title" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-migrations-destructive.ts HEAD "$PR_HEAD" || result=$?
-            after=$(read_pr)
-            if [[ "$after" == "$before" ]]; then
-              echo "title_hash=$(printf %s "$title" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-              if [ "$result" -eq 0 ]; then echo "verified_head=$PR_HEAD" >> "$GITHUB_OUTPUT"; fi
-              exit "$result"
-            fi
-            echo "::notice::PR metadata changed during guard attempt $attempt; checking again."
-          done
-          echo "::error::Could not verify a stable title for the event head."
-          exit 1
+          # Through env, never interpolated into the script: titles are untrusted input.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-migrations-destructive.ts HEAD "$PR_HEAD"

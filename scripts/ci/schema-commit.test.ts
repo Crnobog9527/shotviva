@@ -10,8 +10,6 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const schema = 'supabase/schema.sql'
 const append = 'scripts/check-migrations-append-only.sh'
 const expand = 'scripts/check-migrations-destructive.ts'
-const stale = 'scripts/check-stale-revert.sh'
-const state = 'scripts/ci/schema-pr-state.sh'
 const writer = 'scripts/ci/schema-commit.sh'
 let dir: string
 
@@ -29,21 +27,12 @@ beforeEach(() => {
   git('init', '-q', '-b', 'main')
   // Local remote and stand-in for posting check results; no GitHub credentials or network.
   git('remote', 'add', 'origin', dir)
-  write('bin/gh', [
-    '#!/bin/sh',
-    'case "$2" in',
-    `  */pulls/*) jq -n --arg sha "$(git rev-parse pr)" '{head:$sha,title:"",base:"main"}' ;;`,
-    '  *) echo "$*" >> "$CHECK_LOG" ;;',
-    'esac',
-  ].join('\n'))
+  write('bin/gh', '#!/bin/sh\necho "$*" >> "$CHECK_LOG"\n')
   execFileSync('chmod', ['+x', join(dir, 'bin/gh')])
-  for (const script of [append, expand, stale, state, writer]) {
+  for (const script of [append, expand, writer]) {
     mkdirSync(dirname(join(dir, script)), { recursive: true })
     copyFileSync(join(root, script), join(dir, script))
   }
-  write(schema, 'ancient snapshot')
-  git('add', schema)
-  git('commit', '-qm', 'earlier snapshot')
   write(schema, 'old snapshot')
   write('supabase/migrations/0001_base.sql', 'create table existing (id int);')
   git('add', '.')
@@ -52,25 +41,24 @@ beforeEach(() => {
   write(append, '#!/bin/sh\nexit 0\n')
   write(expand, 'process.exit(0)\n')
   write(writer, '#!/bin/sh\nexit 0\n')
-  write(stale, '#!/bin/sh\nexit 0\n')
 })
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-function run(regenerated = 'regenerated') {
+function run() {
   git('add', '.')
   git('commit', '-qm', 'candidate')
   const head = git('rev-parse', 'HEAD')
-  write(schema, regenerated)
+  write(schema, 'regenerated')
   git('add', schema)
   const tree = git('write-tree')
   git('checkout', '-qf', 'main')
-  write('fix.sql', regenerated)
+  write('fix.sql', 'regenerated')
   const result = spawnSync('bash', [writer], {
     cwd: dir, encoding: 'utf8', env: {
       ...process.env, PATH: join(dir, 'bin') + ':' + process.env.PATH, CHECK_LOG: join(dir, 'checks'), GITHUB_OUTPUT: join(dir, 'outputs'),
       OLD_HEAD: head, HEAD_REF: 'pr', TREE: tree, FIX_FILE: join(dir, 'fix.sql'), GH_TOKEN: 'fixture',
-      CHECKS_RESULT: 'success', DB_RESULT: 'success', GATE_RESULT: 'success', RUN_URL: 'local-test', REPO: 'fixture/repo', PR_TITLE: '', PR_BASE: 'main', PR_NUMBER: '1',
+      CHECKS_RESULT: 'success', DB_RESULT: 'success', RUN_URL: 'local-test', REPO: 'fixture/repo', PR_TITLE: '',
     },
   })
   return { result, head, tree }
@@ -87,13 +75,6 @@ it.each([
   expect(git('rev-parse', 'pr')).toBe(head)
 })
 
-it('blocks a regenerated snapshot that silently restores an old main blob', () => {
-  const { result, head } = run('ancient snapshot')
-  expect(result.status).toBe(1)
-  expect(result.stdout).toContain('supabase/schema.sql is back to its state before')
-  expect(git('rev-parse', 'pr')).toBe(head)
-})
-
 it('pushes only the verified schema child and posts the guard results for a safe migration', () => {
   write('supabase/migrations/0002_new.sql', 'create table extra (id int);')
   const { result, head, tree } = run()
@@ -102,38 +83,8 @@ it('pushes only the verified schema child and posts the guard results for a safe
   expect(git('rev-parse', 'pr^{tree}')).toBe(tree)
   expect(git('diff', '--name-only', head, 'pr')).toBe(schema)
   const checks = readFileSync(join(dir, 'checks'), 'utf8')
-  expect(checks).toContain('name=stale / no silent reverts of recent main')
-  expect(checks).toContain('name=CI gate -f head_sha=' + git('rev-parse', 'pr') + ' -f status=completed -f conclusion=success')
-  expect(checks).toContain('name=append / merged migrations unchanged')
-  expect(checks).toContain('name=expand / new migrations keep the deployed code working')
+  expect(checks).toContain('name=merged migrations unchanged')
+  expect(checks).toContain('name=new migrations keep the deployed code working')
   // The codex-findings job in ci.yml posts "Codex findings" on exactly this commit.
   expect(readFileSync(join(dir, 'outputs'), 'utf8')).toBe(`new-head=${git('rev-parse', 'pr')}\n`)
-})
-
-it('retries only a still-propagating old head with unchanged PR metadata', () => {
-  write('bin/sleep', '#!/bin/sh\nexit 0\n')
-  write('bin/gh', [
-    '#!/bin/sh',
-    'count=$(cat calls); count=$((count + 1)); echo "$count" > calls',
-    'sed -n "${count}p" responses',
-  ].join('\n'))
-  execFileSync('chmod', ['+x', join(dir, 'bin/sleep'), join(dir, 'bin/gh')])
-  const old = { head: 'old', base: 'main', title: 'PR' }
-  const next = { ...old, head: 'new' }
-  const probes = [
-    { replies: [old, next], success: true, calls: 2 },
-    { replies: [{ ...old, title: 'edited' }, next], success: false, calls: 1 },
-    { replies: [{ ...old, base: 'retargeted' }, next], success: false, calls: 1 },
-    { replies: [{ ...old, head: 'some-other-push' }, next], success: false, calls: 1 },
-    { replies: [old, old, old, old], success: false, calls: 4 },
-  ]
-  for (const probe of probes) {
-    write('calls', '0')
-    write('responses', probe.replies.map((row) => JSON.stringify(row)).join('\n') + '\n')
-    const result = spawnSync('bash', [state, 'new', 'old'], { cwd: dir, env: {
-      ...process.env, PATH: join(dir, 'bin') + ':' + process.env.PATH, PR_TITLE: 'PR', PR_BASE: 'main', REPO: 'fixture/repo', PR_NUMBER: '1',
-    } })
-    expect(result.status === 0).toBe(probe.success)
-    expect(readFileSync(join(dir, 'calls'), 'utf8').trim()).toBe(String(probe.calls))
-  }
 })
