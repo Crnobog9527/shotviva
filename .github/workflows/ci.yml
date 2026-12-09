@@ -610,17 +610,81 @@ jobs:
   # had to run passed, and counts a skipped job as passed when it was not needed (Lighthouse with
   # an unchanged fingerprint, everything on a docs-only change). The baseline is advisory: when it
   # fails, Lighthouse runs and decides.
+  #
+  # A body-only edit runs nothing else, but its run is the newest suite on the head, and GitHub
+  # reads the required check from there: with no "CI gate" in it the PR stays blocked ("expected").
+  # So that run's gate is still named "CI gate" and repeats the verdict of the newest real gate on
+  # this head (the head run, a title or base edit, or a carried schema.sql result), after it
+  # completes. It passes only if that gate passed for the PR's current title and base; anything it
+  # cannot match fails closed. A body edit changes no code, title or base, so the verdict holds.
   gate:
-    name: ${{ needs.edit.outputs.body_only == 'true' && 'Ignored PR body edit' || (needs.checks.outputs.metadata == 'superseded' && 'Superseded CI verdict' || 'CI gate') }}
+    name: ${{ needs.edit.outputs.body_only == 'true' && 'CI gate' || (needs.checks.outputs.metadata == 'superseded' && 'Superseded CI verdict' || 'CI gate') }}
     needs: [edit, checks, build, db, lighthouse-base, lighthouse, stale, append, expand]
     permissions:
+      actions: read
       checks: write
       contents: read
       pull-requests: read
-    if: always() && needs.edit.outputs.body_only != 'true'
+    if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Keep this the first step: other gates tell a repeating gate by this step not being skipped.
+      - name: Repeat the head's CI gate verdict for a body-only edit
+        if: needs.edit.outputs.body_only == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          STEP: Repeat the head's CI gate verdict for a body-only edit
+        run: |
+          set -euo pipefail
+          [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad head"; exit 1; }
+          live() {
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+              jq -e --arg head "$PR_HEAD" --arg title "$PR_TITLE" --arg base "$PR_BASE" \
+                '.head.sha == $head and .title == $title and .base.ref == $base' > /dev/null
+          }
+          # A gate is a repeat when its first step (this one) ran; a placeholder from the API is no job.
+          repeats() {
+            local steps
+            steps=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$1" 2>/dev/null) || return 1
+            jq -e --arg step "$STEP" 'any(.steps[]?; .name == $step and .conclusion != "skipped")' <<<"$steps" > /dev/null
+          }
+          prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"
+          deadline=$((SECONDS + 45 * 60))
+          while :; do
+            live || { echo "::error::The PR's head, title or base changed; that event's own run decides"; exit 1; }
+            source=""
+            while read -r id status conclusion url; do
+              repeats "$id" && continue
+              source="$id $status $conclusion $url"
+              break
+            done < <(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD/check-runs?check_name=CI%20gate&filter=all&per_page=100" |
+              jq -r '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.id) | reverse | .[] |
+                "\(.id) \(.status) \(.conclusion) \(.details_url)"')
+            if [[ -n "$source" ]]; then
+              read -r id status conclusion url <<<"$source"
+              run_id=${url#"$prefix"}; run_id=${run_id%%/*}
+              [[ "$url" == "$prefix"* && "$run_id" =~ ^[0-9]+$ ]] || { echo "::error::CI gate $id has no run of this repository"; exit 1; }
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" |
+                jq -e --arg title "$PR_TITLE" --arg base "$PR_BASE" --argjson pr "$PR_NUMBER" '
+                  .path == ".github/workflows/ci.yml" and .event == "pull_request" and .display_title == $title
+                  and any(.pull_requests[]?; .number == $pr and .base.ref == $base)' > /dev/null ||
+                { echo "::error::The newest CI gate ($id) is not from this PR's CI run with its current title and base"; exit 1; }
+              if [[ "$status" == completed ]]; then
+                echo "Repeating CI gate $id ($conclusion) from $url"
+                [[ "$conclusion" == success ]] && live && exit 0
+                echo "::error::The head's CI gate did not pass"; exit 1
+              fi
+            fi
+            (( SECONDS < deadline )) || { echo "::error::No completed CI gate on this head in time"; exit 1; }
+            sleep 20
+          done
+      - if: needs.edit.outputs.body_only != 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: refs/heads/main
           sparse-checkout: scripts/ci
@@ -637,9 +701,10 @@ jobs:
           PAGES: ${{ needs.checks.outputs.pages }}
           BASE_PAGES: ${{ needs.lighthouse-base.outputs.pages }}
           EVENT: ${{ github.event_name }}
+        if: needs.edit.outputs.body_only != 'true'
         run: node scripts/ci/ci-gate.mjs
       - name: Verify all applicable PR guards and the current PR state
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.edit.outputs.body_only != 'true'
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
