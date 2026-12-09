@@ -19,39 +19,59 @@ const answer = z.object({
 
 export type ArkHourlyUsage = Map<number, number>
 
-// "2026-12-09 20:00:00", "20" or 20 → 20.
+const HOUR_PATTERNS = [
+  /[ T](\d{1,2}):\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/, // 2026-12-09 20:00:00, ISO with offset
+  /^\d{8}(\d{2})$/, // 2026120920
+  /^(\d{1,2})(?::00(?::00)?)?$/, // 20, "20", 20:00
+]
+
+// The Beijing hour of a GetInferenceUsage row ("2026-12-09 20:00:00", "2026120920", "20:00", 20).
+// An ISO time with an offset is read in Beijing time. null when it is none of those.
 export function hourOf(value: unknown): number | null {
-  const text = String(value ?? '')
-  const match = /(\d{1,2}):00(?::00)?$/.exec(text) ?? /^(\d{1,2})$/.exec(text)
-  const hour = match ? Number(match[1]) : NaN
-  return Number.isInteger(hour) && hour >= 0 && hour < 24 ? hour : null
+  const text = String(value ?? '').trim()
+  if (/[T ].*(?:Z|[+-]\d{2}:?\d{2})$/.test(text)) {
+    const time = Date.parse(text)
+    return Number.isNaN(time) ? null : new Date(time + 8 * 3_600_000).getUTCHours()
+  }
+  for (const pattern of HOUR_PATTERNS) {
+    const match = pattern.exec(text)
+    if (!match) continue
+    const hour = Number(match[1])
+    return Number.isInteger(hour) && hour >= 0 && hour < 24 ? hour : null
+  }
+  return null
 }
 
-export function hourlyRequests(body: unknown): ArkHourlyUsage {
+// Output tokens by hour. Ark's own numbers include calls that ended in an error (a refusal, a
+// 4xx), and ReqCnt counts those as requests; a call with no image has no output tokens, and an
+// image's are its width × height / 256, so OutputTokens is what was made. Throws when there are
+// rows but none can be read: a changed format must never look like an empty, matching day.
+export function hourlyOutputTokens(body: unknown): ArkHourlyUsage {
   const { Result } = answer.parse(body)
   const names = Result.Fields.map((field) => field.Name)
   const hourAt = names.indexOf('Hour')
-  const countAt = names.indexOf('ReqCnt')
-  if (hourAt < 0 || countAt < 0) throw new Error('GetInferenceUsage answer without Hour/ReqCnt')
+  const tokensAt = names.indexOf('OutputTokens')
+  if (hourAt < 0 || tokensAt < 0) throw new Error('GetInferenceUsage answer without Hour/OutputTokens')
   const hours: ArkHourlyUsage = new Map()
   for (const row of Result.Data) {
     const hour = hourOf(row[hourAt])
-    const count = Number(row[countAt])
-    if (hour === null || !Number.isFinite(count)) continue
-    hours.set(hour, (hours.get(hour) ?? 0) + count)
+    const tokens = Number(row[tokensAt])
+    if (hour === null || !Number.isFinite(tokens)) throw new Error('GetInferenceUsage row not readable (Hour/OutputTokens)')
+    hours.set(hour, (hours.get(hour) ?? 0) + tokens)
   }
   return hours
 }
 
-// Requests Ark billed (BillingStatus normal) for this API key and model on one Beijing day, by hour.
-export async function arkHourlyRequests(
-  args: { credentials: VolcCredentials; apikeyId: string; model?: string; day: string },
+// Output tokens Ark billed (BillingStatus normal: pay-as-you-go) for this API key and our models,
+// on one Beijing day, by hour.
+export async function arkHourlyOutputTokens(
+  args: { credentials: VolcCredentials; apikeyId: string; models: string[]; day: string },
   deps: { fetch: typeof fetch; now: () => Date },
 ): Promise<ArkHourlyUsage> {
   const filters = [
     { Key: 'ApikeyID', Values: [args.apikeyId] },
     { Key: 'BillingStatus', Values: ['normal'] },
-    ...(args.model ? [{ Key: 'ModelName', Values: [args.model] }] : []),
+    ...(args.models.length ? [{ Key: 'ModelName', Values: args.models }] : []),
   ]
   const body = JSON.stringify({ StartTime: args.day, EndTime: args.day, QueryInterval: 'Hour', Filters: filters })
   const query = { Action: 'GetInferenceUsage', Version: '2024-01-01' }
@@ -63,5 +83,5 @@ export async function arkHourlyRequests(
     method: 'POST', headers, body, signal: AbortSignal.timeout(TIMEOUT_MS), cache: 'no-store',
   })
   if (!response.ok) throw new Error(`GetInferenceUsage HTTP ${response.status}`)
-  return hourlyRequests(await response.json())
+  return hourlyOutputTokens(await response.json())
 }

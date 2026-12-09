@@ -174,7 +174,12 @@ export type FeeReconcileIssue = {
   actualCents: number | null
   days: number | null
 }
-export type ArkReconcileAlert = { kind: 'ark_reconcile'; day: string; ark: number; ours: number; gaps: { hour: number; ark: number; ours: number }[] }
+// Seedream recovery E: Ark billed more images than we recorded (ark and extra are image
+// equivalents of its output tokens), or the day could not be read at all (error).
+export type ArkReconcileAlert = { kind: 'ark_reconcile'; day: string } & (
+  | { ark: number; ours: number; extra: number; hours: { hour: number; ark: number; ours: number }[] }
+  | { error: string }
+)
 
 export type PaymentFeeReconcileAlert = { kind: 'payment_fee_reconcile'; fingerprint: string; issues: FeeReconcileIssue[] }
 

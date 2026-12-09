@@ -45,11 +45,14 @@ export function paymentFeeReconcile(alert: PaymentFeeReconcileAlert): { line: st
 
 // Seedream recovery E: the Owner's copy for a day where Ark billed more images than we recorded.
 export function arkReconcile(a: ArkReconcileAlert): { line: string; path: string } {
-  const lost = a.gaps.reduce((n, gap) => n + gap.ark - gap.ours, 0)
-  const hours = a.gaps.slice(0, 6).map((gap) => `${String(gap.hour).padStart(2, '0')} 点 火山 ${gap.ark} / 我们 ${gap.ours}`).join('；')
+  if ('error' in a) {
+    return { line: `【火山出图对账】${a.day} 的火山用量没取到（${a.error}），今天没有对账。请检查对账用的只读密钥和 API Key 资源 ID 是否还有效。`, path: '/admin/jobs' }
+  }
+  const hours = a.hours.slice(0, 6).map((hour) => `${String(hour.hour).padStart(2, '0')} 点 火山约 ${hour.ark} / 我们 ${hour.ours}`).join('；')
   return {
-    line: `【火山出图对账】${a.day} 火山按正式站 Key 计费 ${a.ark} 张，我们的任务只记到 ${a.ours} 张，差 ${lost} 张（${hours}${a.gaps.length > 6 ? ' 等' : ''}）。`
-      + '可能是图生成了但没回到我们手里，请到出图记录按时段查「可能已计费」的任务。',
+    line: `【火山出图对账】${a.day} 火山按正式站 Key 计费约 ${a.ark} 张图，我们的记录只有 ${a.ours} 张，多计费约 ${a.extra} 张`
+      + (hours ? `（${hours}${a.hours.length > 6 ? ' 等' : ''}）` : '') + '。'
+      + '可能是图生成了但没回到我们手里，也可能是同一个 Key 上还有别的调用。请到出图记录按时段查「可能已计费」的任务。',
     path: '/admin/jobs',
   }
 }

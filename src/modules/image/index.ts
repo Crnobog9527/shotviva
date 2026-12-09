@@ -1,6 +1,6 @@
 // Image module entry. The provider is server-only; the workspace pieces are client code
 // and are only bundled for the browser when a client component imports them.
-export { arkLookUp, createOpenAIImageProvider, IMAGE_ADAPTERS, imageProvider, outputSize, OUTPUT_SIZES } from './provider'
+export { arkImageTokens, arkLookUp, createOpenAIImageProvider, IMAGE_ADAPTERS, imageProvider, outputSize, OUTPUT_SIZES } from './provider'
 export { CREDITS_FLOOR } from './credits-floor'
 // Photo editing (T30), server only like the provider.
 export { editBodySchema, editScopeClassifier, identityJudge, runEdit, toEditRequest, type ClassifierAnswer, type EditDeps, type ScopeClassifier } from './edit'
