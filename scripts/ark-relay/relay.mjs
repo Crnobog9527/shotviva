@@ -67,16 +67,39 @@ const safe = (value, pattern) => (typeof value === 'string' && pattern.test(valu
 
 // One JSON line per call on stdout (veFaaS delivers stdout to TLS once its log switch is on).
 // Ids, statuses, sizes and timings only: never the secret, the Ark key, the prompt or an image.
-function callLog(arkPath, req) {
+// Written once, when both sides are done: the caller's connection closed and Ark's call settled.
+// A caller that gives up first (Shotviva's deadline while Ark is still generating) does not end
+// the call: Ark goes on and bills, so the line waits for Ark's status and request id and says
+// when the caller left (caller_closed_ms, outcome client_closed).
+function callLog(arkPath, req, log) {
   const started = Date.now()
+  const at = () => Date.now() - started
   const line = {
     msg: 'ark call', path: arkPath, client_id: safe(req.headers['x-client-request-id'], CLIENT_ID),
     outcome: 'pending', connect_retries: 0,
   }
+  const state = { closed: false, settled: false, written: false }
+  const write = () => {
+    if (state.written) return
+    state.written = true
+    log(JSON.stringify({ ...line, total_ms: at() }))
+  }
   return {
     line,
-    at: () => Date.now() - started,
-    write: (log) => log(JSON.stringify({ ...line, total_ms: Date.now() - started })),
+    at,
+    // res 'close': finished says whether the whole answer was sent.
+    closed(finished) {
+      state.closed = true
+      if (!state.settled) line.caller_closed_ms = at()
+      else if (!finished && line.outcome === 'ok') line.outcome = 'client_closed'
+      if (state.settled) write()
+    },
+    // The call's outcome is known (Ark answered, failed, or the request was refused).
+    settle(outcome) {
+      state.settled = true
+      line.outcome = state.closed && outcome === 'ok' ? 'client_closed' : outcome
+      if (state.closed) write()
+    },
   }
 }
 
@@ -114,18 +137,13 @@ export function createRelay({ secret, origin = ARK_ORIGIN, fetchImpl = fetch, re
   return async function handle(req, res) {
     const arkPath = routeFor(req.method ?? '', req.url ?? '/', secret)
     if (!arkPath) return reply(res, 404, 'RelayNotFound')
-    const call = callLog(arkPath, req)
-    // The line is written once the caller's side closes: 'client_closed' when Shotviva gave up
-    // (its deadline) before the answer was fully sent.
-    res.on('close', () => {
-      if (!res.writableFinished && call.line.outcome === 'ok') call.line.outcome = 'client_closed'
-      call.write(log)
-    })
+    const call = callLog(arkPath, req, log)
+    res.on('close', () => call.closed(res.writableFinished))
     let body
     try {
       body = req.method === 'POST' ? await readBody(req) : undefined
     } catch (error) {
-      call.line.outcome = 'bad_request'
+      call.settle('bad_request')
       return reply(res, error?.code === 'RelayBodyTooLarge' ? 413 : 400, error?.code ?? 'RelayBadRequest')
     }
     call.line.request_bytes = body?.length ?? 0
@@ -136,9 +154,9 @@ export function createRelay({ secret, origin = ARK_ORIGIN, fetchImpl = fetch, re
     try {
       upstream = await upstreamCall(fetchImpl, `${origin}/api/v3/${arkPath}`, { method: req.method, headers, body, signal: AbortSignal.timeout(timeoutMs) }, retryDelayMs, call)
     } catch (error) {
-      const code = errorCode(error)
-      call.line.outcome = code === 'TimeoutError' ? 'upstream_timeout' : 'upstream_failed'
+      const code = safe(errorCode(error), SAFE_ID) ?? 'unknown'
       call.line.code = code
+      call.settle(code === 'TimeoutError' ? 'upstream_timeout' : 'upstream_failed')
       return code === 'TimeoutError' ? reply(res, 504, 'RelayTimeout') : reply(res, 502, `RelayUpstream_${code}`)
     }
     const out = forwarded(upstream, call)
@@ -148,13 +166,13 @@ export function createRelay({ secret, origin = ARK_ORIGIN, fetchImpl = fetch, re
     } catch (error) {
       // Ark answered but its body broke off: the image may exist and be billed. Logged with Ark's
       // request id and the client id so it can be found in Ark's call logs.
-      call.line.outcome = 'upstream_body_failed'
-      call.line.code = errorCode(error)
+      call.line.code = safe(errorCode(error), SAFE_ID) ?? 'unknown'
+      call.settle('upstream_body_failed')
       return reply(res, 502, `RelayUpstreamBody_${call.line.code}`)
     }
     call.line.response_bytes = payload.length
     call.line.upstream_body_ms = call.at()
-    call.line.outcome = 'ok'
+    call.settle('ok')
     out['content-length'] = String(payload.length)
     res.writeHead(upstream.status, out)
     res.end(payload)

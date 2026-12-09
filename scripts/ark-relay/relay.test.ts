@@ -167,6 +167,33 @@ describe('relay call log', () => {
     expect(broken.lines[0]).toMatchObject({ outcome: 'upstream_body_failed', code: 'UND_ERR_SOCKET', ark_request_id: 'ark-req-2', status: 200 })
   })
 
+  it('waits for Ark when the caller gives up first: one line with Ark’s status and request id', async () => {
+    let answer: (response: Response) => void = () => {}
+    let upstreamSignal: AbortSignal | undefined
+    const fetchImpl = vi.fn((_url: string, init: RequestInit) => {
+      upstreamSignal = init.signal ?? undefined
+      return new Promise<Response>((resolve) => { answer = resolve })
+    })
+    const { base, lines } = await startLogged(fetchImpl as unknown as typeof fetch)
+    const caller = new AbortController()
+    const sent = fetch(`${base}/${SECRET}/api/v3/images/generations`, {
+      method: 'POST', body: '{}', headers: { 'x-client-request-id': 'sv-3f2504e04f89-1' }, signal: caller.signal,
+    }).catch(() => null)
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalled())
+    caller.abort()
+    await sent
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // Nothing yet: Ark is still generating, and its call is left running (it bills either way).
+    expect(lines).toEqual([])
+    expect(upstreamSignal?.aborted).toBe(false)
+    answer(new Response('{"data":[]}', { status: 200, headers: { 'x-request-id': 'ark-req-9' } }))
+    await vi.waitFor(() => expect(lines).toHaveLength(1))
+    expect(lines[0]).toMatchObject({
+      outcome: 'client_closed', status: 200, ark_request_id: 'ark-req-9', client_id: 'sv-3f2504e04f89-1',
+      caller_closed_ms: expect.any(Number), upstream_headers_ms: expect.any(Number),
+    })
+  })
+
   it('logs the connect retry', async () => {
     const fetchImpl = vi.fn().mockRejectedValueOnce(connectError('UND_ERR_CONNECT_TIMEOUT')).mockResolvedValueOnce(new Response('{}', { status: 200 }))
     const { base, lines, settled } = await startLogged(fetchImpl as unknown as typeof fetch)
