@@ -31,7 +31,7 @@ describe('provider attempts are kept with the job (2026-12-09)', () => {
     await expect(run()).rejects.toMatchObject({ code: 'GENERATION_FAILED', refunded: true })
     expect(fail).toHaveBeenCalledTimes(1)
     expect(fail).toHaveBeenCalledWith('PROVIDER_FAILED', expect.anything())
-    expect(noteAttempts).toHaveBeenCalledWith([{ n: 1, reason: 'truncated_body', network: 'UND_ERR_SOCKET', status: 200, bytes: 33, content_length: 9_000_000 }])
+    expect(noteAttempts).toHaveBeenCalledWith([{ n: 1, reason: 'truncated_body', network: 'UND_ERR_SOCKET', status: 200, bytes: 33, content_length: 9_000_000, maybe_billed: true }])
     expect(fail.mock.invocationCallOrder[0]!).toBeLessThan(noteAttempts.mock.invocationCallOrder[0]!)
   })
 
@@ -102,6 +102,21 @@ describe('attempts beyond a provider failure (control review)', () => {
 })
 
 describe('stored attempts', () => {
+  it('keeps the last ten and marks the ones the vendor may have billed', () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ n: i + 1, started_at: 0, reason: 'http_5xx' as const }))
+    expect(toStored(many).map((attempt) => attempt.n)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    const marks = toStored([
+      { n: 1, started_at: 0, reason: 'network', network: 'UND_ERR_CONNECT_TIMEOUT' },
+      { n: 2, started_at: 0, reason: 'network', network: 'ECONNRESET' },
+      { n: 3, started_at: 0, reason: 'gateway_timeout' },
+      { n: 4, started_at: 0, reason: 'content_rejected' },
+      { n: 5, started_at: 0, reason: 'truncated_body', billed: true },
+      { n: 6, started_at: 0, reason: 'http_5xx', status: 502 },
+      { n: 7, started_at: 0, reason: 'http_4xx', status: 400 },
+    ]).map((attempt) => attempt.maybe_billed ?? false)
+    expect(marks).toEqual([false, true, true, false, false, true, false])
+  })
+
   it('closes open attempts by phase and drops what does not validate', () => {
     expect(closeAtDeadline({ n: 1, started_at: 0 }, 50)).toMatchObject({ reason: 'deadline_no_headers' })
     expect(closeAtDeadline({ n: 1, started_at: 0, headers_ms: 10 }, 50)).toMatchObject({ reason: 'deadline_in_body', body_ms: 50 })
