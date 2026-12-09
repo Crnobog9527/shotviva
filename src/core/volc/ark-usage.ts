@@ -14,6 +14,9 @@ const answer = z.object({
   Result: z.object({
     Fields: z.array(z.object({ Name: z.string() })),
     Data: z.array(z.array(z.unknown())),
+    // The doc lists no paging parameters; DataCount is the row count. A mismatch would mean rows
+    // we did not get, which must not read as a smaller day.
+    DataCount: z.number().int().nonnegative().optional(),
   }),
 })
 
@@ -52,6 +55,7 @@ export function hourlyOutputTokens(body: unknown): ArkHourlyUsage {
   const hourAt = names.indexOf('Hour')
   const tokensAt = names.indexOf('OutputTokens')
   if (hourAt < 0 || tokensAt < 0) throw new Error('GetInferenceUsage answer without Hour/OutputTokens')
+  if (Result.DataCount !== undefined && Result.DataCount !== Result.Data.length) throw new Error('GetInferenceUsage answer is partial (DataCount)')
   const hours: ArkHourlyUsage = new Map()
   for (const row of Result.Data) {
     const hour = hourOf(row[hourAt])

@@ -179,6 +179,7 @@ export type FeeReconcileIssue = {
 export type ArkReconcileAlert = { kind: 'ark_reconcile'; day: string } & (
   | { ark: number; ours: number; extra: number; hours: { hour: number; ark: number; ours: number }[] }
   | { error: string }
+  | { mismatch: { ark: number; ours: number } }
 )
 
 export type PaymentFeeReconcileAlert = { kind: 'payment_fee_reconcile'; fingerprint: string; issues: FeeReconcileIssue[] }

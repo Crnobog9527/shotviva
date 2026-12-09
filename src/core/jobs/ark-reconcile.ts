@@ -16,6 +16,10 @@ const PAGE = 1_000
 // A difference under this many images, or under this share of the day, is not reported.
 export const TOLERANCE_IMAGES = 1.5
 export const TOLERANCE_SHARE = 0.03
+// Ark far below us means the query matched the wrong thing (API key id, model name, billing mode),
+// not that Ark billed less: from this many of our images, Ark at under this share of ours.
+export const MISMATCH_MIN_IMAGES = 3
+export const MISMATCH_SHARE = 0.5
 
 // Tokens of one image at a job's tier and ratio, as Ark sizes it.
 export type ImageTokens = (resolution: string, aspectRatio: string) => number
@@ -88,7 +92,7 @@ export function hintHours(ark: ArkHourlyUsage, ours: ArkHourlyUsage, perImage: n
 
 // The day in images (tokens over one image's tokens), and whether Ark is ahead by more than the
 // tolerance.
-export function compareDay(day: string, ark: ArkHourlyUsage, ours: OurDay, fallbackImageTokens: number): { result: ArkReconcileResult; over: boolean } {
+export function compareDay(day: string, ark: ArkHourlyUsage, ours: OurDay, fallbackImageTokens: number): { result: ArkReconcileResult; over: boolean; mismatched: boolean } {
   const ourTokens = sum(ours.tokens)
   const perImage = ours.images > 0 ? ourTokens / ours.images : fallbackImageTokens
   const gap = sum(ark) - ourTokens
@@ -97,10 +101,16 @@ export function compareDay(day: string, ark: ArkHourlyUsage, ours: OurDay, fallb
   return {
     result: { day, ark: round1(sum(ark) / perImage), ours: ours.images, extra, hours: over ? hintHours(ark, ours.tokens, perImage) : [] },
     over,
+    // Without this an empty answer (filters matching nothing) would read as "all good" forever.
+    mismatched: ours.images >= MISMATCH_MIN_IMAGES && sum(ark) < MISMATCH_SHARE * ourTokens,
   }
 }
 
-export type ArkReconcileAlertInput = { kind: 'ark_reconcile'; day: string } & ({ ark: number; ours: number; extra: number; hours: ReconcileHour[] } | { error: string })
+export type ArkReconcileAlertInput = { kind: 'ark_reconcile'; day: string } & (
+  | { ark: number; ours: number; extra: number; hours: ReconcileHour[] }
+  | { error: string }
+  | { mismatch: { ark: number; ours: number } }
+)
 
 export type ArkReconcileDeps = {
   db: SupabaseClient
@@ -111,20 +121,24 @@ export type ArkReconcileDeps = {
   now: () => Date
 }
 
+const message = (error: unknown) => (error instanceof Error ? error.message.slice(0, 120) : 'unknown')
+
 export async function runArkReconcile(deps: ArkReconcileDeps): Promise<ArkReconcileSummary> {
   if (!deps.arkUsage) return { skipped: 'not_configured' }
   const { day, from, to } = previousBeijingDay(deps.now())
   let ark: ArkHourlyUsage
+  let ours: OurDay
   try {
     ark = await deps.arkUsage(day)
+    ours = await ourDay(deps.db, { from, to }, deps.imageTokens)
   } catch (error) {
-    // A broken key or a changed answer must not fail silently (Vercel does not retry a cron):
-    // one message a day, with the status or parse message only.
-    await deps.alert({ kind: 'ark_reconcile', day, error: error instanceof Error ? error.message.slice(0, 120) : 'unknown' })
+    // A broken key, a changed answer or our own read failing must not fail silently (Vercel does
+    // not retry a cron): one message a day, with the status or parse message only.
+    await deps.alert({ kind: 'ark_reconcile', day, error: message(error) })
     throw error
   }
-  const ours = await ourDay(deps.db, { from, to }, deps.imageTokens)
-  const { result, over } = compareDay(day, ark, ours, deps.imageTokens('2k', '1:1'))
-  if (over) await deps.alert({ kind: 'ark_reconcile', ...result })
+  const { result, over, mismatched } = compareDay(day, ark, ours, deps.imageTokens('2k', '1:1'))
+  if (mismatched) await deps.alert({ kind: 'ark_reconcile', day, mismatch: { ark: result.ark, ours: result.ours } })
+  else if (over) await deps.alert({ kind: 'ark_reconcile', ...result })
   return result
 }
