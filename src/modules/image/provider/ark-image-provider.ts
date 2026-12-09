@@ -29,8 +29,9 @@ export type ArkImageConfig = {
   listPrice?: ArkPrice | null
   fetch?: typeof fetch
   baseUrl?: string
-  // Waits between image download tries; tests pass zeros.
+  // Waits between image download tries and the idle limit of one try; tests pass small values.
   downloadWaitsMs?: readonly number[]
+  downloadIdleMs?: number
 }
 
 // Keys template_prompts.model_params may set. Seedream 5.5 accepts transparent output as PNG.
@@ -302,7 +303,7 @@ function parse(response: Response, read: { text: string } | { broken: string }, 
 async function bytesOf(entry: { url?: string; b64_json?: string }, config: ArkImageConfig, input: ProviderInput, usage: ProviderUsage | null, attempt: ProviderAttempt) {
   if (!entry.url) return { bytes: entry.b64_json!, base64: true }
   try {
-    return { bytes: await downloadImage(entry.url, config.fetch ?? fetch, input.signal, attempt, config.downloadWaitsMs), base64: false }
+    return { bytes: await downloadImage(entry.url, config.fetch ?? fetch, input.signal, attempt, { waits: config.downloadWaitsMs, idleMs: config.downloadIdleMs }), base64: false }
   } catch (error) {
     const failed = error instanceof ProviderError ? error : new ProviderError('failed', 'ark image download failed')
     // The deadline stopped the download: the image was still on its way.

@@ -121,3 +121,30 @@ describe('which failures are worth one more try', () => {
     await expect(createArkImageProvider({ ...config, fetch: reset }, []).generate(input())).rejects.toMatchObject({ transient: true })
   })
 })
+
+describe('a download that stalls is dropped and resumed (control review)', () => {
+  it('resumes with Range after a body that stops sending bytes', async () => {
+    const image = Buffer.from(await png(), 'base64')
+    const half = Math.floor(image.length / 2)
+    // Half the image, then the connection stays open and sends nothing more.
+    const stall = () => new Response(new ReadableStream<Uint8Array>({ start(stream) { stream.enqueue(image.subarray(0, half)) } }),
+      { headers: { 'content-length': String(image.length) } })
+    const rest = () => new Response(image.subarray(half), { status: 206, headers: { 'content-range': `bytes ${half}-${image.length - 1}/${image.length}` } })
+    const { fetcher, calls } = router([stall, rest])
+    const attempts: ProviderAttempt[] = []
+    const result = await createArkImageProvider({ ...config, fetch: fetcher, downloadWaitsMs: [0, 0, 0], downloadIdleMs: 30 }, [])
+      .generate(input({ noteAttempt: (attempt) => attempts.push(attempt) }))
+    expect(result.contentType).toBe('image/png')
+    expect(calls.map((call) => call.range)).toEqual([undefined, `bytes=${half}-`])
+    expect(attempts[0]).toMatchObject({ reason: 'ok', download_tries: 2, download_bytes: image.length })
+  })
+
+  it('drops a try whose headers never come', async () => {
+    const image = Buffer.from(await png(), 'base64')
+    const { fetcher, calls } = router([() => new Promise<Response>(() => {}), () => new Response(image)])
+    const result = await createArkImageProvider({ ...config, fetch: fetcher, downloadWaitsMs: [0, 0, 0], downloadIdleMs: 30 }, [])
+      .generate(input())
+    expect(result.contentType).toBe('image/png')
+    expect(calls).toHaveLength(2)
+  })
+})

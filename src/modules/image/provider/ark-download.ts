@@ -55,21 +55,59 @@ function accept(response: Response, progress: Progress) {
   progress.total = totalOf(response, progress.have) ?? progress.total
 }
 
-// One GET, appended to what earlier tries received. Returns when the body ended; throws when it broke.
-async function fetchPart(url: URL, progress: Progress, fetcher: typeof fetch, signal: AbortSignal, attempt: ProviderAttempt) {
-  const headers: Record<string, string> = progress.have > 0 ? { Range: `bytes=${progress.have}-` } : {}
-  const response = await fetcher(url, { headers, signal, redirect: 'error', cache: 'no-store' })
-  accept(response, progress)
-  if (!response.body) return
-  const reader = response.body.getReader()
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) return
-    progress.chunks.push(value)
-    progress.have += value.byteLength
-    attempt.download_bytes = progress.have
-    if (progress.have > MAX_BYTES) throw Object.assign(new Error('image too large'), { status: 413 })
+// A part that delivers no byte for this long is dropped and resumed with Range (control review of
+// #1105): on 2026-12-09 the 240 s timeouts looked like a cross-border connection that stays open
+// but stops delivering bytes.
+export const DOWNLOAD_IDLE_MS = 20_000
+
+const stalled = () => Object.assign(new Error('no bytes within the idle limit'), { name: 'Stalled' })
+
+// Rejects with the signal's reason once it aborts; never resolves otherwise.
+function onAbort(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    if (signal.aborted) return reject(signal.reason)
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  })
+}
+
+// One GET, appended to what earlier tries received. Returns when the body ended; throws when it
+// broke, or stalled for idleMs (headers or body), or the job's deadline came.
+async function fetchPart(url: URL, progress: Progress, fetcher: typeof fetch, signal: AbortSignal, attempt: ProviderAttempt, idleMs: number) {
+  const idle = new AbortController()
+  let timer = setTimeout(() => idle.abort(stalled()), idleMs)
+  const poke = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => idle.abort(stalled()), idleMs)
   }
+  const either = AbortSignal.any([signal, idle.signal])
+  const aborted = onAbort(either)
+  aborted.catch(() => undefined)
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  try {
+    const headers: Record<string, string> = progress.have > 0 ? { Range: `bytes=${progress.have}-` } : {}
+    const response = await Promise.race([fetcher(url, { headers, signal: either, redirect: 'error', cache: 'no-store' }), aborted])
+    accept(response, progress)
+    if (!response.body) return
+    reader = response.body.getReader()
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), aborted])
+      if (done) return
+      poke()
+      progress.chunks.push(value)
+      progress.have += value.byteLength
+      attempt.download_bytes = progress.have
+      if (progress.have > MAX_BYTES) throw Object.assign(new Error('image too large'), { status: 413 })
+    }
+  } finally {
+    clearTimeout(timer)
+    if (either.aborted) reader?.cancel().catch(() => undefined)
+  }
+}
+
+// One try; true when the whole image is in.
+async function fetchedWhole(url: URL, progress: Progress, fetcher: typeof fetch, signal: AbortSignal, attempt: ProviderAttempt, idleMs: number) {
+  await fetchPart(url, progress, fetcher, signal, attempt, idleMs)
+  return progress.total === null || progress.have === progress.total
 }
 
 const stopped = () => new ProviderError('timeout', 'ark image download stopped at deadline')
@@ -88,7 +126,8 @@ function triedAndFailed(error: unknown, signal: AbortSignal): string {
 // The image bytes, or a ProviderError: 'timeout' when the deadline stopped it, else a transient
 // 'failed' once every try is spent.
 export async function downloadImage(
-  raw: string, fetcher: typeof fetch, signal: AbortSignal, attempt: ProviderAttempt, waits: readonly number[] = DOWNLOAD_RETRY_WAITS_MS,
+  raw: string, fetcher: typeof fetch, signal: AbortSignal, attempt: ProviderAttempt,
+  { waits = DOWNLOAD_RETRY_WAITS_MS, idleMs = DOWNLOAD_IDLE_MS }: { waits?: readonly number[]; idleMs?: number } = {},
 ): Promise<Uint8Array> {
   const url = allowedImageUrl(raw)
   if (!url) throw new ProviderError('failed', 'ark image link not on an allowed host')
@@ -97,8 +136,7 @@ export async function downloadImage(
   for (let tries = 1; tries <= DOWNLOAD_TRIES; tries++) {
     attempt.download_tries = tries
     try {
-      await fetchPart(url, progress, fetcher, signal, attempt)
-      if (progress.total === null || progress.have === progress.total) return Buffer.concat(progress.chunks)
+      if (await fetchedWhole(url, progress, fetcher, signal, attempt, idleMs)) return Buffer.concat(progress.chunks)
       last = 'short'
     } catch (error) {
       last = triedAndFailed(error, signal)

@@ -58,6 +58,7 @@ export function attemptLine(attempt: StoredAttempt): string {
   if (attempt.download_tries) parts.push(`下载 ${attempt.download_tries} 次 ${bytes(attempt.download_bytes)} 用时 ${seconds(attempt.download_ms)}`)
   if (attempt.error_code) parts.push(`错误码 ${attempt.error_code}`)
   if (attempt.billed) parts.push('模型已计费')
+  else if (attempt.maybe_billed) parts.push('可能已计费（以火山调用记录为准）')
   if (attempt.request_id) parts.push(`请求号 ${attempt.request_id}`)
   return parts.join(' · ')
 }
