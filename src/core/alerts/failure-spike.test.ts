@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { isSpike, readFailureStats, spikeAlert } from './failure-spike'
+import { failureMix, isSpike, readFailureStats, spikeAlert } from './failure-spike'
 
 describe('failure spike rule: ≥ 5 failed and ≥ 30% in the last 60 minutes', () => {
   it('needs both the count and the rate', () => {
@@ -37,5 +37,24 @@ describe('failure spike rule: ≥ 5 failed and ≥ 30% in the last 60 minutes', 
 
   it('builds the alert', () => {
     expect(spikeAlert({ failed: 6, total: 10 })).toEqual({ kind: 'generation_spike', failed: 6, total: 10, windowMinutes: 60 })
+  })
+})
+
+describe('failure mix: the most common reason and line (2026-12-09)', () => {
+  const line = '542260e3-299a-4b3d-b1fd-52f6bac1ff3e/doubao-seedream-5-5-261028'
+  it('takes the last attempt reason, falling back to error_code, and the most common provider', () => {
+    const mix = failureMix([
+      { provider: line, error_code: 'PROVIDER_FAILED', provider_attempts: [{ n: 1, reason: 'truncated_body', network: 'UND_ERR_SOCKET' }] },
+      { provider: line, error_code: 'PROVIDER_TIMEOUT', provider_attempts: [{ n: 1, reason: 'network', network: 'ECONNRESET' }, { n: 2, reason: 'deadline_in_body' }] },
+      { provider: line, error_code: 'PROVIDER_FAILED', provider_attempts: [{ n: 1, reason: 'deadline_in_body' }] },
+      { provider: 'other/gpt', error_code: 'PROVIDER_TIMEOUT', provider_attempts: null },
+    ])
+    expect(mix).toEqual({ reason: 'deadline_in_body', reasonCount: 2, provider: line, providerCount: 3 })
+    expect(failureMix([])).toBeNull()
+  })
+
+  it('names network failures with their code', () => {
+    expect(failureMix([{ provider: null, error_code: 'PROVIDER_FAILED', provider_attempts: [{ n: 1, reason: 'network', network: 'ECONNRESET' }] }]))
+      .toMatchObject({ reason: 'network_ECONNRESET', provider: null })
   })
 })

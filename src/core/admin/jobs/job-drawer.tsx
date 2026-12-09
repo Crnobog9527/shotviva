@@ -91,6 +91,14 @@ export function JobDrawer({ job, actions, unitCost, onClose }: Props) {
             {job.errorCode ? (
               <Row label={COPY.fields.error}>
                 <span className="font-mono text-xs text-destructive">{job.errorCode}</span>
+                {job.failureReason ? <span className="mt-1 block text-destructive">{job.failureReason}</span> : null}
+              </Row>
+            ) : null}
+            {job.attemptLines.length ? (
+              <Row label={COPY.fields.attempts}>
+                <ul className="space-y-1 text-xs text-muted-foreground">
+                  {job.attemptLines.map((line, index) => <li key={index}>{line}</li>)}
+                </ul>
               </Row>
             ) : null}
             <Row label={COPY.fields.compensation}>

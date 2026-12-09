@@ -1,3 +1,4 @@
+import type { ProviderAttempt } from './provider-attempt'
 import type { ProviderUsage } from './provider-usage'
 import type { Resolution } from '../templates/output-options'
 import type { TemplateQuality } from '../templates/pricing'
@@ -24,6 +25,10 @@ export type ProviderInput = {
   params: Record<string, unknown>
   // Preserve billing evidence when the generation deadline wins before the adapter returns.
   noteUsage?(usage: ProviderUsage): void
+  // Each try at the vendor, noted when it starts; the adapter keeps filling the same record while
+  // it works (headers, bytes read, reason), so a deadline that wins mid-call still sees how far it
+  // got. Optional: an adapter that does not report gets one record built from its error.
+  noteAttempt?(attempt: ProviderAttempt): void
   signal: AbortSignal
 }
 
