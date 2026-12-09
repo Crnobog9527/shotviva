@@ -49,6 +49,7 @@ describe('reading GetInferenceUsage (seedream recovery E)', () => {
     expect(() => hourlyOutputTokens({ Result: { Fields: fields, Data: [['2026-12-09 at 8pm', 4096]] } })).toThrow('not readable')
     expect(() => hourlyOutputTokens({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ReqCnt' }], Data: [] } })).toThrow('without Hour/OutputTokens')
     expect([...hourlyOutputTokens({ Result: { Fields: fields, Data: [] } })]).toEqual([])
+    expect(() => hourlyOutputTokens({ Result: { Fields: fields, Data: [['20', 4096]], DataCount: 30 } })).toThrow('partial')
   })
 })
 
@@ -64,7 +65,7 @@ describe('comparing the day', () => {
     const midnight = compareDay('2026-12-09', new Map([[0, T], [9, 40 * T]]), { tokens: new Map([[9, 40 * T]]), images: 40 }, T)
     expect(midnight.over).toBe(false)
     const lost = compareDay('2026-12-09', new Map([[9, 40 * T], [20, 7 * T]]), { tokens: new Map([[9, 40 * T], [20, 4 * T]]), images: 44 }, T)
-    expect(lost).toEqual({ over: true, result: { day: '2026-12-09', ark: 47, ours: 44, extra: 3, hours: [{ hour: 20, ark: 7, ours: 4 }] } })
+    expect(lost).toEqual({ over: true, mismatched: false, result: { day: '2026-12-09', ark: 47, ours: 44, extra: 3, hours: [{ hour: 20, ark: 7, ours: 4 }] } })
   })
 })
 
@@ -94,5 +95,26 @@ describe('runArkReconcile', () => {
     const alert = vi.fn(async () => {})
     await expect(runArkReconcile({ db: db({}).client, arkUsage: async () => { throw new Error('GetInferenceUsage HTTP 401') }, imageTokens, alert, now: NOW })).rejects.toThrow('401')
     expect(alert).toHaveBeenCalledWith({ kind: 'ark_reconcile', day: '2026-12-09', error: 'GetInferenceUsage HTTP 401' })
+  })
+
+  it('Ark far below us means the filters matched nothing: a mismatch alert, not "all good"', async () => {
+    const alert = vi.fn(async () => {})
+    const rows = [row('2026-12-09T12:10:00Z'), row('2026-12-09T12:20:00Z'), row('2026-12-09T12:30:00Z')]
+    await runArkReconcile({ db: db({ generation_jobs: rows }).client, arkUsage: async () => new Map(), imageTokens, alert, now: NOW })
+    expect(alert).toHaveBeenCalledWith({ kind: 'ark_reconcile', day: '2026-12-09', mismatch: { ark: 0, ours: 3 } })
+    alert.mockClear()
+    await runArkReconcile({ db: db({ generation_jobs: rows }).client, arkUsage: async () => new Map([[20, T]]), imageTokens, alert, now: NOW })
+    expect(alert).toHaveBeenCalledWith(expect.objectContaining({ mismatch: { ark: 1, ours: 3 } }))
+    alert.mockClear()
+    // Two of ours and nothing at Ark: too few to call it a mismatch.
+    await runArkReconcile({ db: db({ generation_jobs: rows.slice(0, 2) }).client, arkUsage: async () => new Map(), imageTokens, alert, now: NOW })
+    expect(alert).not.toHaveBeenCalled()
+  })
+
+  it('alerts once when our own read fails too', async () => {
+    const alert = vi.fn(async () => {})
+    const broken = { from: () => { throw new Error('database unavailable') } } as never
+    await expect(runArkReconcile({ db: broken, arkUsage: async () => new Map(), imageTokens, alert, now: NOW })).rejects.toThrow('database')
+    expect(alert).toHaveBeenCalledWith({ kind: 'ark_reconcile', day: '2026-12-09', error: 'database unavailable' })
   })
 })

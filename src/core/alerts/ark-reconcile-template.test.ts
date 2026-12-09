@@ -17,4 +17,10 @@ describe('ark_reconcile alert', () => {
     expect(arkReconcile(alert).line).toContain('2026-12-09 的火山用量没取到（GetInferenceUsage HTTP 401）')
     expect(alertPolicy(alert).key).toBe('ark_reconcile:2026-12-09')
   })
+
+  it('says the filters did not match when Ark is far below us', () => {
+    const alert = { kind: 'ark_reconcile' as const, day: '2026-12-09', mismatch: { ark: 0, ours: 12 } }
+    expect(arkReconcile(alert).line).toContain('对账条件没对上')
+    expect(alertPolicy(alert).key).toBe('ark_reconcile:2026-12-09')
+  })
 })
