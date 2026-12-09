@@ -85,11 +85,15 @@ export class ProviderError extends Error {
   readonly kind: ProviderFailureKind
   // Usage the provider reported on a call that still failed (it is billed all the same).
   readonly usage: ProviderUsage | null
+  // A passing fault (a cut-off answer, a gateway or vendor 5xx, a dropped connection): settlement
+  // may try the call once more within the deadline. Never set for refusals or 4xx input errors.
+  readonly transient: boolean
 
-  constructor(kind: ProviderFailureKind, message: string, options?: { cause?: unknown; usage?: ProviderUsage | null }) {
+  constructor(kind: ProviderFailureKind, message: string, options?: { cause?: unknown; usage?: ProviderUsage | null; transient?: boolean }) {
     super(message, options)
     this.name = 'ProviderError'
     this.kind = kind
     this.usage = options?.usage ?? null
+    this.transient = options?.transient ?? false
   }
 }

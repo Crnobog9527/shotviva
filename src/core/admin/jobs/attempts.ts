@@ -16,6 +16,7 @@ export const REASON_LABELS: Record<AttemptReason, string> = {
   http_5xx: '模型或中转出错（5xx）',
   provider_error: '模型返回了错误码',
   unusable_image: '收到的图无法解码',
+  download_failed: '图已生成但下载失败',
   deadline_no_headers: '等到时限模型还没开始回传',
   deadline_in_body: '等到时限图还没传完',
   deadline: '超过时限',
@@ -41,16 +42,23 @@ export function reasonLabel(attempt: Pick<StoredAttempt, 'reason' | 'network'>):
 }
 
 // 「第 1 次 · HTTP 200 · 首包 92.1s · 传完 140.3s · 收到 3.1MB / 8.2MB · 已计费 · 请求号 …」
-export function attemptLine(attempt: StoredAttempt): string {
-  const parts = [`第 ${attempt.n} 次`, reasonLabel(attempt)]
+function transferParts(attempt: StoredAttempt): string[] {
+  const parts: string[] = []
   if (attempt.status !== undefined) parts.push(`HTTP ${attempt.status}`)
   if (attempt.headers_ms !== undefined) parts.push(`首包 ${seconds(attempt.headers_ms)}`)
   if (attempt.body_ms !== undefined) parts.push(`结束 ${seconds(attempt.body_ms)}`)
   if (attempt.bytes !== undefined || attempt.content_length !== undefined) {
     parts.push(`收到 ${bytes(attempt.bytes)}${attempt.content_length !== undefined ? ` / ${bytes(attempt.content_length)}` : ''}`)
   }
+  return parts
+}
+
+export function attemptLine(attempt: StoredAttempt): string {
+  const parts = [`第 ${attempt.n} 次`, reasonLabel(attempt), ...transferParts(attempt)]
+  if (attempt.download_tries) parts.push(`下载 ${attempt.download_tries} 次 ${bytes(attempt.download_bytes)} 用时 ${seconds(attempt.download_ms)}`)
   if (attempt.error_code) parts.push(`错误码 ${attempt.error_code}`)
   if (attempt.billed) parts.push('模型已计费')
+  else if (attempt.maybe_billed) parts.push('可能已计费（以火山调用记录为准）')
   if (attempt.request_id) parts.push(`请求号 ${attempt.request_id}`)
   return parts.join(' · ')
 }

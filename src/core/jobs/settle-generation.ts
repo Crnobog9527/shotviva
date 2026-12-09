@@ -16,6 +16,7 @@ import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
 import { attemptFromError, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
 import { confirmJob, refundJob, type JobCost } from './settlement'
+import { totalUsage } from './usage-total'
 
 // Vercel stops the function at maxDuration (300s). The provider gets less than that so a
 // timeout still leaves time to refund; a killed function would strand the reservation.
@@ -38,14 +39,41 @@ const abortableWait = (ms: number, signal: AbortSignal) => new Promise<void>((re
   }, { once: true })
 })
 
-async function generateRetrying(provider: GenerationProvider, input: ProviderInput, waits: readonly number[]): Promise<ProviderOutput> {
-  for (let attempt = 0; ; attempt++) {
+// One more try after a passing fault (ProviderError.transient: an answer cut off on its way back,
+// a gateway or vendor 5xx, a dropped connection), only while this much of the deadline is left: a
+// Seedream 2K image takes 60–150 s, so a try that cannot finish would only add cost. Never for a
+// refusal or a 4xx. The user is charged once (the reservation) and refunded once (settlement's
+// single fail call) whatever the number of tries (seedream-failures 2026-12-09).
+export const TRANSIENT_RETRY = { tries: 1, minLeftMs: 100_000, jitterMs: [1_000, 3_000] } as const
+
+type RetryPlan = { rateLimitWaits: readonly number[]; transientTries: number; minLeftMs: number; jitter: () => number; deadlineAt: number }
+
+// Each try's usage: a billed try that failed and was retried is kept so the job's cost counts it.
+type Receipts = { current: ProviderUsage | null; earlier: ProviderUsage[] }
+
+function retryReason(error: unknown, plan: RetryPlan, used: { rate: number; transient: number }): 'rate' | 'transient' | null {
+  if (!(error instanceof ProviderError)) return null
+  if (error.kind === 'rate_limited' && used.rate < plan.rateLimitWaits.length) return 'rate'
+  if (error.transient && used.transient < plan.transientTries && plan.deadlineAt - Date.now() >= plan.minLeftMs) return 'transient'
+  return null
+}
+
+async function generateRetrying(provider: GenerationProvider, input: ProviderInput, plan: RetryPlan, receipts: Receipts): Promise<ProviderOutput> {
+  const used = { rate: 0, transient: 0 }
+  for (;;) {
+    receipts.current = null
     try {
       return await provider.generate(input)
     } catch (error) {
-      const wait = waits[attempt]
-      if (!(error instanceof ProviderError && error.kind === 'rate_limited') || wait === undefined) throw error
-      logger.warn('generation.provider.rate_limited', { provider: provider.id, attempt: attempt + 1 })
+      const retry = retryReason(error, plan, used)
+      if (!retry) throw error
+      const spent = (error as ProviderError).usage ?? receipts.current
+      if (spent) receipts.earlier.push(spent)
+      const wait = retry === 'rate' ? plan.rateLimitWaits[used.rate]! : plan.jitter()
+      used[retry]++
+      logger.warn(retry === 'rate' ? 'generation.provider.rate_limited' : 'generation.provider.retry', {
+        provider: provider.id, attempt: used.rate + used.transient, ...(retry === 'transient' ? { error } : {}),
+      })
       await abortableWait(wait, input.signal)
     }
   }
@@ -58,6 +86,8 @@ export type SettleDeps = {
   providerTimeoutMs?: number
   // Tests pass [] or short waits; default RATE_LIMIT_RETRY_WAITS_MS.
   rateLimitRetryWaitsMs?: readonly number[]
+  // Tests override the transient retry; default TRANSIENT_RETRY.
+  transientRetry?: { tries: number; minLeftMs: number; jitterMs: readonly [number, number] }
 }
 
 // Races the call against a timer as well as aborting it, so an adapter that ignores the
@@ -221,15 +251,17 @@ export async function settleProviderCall<T>(
   const log = attemptLog()
   const controller = new AbortController()
   const timeoutMs = deps.providerTimeoutMs ?? PROVIDER_TIMEOUT_MS
+  const receipts: Receipts = { current: null, earlier: [] }
+  const plan = retryPlan(deps, log.startedAt + timeoutMs)
   // The Vercel log line carries the region; this says what was asked and of whom.
   const context = { provider: deps.provider.id, timeoutMs, ...callShape(call) }
   try {
     const output = await withDeadline(
-      (signal) => generateRetrying(deps.provider, { ...call, signal, noteUsage: receipt => { usage = receipt }, noteAttempt: log.note }, deps.rateLimitRetryWaitsMs ?? RATE_LIMIT_RETRY_WAITS_MS),
+      (signal) => generateRetrying(deps.provider, { ...call, signal, noteUsage: (receipt) => { receipts.current = receipt }, noteAttempt: log.note }, plan, receipts),
       timeoutMs,
       controller,
     )
-    usage = await verifiedUsage(deps.provider, output.usage ?? null)
+    usage = totalUsage(receipts.earlier, await verifiedUsage(deps.provider, output.usage ?? null))
     const tried = log.stored()
     // Where the time went on a success (headers = the vendor generating, body = the transfer back).
     if (tried.length) logger.info('generation provider attempts', { jobId: ledger.id, ...context, attempts: tried })
@@ -240,12 +272,27 @@ export async function settleProviderCall<T>(
     noteAttemptsLater(ledger, tried)
     return settled
   } catch (error) {
-    if (stage === 'provider') usage = await verifiedUsage(deps.provider, error instanceof ProviderError ? error.usage ?? usage : usage)
+    if (stage === 'provider') {
+      const last = await verifiedUsage(deps.provider, error instanceof ProviderError ? error.usage ?? receipts.current : receipts.current)
+      usage = totalUsage(receipts.earlier, last)
+    }
     // Also after the provider answered (store_output / confirm): the image was made and then lost,
     // which is exactly what the attempts are for.
     const tried = stage === 'provider' ? log.failed(error, controller.signal.aborted) : log.stored()
     throw await settleFailure({ deps, ledger, stage, error, cost: costOf(deps.provider, usage, decision), tried,
       context: { ...context, elapsedMs: Date.now() - log.startedAt } })
+  }
+}
+
+function retryPlan(deps: SettleDeps, deadlineAt: number): RetryPlan {
+  const transient = deps.transientRetry ?? TRANSIENT_RETRY
+  const [low, high] = transient.jitterMs
+  return {
+    rateLimitWaits: deps.rateLimitRetryWaitsMs ?? RATE_LIMIT_RETRY_WAITS_MS,
+    transientTries: transient.tries,
+    minLeftMs: transient.minLeftMs,
+    jitter: () => low + Math.random() * (high - low),
+    deadlineAt,
   }
 }
 
