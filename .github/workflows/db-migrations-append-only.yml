@@ -21,6 +21,9 @@ permissions:
 jobs:
   append-only:
     name: merged migrations unchanged
+    concurrency:
+      group: guard-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     outputs:
       verified_head: ${{ steps.verified.outputs.verified_head }}
@@ -42,3 +45,7 @@ jobs:
         run: |
           scripts/check-migrations-append-only.sh HEAD "$PR_HEAD"
           echo "verified_head=$PR_HEAD" >> "$GITHUB_OUTPUT"
+      - name: Hold verified job for the cancellation probe
+        run: |
+          sleep 480
+          exit 1
