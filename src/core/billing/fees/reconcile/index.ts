@@ -9,7 +9,7 @@ import { callRpc } from '../../rpc'
 import { recordBatches, writeShares } from './batches-run'
 import { lookStripe, STRIPE_WINDOW_DAYS } from './stripe'
 import {
-  ageDays, codeOf, HOUR, isFinal, scopeOf, unreconciledIssue, viewSchema, type Issue, type Look, type PaymentView, type ReconcileDeps, type ReconcileSummary,
+  ageDays, codeOf, detailOf, HOUR, isFinal, scopeOf, unreconciledIssue, viewSchema, type Issue, type Look, type PaymentView, type ReconcileDeps, type ReconcileSummary,
 } from './view'
 import { lookWaffo, WAFFO_WINDOW_DAYS } from './waffo'
 
@@ -57,7 +57,7 @@ async function look(deps: ReconcileDeps, summary: ReconcileSummary, view: Paymen
     return result.error ? failedLook(deps, view, result.error, result.issues) : result
   } catch (error) {
     summary.failed += 1
-    logger.warn('payment fees not reconciled', { channel: view.channel, payment_row: view.payment_id, error: codeOf(error) })
+    logger.warn('payment fees not reconciled', { channel: view.channel, payment_row: view.payment_id, error: codeOf(error), detail: detailOf(error) })
     return failedLook(deps, view, codeOf(error), [])
   }
 }
