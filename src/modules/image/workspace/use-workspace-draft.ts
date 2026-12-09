@@ -10,6 +10,7 @@ import type { AgainStart } from '../again/again-start'
 import { allowsNoPhoto, isSlotTemplate, slotsOfTemplate, type CatalogueTemplate } from '../catalogue/catalogue-template'
 import { photoNameFor, preflightBatch, preflightCells, withPreflight, type PreflightError } from '../batch/preflight'
 import { enqueueJobs, setWorkspaceJobs, type StartInput } from '../generation/job-store'
+import { runningCount } from '../generation/job-model'
 import { useJobs } from '../generation/use-jobs'
 import { slotStartInput, startInputs, withPool } from './batch-request'
 import { rememberTemplate } from './pending-template'
@@ -249,13 +250,7 @@ function useAgainOpensForm(templateId: string, jobId: string | undefined) {
   }, [templateId, jobId])
 }
 
-// Running photos for the concurrency check: the server's list at render plus this tab's own.
-// A job this tab saw settle may still be in the server's (older) list, so it is taken out.
+// Running photos for the concurrency check (runningCount: held jobs take no slot).
 function useRunningCount(serverIds: string[]): number {
-  const ids = new Set(serverIds)
-  for (const job of useJobs()) {
-    if (job.status === 'running') ids.add(job.id)
-    else ids.delete(job.id)
-  }
-  return ids.size
+  return runningCount(serverIds, useJobs())
 }

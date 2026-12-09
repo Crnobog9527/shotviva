@@ -72,4 +72,13 @@ describe('isShownRunning', () => {
   it('a held job past six minutes no longer counts against the concurrency limit', () => {
     expect(rateLimitVerdict([{ status: 'running', created_at: ago(RATE_LIMIT.RUNNING_STALE_MS + 1) }], now, limits(1))).toBe('ok')
   })
+
+  it('a held job never takes a concurrency slot, even before six minutes; it still counts per window', () => {
+    const until = (ms: number) => new Date(now.getTime() + ms).toISOString()
+    const held = [{ status: 'running', created_at: ago(60_000), recovery_until: until(60_000) }]
+    expect(rateLimitVerdict(held, now, limits(1, 20))).toBe('ok')
+    expect(rateLimitVerdict(held, now, limits(1, 1))).toBe('too_many_recent')
+    // Once the hold has passed, a young row counts again.
+    expect(rateLimitVerdict([{ ...held[0], recovery_until: ago(1) }], now, limits(1))).toBe('too_many_running')
+  })
 })

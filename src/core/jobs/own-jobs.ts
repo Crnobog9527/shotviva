@@ -210,8 +210,8 @@ export async function listOwnRunning(client: SupabaseClient, userId: string, now
   return data.map((row) => jobRowSchema.parse(row))
 }
 
-// Deliberately the 6-minute cut, not isShownRunning: a job held for recovery (D) makes no
-// provider call, so it does not take a concurrency slot even while Photos shows it in progress.
+// Same rule as isLiveRunning, not isShownRunning: a job held for recovery (D) makes no provider
+// call, so it does not take a concurrency slot even while Photos shows it in progress.
 // The ids of the user's photos in flight, for the concurrency check of the creation dialog on
 // Create (T38): ids and times only, the running rows younger than the function limit. Served
 // by generation_jobs_user_id_created_at_idx (user_id, created_at desc).
@@ -224,6 +224,7 @@ export async function listRunningJobIds(client: SupabaseClient, userId: string, 
     .eq('status', 'running')
     .is('deleted_at', null).is('org_access_ended_at', null)
     .gt('created_at', since)
+    .or(`recovery_until.is.null,recovery_until.lte.${now.toISOString()}`)
     .order('created_at', { ascending: false })
     .limit(RUNNING_LIMIT)
   if (error) throw new AppError('INTERNAL', `listRunningJobIds failed: ${error.message}`)

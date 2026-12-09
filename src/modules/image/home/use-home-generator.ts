@@ -8,6 +8,7 @@ import type { OutputAspect, Resolution } from '@/core/templates/output-options'
 
 import { allowsNoPhoto, type CatalogueTemplate } from '../catalogue/catalogue-template'
 import { enqueueJobs, setWorkspaceJobs } from '../generation/job-store'
+import { runningCount } from '../generation/job-model'
 import { useJobs } from '../generation/use-jobs'
 import { rememberTemplate } from '../workspace/pending-template'
 import { useWarmRoute } from '../workspace/use-warm-route'
@@ -26,15 +27,9 @@ type Args = {
   find(id: string): Promise<CatalogueTemplate | null>
 }
 
-// Running photos for the concurrency check: the server's list at render plus this tab's own
-// (the workspace counts the same way).
+// Running photos for the concurrency check (the workspace counts the same way).
 function useRunning(serverIds: readonly string[]): number {
-  const ids = new Set(serverIds)
-  for (const job of useJobs()) {
-    if (job.status === 'running') ids.add(job.id)
-    else ids.delete(job.id)
-  }
-  return ids.size
+  return runningCount(serverIds, useJobs())
 }
 
 type Restore = { signedIn: boolean; apply(draft: HomeDraft): Promise<boolean>; pick(file: File): void }

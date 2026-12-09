@@ -61,6 +61,21 @@ export type TrackedJob = {
 // Held: running, no provider call, not counted against the concurrency (scheduler).
 export const isHeld = (job: TrackedJob, now: number) => job.status === 'running' && (job.heldUntil ?? 0) > now
 
+// Photos in flight for the concurrency check on Create: the server's list at render plus this
+// tab's own. A job this tab saw settle, or saw held for recovery, may still be in the server's
+// (older) list, so it is taken out: a held job makes no provider call and takes no slot, the same
+// rule as the scheduler and the server's isLiveRunning. No clock needed: a hold is set at
+// settlement and runs at least to minute 8, so once it ends the job is past the 6-minute cut and
+// not live either way.
+export function runningCount(serverIds: readonly string[], jobs: readonly TrackedJob[]): number {
+  const ids = new Set(serverIds)
+  for (const job of jobs) {
+    if (job.status === 'running' && job.heldUntil == null) ids.add(job.id)
+    else ids.delete(job.id)
+  }
+  return ids.size
+}
+
 // A running answer only says whether the server holds it.
 function heldFrom(job: TrackedJob, view: JobView): TrackedJob {
   const until = view.recovery_until ? Date.parse(view.recovery_until) : NaN
