@@ -3,17 +3,16 @@
 # with `[baseline]` in the PR title; `edited` reruns the check when the title changes.
 name: DB migrations append-only
 
-# Also exercise the trusted checkout and PR fetch when this check itself changes.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-    paths:
-      - 'supabase/migrations/**'
-      - '.github/workflows/db-migrations-append-only.yml'
-      - 'scripts/check-migrations-append-only.sh'
+  workflow_call:
+    outputs:
+      verified_head:
+        description: PR head verified by this guard.
+        value: ${{ jobs.append-only.outputs.verified_head }}
 
 concurrency:
-  group: db-append-only-${{ github.event.pull_request.number }}
+  # Edits get their own run so neither a body edit nor a title recheck cancels a head check.
+  group: db-append-only-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && github.run_id || 'head' }}
   cancel-in-progress: true
 
 permissions:
@@ -22,9 +21,9 @@ permissions:
 jobs:
   append-only:
     name: merged migrations unchanged
-    # `edited` matters only for the title ([baseline]); a description edit skips the job.
-    if: github.event.action != 'edited' || github.event.changes.title != null
     runs-on: ubuntu-latest
+    outputs:
+      verified_head: ${{ steps.verified.outputs.verified_head }}
     env:
       PR_HEAD: ${{ github.event.pull_request.head.sha }}
     steps:
@@ -35,8 +34,11 @@ jobs:
           fetch-depth: 0
       - name: Fetch the exact PR commit, including for forks
         run: git fetch --no-tags origin "$PR_HEAD"
-      - name: Check migrations on main are untouched
+      - id: verified
+        name: Check migrations on main are untouched
         env:
           # Through env, never interpolated into the script: titles are untrusted input.
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: scripts/check-migrations-append-only.sh HEAD "$PR_HEAD"
+        run: |
+          scripts/check-migrations-append-only.sh HEAD "$PR_HEAD"
+          echo "verified_head=$PR_HEAD" >> "$GITHUB_OUTPUT"

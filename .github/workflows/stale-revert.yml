@@ -6,11 +6,21 @@
 name: No silent reverts
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
+  workflow_call:
+    outputs:
+      verified_head:
+        description: PR head verified by this guard.
+        value: ${{ jobs.stale-revert.outputs.verified_head }}
+      append:
+        description: Whether the append-only guard is required.
+        value: ${{ jobs.stale-revert.outputs.append }}
+      expand:
+        description: Whether the expand-only guard is required.
+        value: ${{ jobs.stale-revert.outputs.expand }}
 
 concurrency:
-  group: stale-revert-${{ github.event.pull_request.number }}
+  # Edits get their own run so neither a body edit nor a title recheck cancels a head check.
+  group: stale-revert-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && github.run_id || 'head' }}
   cancel-in-progress: true
 
 permissions:
@@ -19,18 +29,45 @@ permissions:
 jobs:
   stale-revert:
     name: no silent reverts of recent main
-    # `edited` matters only for the title ([revert]); a description edit skips the job.
-    if: github.event.action != 'edited' || github.event.changes.title != null
     runs-on: ubuntu-latest
+    outputs:
+      verified_head: ${{ steps.verified.outputs.verified_head }}
+      append: ${{ steps.paths.outputs.append }}
+      expand: ${{ steps.paths.outputs.expand }}
     steps:
-      # The PR head itself, not the merge ref, with full history so origin/main, the merge
-      # base and the recent commits on main are all available.
+      # Only main supplies the executable. The branch (including a fork) is fetched as Git objects.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: refs/heads/main
           fetch-depth: 0
-      - name: Check no changed file is back to an earlier state of main
+      - name: Fetch the exact PR commit
         env:
-          # Through env, never interpolated into the script: titles are untrusted input.
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: git fetch --no-tags origin "$PR_HEAD"
+      - id: paths
+        name: Decide which migration guards apply
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base=$(git merge-base HEAD "$PR_HEAD")
+          for guard in append expand; do
+            case "$guard" in
+              append) workflow=db-migrations-append-only.yml; script=check-migrations-append-only.sh ;;
+              expand) workflow=db-migrations-expand-only.yml; script=check-migrations-destructive.ts ;;
+            esac
+            if git diff --quiet --no-renames "$base" "$PR_HEAD" -- supabase/migrations ".github/workflows/$workflow" "scripts/$script" .github/workflows/ci.yml .github/workflows/stale-revert.yml; then
+              echo "$guard=false" >> "$GITHUB_OUTPUT"
+            else
+              status=$?
+              [ "$status" -eq 1 ] || exit "$status"
+              echo "$guard=true" >> "$GITHUB_OUTPUT"
+            fi
+          done
+      - id: verified
+        name: Check no changed file is back to an earlier state of main
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: scripts/check-stale-revert.sh origin/main HEAD
+        run: |
+          scripts/check-stale-revert.sh HEAD "$PR_HEAD"
+          echo "verified_head=$PR_HEAD" >> "$GITHUB_OUTPUT"
