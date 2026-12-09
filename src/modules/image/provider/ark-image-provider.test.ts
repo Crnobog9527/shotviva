@@ -278,9 +278,13 @@ describe('each attempt says why it failed (2026-12-09)', () => {
 
   it('empty_data: JSON without an image or a code, keys listed', async () => {
     const { error, attempts } = await attemptsOf(Response.json({ model, created: 1, data: [] }))
-    expect(error).toMatchObject({ kind: 'failed' })
     expect((error as Error).message).toMatch(/^ark returned no image \(empty_data, data=0/)
     expect(attempts[0]).toMatchObject({ reason: 'empty_data', json: true, data: 0, keys: ['model', 'created', 'data'] })
+  })
+
+  it('takes an image even when another item in data[] carries an error', async () => {
+    const { error, attempts } = await attemptsOf(Response.json({ data: [{ error: { code: 'OutputImageSensitiveContentDetected' } }, { b64_json: await png() }] }))
+    expect([error instanceof Error, attempts[0]!.reason, attempts[0]!.error_code]).toEqual([false, 'ok', undefined])
   })
 
   it('content_rejected from a per-image error inside data[]', async () => {

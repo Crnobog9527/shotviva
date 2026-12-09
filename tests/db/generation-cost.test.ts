@@ -121,11 +121,12 @@ describe('settlement records usage and cost (T33)', () => {
     const failure = (await runGeneration(deps, request).catch((e: unknown) => e)) as GenerationFailure
     expect(failure).toBeInstanceOf(GenerationFailure)
     expect(await costRow(failure.jobId)).toEqual({ status: 'failed', provider_usage: USAGE, cost_usd: COST })
-    // The refund is still one refund_job call; after it, best effort and outside the money path,
-    // the provider attempts are written for the admin (generation_jobs.provider_attempts, 2068).
-    expect(afterReserve(log)).toEqual(['rpc:refund_job', 'from:generation_jobs', 'rpc:release_generation_slot'])
+    // The refund is still one refund_job call. The provider attempts are a side write after the
+    // response (after(); here, outside a request, it runs on its own), allowed by the column grant
+    // of 2069 (generation_jobs.provider_attempts, 2068).
+    expect(afterReserve(log).filter((entry) => entry !== 'from:generation_jobs')).toEqual(['rpc:refund_job', 'rpc:release_generation_slot'])
     expect((await profileOf(db, userId)).credits).toBe(3)
-    expect(await attemptsOf(failure.jobId)).toEqual([expect.objectContaining({ n: 1, reason: 'provider_error' })])
+    await expect.poll(() => attemptsOf(failure.jobId)).toEqual([expect.objectContaining({ n: 1, reason: 'provider_error' })])
   })
 
   it('keeps the usage when the image came back but could not be stored', async () => {
