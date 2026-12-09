@@ -8,7 +8,15 @@ export const MAX_ZOOM = 4
 export type Centre = { x: number; y: number }
 export type Rect = { left: number; top: number; width: number; height: number }
 
-export const clampZoom = (zoom: number) => Math.min(MAX_ZOOM, Math.max(1, Number.isFinite(zoom) ? zoom : 1))
+// The cut-out's short side never drops below this: a tiny crop gives the model too few pixels
+// to read the food from.
+export const MIN_CROP_EDGE = 512
+
+export const clampZoom = (zoom: number, max = MAX_ZOOM) => Math.min(Math.max(1, max), Math.max(1, Number.isFinite(zoom) ? zoom : 1))
+
+// The most a photo of width × height may be zoomed: up to MAX_ZOOM, as long as the frame's short
+// side stays at least MIN_CROP_EDGE pixels. A photo already that small cannot be zoomed (1).
+export const maxZoomFor = (width: number, height: number) => Math.min(MAX_ZOOM, Math.max(1, Math.min(width, height) / MIN_CROP_EDGE))
 
 // The frame may not leave the photo: at zoom z it covers 1/z of each side.
 export function clampCentre(centre: Centre, zoom: number): Centre {

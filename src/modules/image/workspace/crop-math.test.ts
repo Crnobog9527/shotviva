@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clampCentre, cropRect, isWholePhoto, panCentre, photoPlacement } from './crop-math'
+import { clampCentre, clampZoom, cropRect, isWholePhoto, maxZoomFor, panCentre, photoPlacement } from './crop-math'
 
 describe('crop math', () => {
   it('zoom 1 is the whole photo', () => {
@@ -32,5 +32,13 @@ describe('crop math', () => {
   it('places the photo so the centre sits mid-frame', () => {
     expect(photoPlacement(1, { x: 0.5, y: 0.5 })).toEqual({ size: 100, left: 0, top: 0 })
     expect(photoPlacement(2, { x: 0.75, y: 0.25 })).toEqual({ size: 200, left: -100, top: 0 })
+  })
+
+  it('keeps the cut-out at least 512 px on its short side', () => {
+    expect(maxZoomFor(1080, 1440)).toBeCloseTo(1080 / 512)
+    expect(maxZoomFor(4000, 3000)).toBe(4)
+    expect(maxZoomFor(400, 300)).toBe(1)
+    const max = maxZoomFor(1080, 1440)
+    expect(cropRect(1080, 1440, clampZoom(4, max), { x: 0.5, y: 0.5 }).width).toBeGreaterThanOrEqual(512)
   })
 })
