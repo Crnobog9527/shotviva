@@ -128,6 +128,13 @@ export function codeOf(error: unknown): string {
   return error instanceof Error ? error.name : 'error'
 }
 
+// Why a look failed, for the warn log only: our own fixed message (never a provider's text, which
+// could echo buyer data) or the error's name. codeOf alone is just `INTERNAL` for many causes.
+export function detailOf(error: unknown): string {
+  if (error instanceof AppError) return error.message.slice(0, 160)
+  return error instanceof Error ? error.name : 'error'
+}
+
 export function reread(deps: ReconcileDeps, paymentId: number): Promise<PaymentView> {
   return callRpc(deps.db, 'payment_fee_reconcile_payment', { p_payment_id: paymentId }, viewSchema)
 }

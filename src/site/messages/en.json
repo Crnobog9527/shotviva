@@ -1020,6 +1020,16 @@
       "compressingAria": "Compressing your photo",
       "replace": "Replace photo",
       "chooseAnother": "Choose another photo",
+      "crop": {
+        "open": "Crop",
+        "title": "Crop to one serving",
+        "help": "Drag to move and zoom in until the frame holds one serving or a few pieces, without other plates or the table around them.",
+        "zoom": "Zoom",
+        "use": "Use this part",
+        "cancel": "Cancel",
+        "failed": "Couldn't crop this photo. Try again or use the whole photo.",
+        "hint": "Several plates or a full tray in the photo? Tap Crop and frame one serving or a few pieces: the result follows the template more closely."
+      },
       "noteLabel": "Anything to change?",
       "optional": "(optional)",
       "choose": "Choose…",
