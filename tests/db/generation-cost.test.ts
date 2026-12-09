@@ -88,6 +88,11 @@ async function costRow(jobId: string) {
 
 // What the pipeline did after the credits were reserved: settling the job, then giving its lane
 // slot back (queue-fairness Q3).
+async function attemptsOf(jobId: string) {
+  const { rows } = await db.query<{ provider_attempts: unknown }>('select provider_attempts from public.generation_jobs where id = $1', [jobId])
+  return rows[0]?.provider_attempts
+}
+
 const afterReserve = (log: string[]) => log.slice(log.indexOf('rpc:reserve_credits') + 1)
 
 describe('settlement records usage and cost (T33)', () => {
@@ -116,8 +121,11 @@ describe('settlement records usage and cost (T33)', () => {
     const failure = (await runGeneration(deps, request).catch((e: unknown) => e)) as GenerationFailure
     expect(failure).toBeInstanceOf(GenerationFailure)
     expect(await costRow(failure.jobId)).toEqual({ status: 'failed', provider_usage: USAGE, cost_usd: COST })
-    expect(afterReserve(log)).toEqual(['rpc:refund_job', 'rpc:release_generation_slot'])
+    // The refund is still one refund_job call; after it, best effort and outside the money path,
+    // the provider attempts are written for the admin (generation_jobs.provider_attempts, 2068).
+    expect(afterReserve(log)).toEqual(['rpc:refund_job', 'from:generation_jobs', 'rpc:release_generation_slot'])
     expect((await profileOf(db, userId)).credits).toBe(3)
+    expect(await attemptsOf(failure.jobId)).toEqual([expect.objectContaining({ n: 1, reason: 'provider_error' })])
   })
 
   it('keeps the usage when the image came back but could not be stored', async () => {
