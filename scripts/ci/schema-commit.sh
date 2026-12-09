@@ -31,17 +31,18 @@ git update-index --cacheinfo "100644,$blob,$FILE"
 new_head=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
   commit-tree "$TREE" -p "$OLD_HEAD" -m "$MARKER" -m "Regenerated from supabase/migrations by CI run $RUN_URL (T88).")
 
-# HEAD is trusted main. Both guards inspect the candidate commit as data.
+# HEAD is trusted main. Check the new schema blob as well as the rest of this child.
+scripts/check-stale-revert.sh HEAD "$new_head"
 merge_base=$(git merge-base HEAD "$new_head")
 migrations=false
-if ! git diff --quiet "$merge_base" "$new_head" -- supabase/migrations; then
+if git diff --quiet --no-renames "$merge_base" "$new_head" -- supabase/migrations; then
+  :
+else
+  status=$?
+  [ "$status" -eq 1 ] || exit "$status"
   migrations=true
-  guard_failed() {
-    echo "::error::A migration guard fails on this branch, so schema.sql is not committed. Fix what it reports first."
-    exit 1
-  }
-  scripts/check-migrations-append-only.sh HEAD "$new_head" || guard_failed
-  node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-migrations-destructive.ts HEAD "$new_head" || guard_failed
+  scripts/check-migrations-append-only.sh HEAD "$new_head"
+  node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-migrations-destructive.ts HEAD "$new_head"
 fi
 
 auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
@@ -65,9 +66,15 @@ post() { # <name> <conclusion> <summary>
 carried="Carried over from $RUN_URL, which tested ${OLD_HEAD} merged with main. This commit only adds the regenerated supabase/schema.sql, and its merge with main is exactly the tree that run tested, so the result holds here (T88)."
 post 'lint · typecheck · test · build' "$(conclusion "$CHECKS_RESULT")" "$carried"
 post 'supabase db tests' "$(conclusion "$DB_RESULT")" "$carried"
-[ -z "${GATE_RESULT:-}" ] || post 'CI gate' "$(conclusion "$GATE_RESULT")" "$carried"
+if [ -n "${GATE_RESULT:-}" ]; then
+  # Never carry a skipped or unknown parent gate as a passing protected check.
+  result=failure
+  if [ "$GATE_RESULT" = success ] && scripts/ci/schema-pr-state.sh "$new_head" "$OLD_HEAD"; then result=success; fi
+  post 'CI gate' "$result" "$carried"
+fi
+post 'stale / no silent reverts of recent main' success "Checked this schema child before pushing it in $RUN_URL."
 if [ "$migrations" = true ]; then
   ran="Ran in $RUN_URL against this commit before it was pushed (T88)."
-  post 'merged migrations unchanged' success "$ran"
-  post 'new migrations keep the deployed code working' success "$ran"
+  post 'append / merged migrations unchanged' success "$ran"
+  post 'expand / new migrations keep the deployed code working' success "$ran"
 fi
