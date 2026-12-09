@@ -13,7 +13,7 @@ import { TOGGLE_COLUMNS, toggleColumnsSchema, toJobToggles, type JobToggle } fro
 // from a pre-T33 job (neither). The compensation is the job's job_compensations row (2047).
 
 const BASE_COLUMNS =
-  `id, created_at, finished_at, user_id, template_id, status, source, provider, credit_pool, credits_cost, error_code, org_id, resolution:inputs->>resolution, cost_usd, provider_usage, provider_attempts, deleted_at, ${TOGGLE_COLUMNS}`
+  `id, created_at, finished_at, user_id, template_id, status, source, provider, credit_pool, credits_cost, error_code, org_id, resolution:inputs->>resolution, cost_usd, provider_usage, provider_attempts, recovery_until, deleted_at, ${TOGGLE_COLUMNS}`
 
 // inner: only compensated jobs (the 已补偿 filter); otherwise every job with its row or null.
 export const jobColumns = (inner = false) => `${BASE_COLUMNS}, ${compensationColumn(inner)}`
@@ -36,6 +36,8 @@ export const jobRowSchema = z.object({
   provider_usage: z.record(z.string(), z.unknown()).nullable(),
   // Absent before 2068; validated by parseAttempts, never trusted as is.
   provider_attempts: z.unknown().optional(),
+  // Held for Ark log recovery (2072): until when; absent before it.
+  recovery_until: z.string().nullable().optional(),
   // Absent before T41's migration.
   deleted_at: z.string().nullable().optional(),
   compensation: compensationSchema,
@@ -81,8 +83,17 @@ function attemptFields(row: z.infer<typeof jobRowSchema>): Pick<AdminJob, 'failu
   const last = attempts?.at(-1)
   return {
     failureReason: row.status === 'failed' && last && last.reason !== 'ok' ? reasonLabel(last) : null,
-    attemptLines: attempts?.map(attemptLine) ?? [],
+    attemptLines: [...recoveryLine(row), ...(attempts?.map(attemptLine) ?? [])],
   }
+}
+
+// A job held for recovery (seedream recovery D): waiting, recovered, or refunded when nothing came.
+function recoveryLine(row: z.infer<typeof jobRowSchema>): string[] {
+  if (!row.recovery_until) return []
+  if (row.status === 'succeeded') return ['已从火山调用日志补回图片（按日志计费）']
+  if (row.status === 'failed') return ['补图未找到，已退款']
+  const until = new Date(row.recovery_until).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false })
+  return [`等待补图（至北京时间 ${until}，未找到则退款）`]
 }
 
 export function toJob(row: z.infer<typeof jobRowSchema>): AdminJob {

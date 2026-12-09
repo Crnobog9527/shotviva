@@ -16,14 +16,21 @@ export async function pngFromBase64(b64: string, mediaType: string | null | unde
 }
 
 // The same for raw bytes (Ark's response_format url: the image downloaded from its storage).
-export async function pngFromBytes(bytes: Uint8Array, mediaType: string | null | undefined, input: ProviderInput): Promise<Uint8Array> {
+// What the PNG is made to: the job's tier and ratio, and its photo's size for an 'original' ratio.
+export type PngShape = { resolution: ProviderInput['resolution']; aspectRatio: string; source?: { width?: number; height?: number } }
+
+export function pngFromBytes(bytes: Uint8Array, mediaType: string | null | undefined, input: ProviderInput): Promise<Uint8Array> {
+  return pngOfShape(bytes, mediaType, { resolution: input.resolution, aspectRatio: input.aspectRatio, source: sourcePhoto(input) })
+}
+
+export async function pngOfShape(bytes: Uint8Array, mediaType: string | null | undefined, shape: PngShape): Promise<Uint8Array> {
   const type = sniffImageType(bytes)
   if (!type || type === 'image/heic' || (mediaType && type !== mediaType)) throw new Error('invalid image format')
   // All downstream outputs are PNG. Limit decode memory and preserve framing when a native 4K output is
   // scaled to the site's 4K size table (2880² at 1:1).
   const image = sharp(bytes, { limitInputPixels: 32_000_000 }).rotate()
-  if (input.resolution === '4k') {
-    image.resize({ ...outputSize('4k', input.aspectRatio, sourcePhoto(input)), fit: 'inside', withoutEnlargement: true })
+  if (shape.resolution === '4k') {
+    image.resize({ ...outputSize('4k', shape.aspectRatio, shape.source), fit: 'inside', withoutEnlargement: true })
   }
   return image.png().toBuffer()
 }

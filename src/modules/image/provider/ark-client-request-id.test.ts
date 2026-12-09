@@ -50,12 +50,17 @@ describe('the client request id', () => {
     expect(header(fetcher.mock.calls[0]![1])).toBeUndefined()
   })
 
-  it('comes from the ledger id in settlement, and shows in the job drawer', async () => {
+  it('is random per settlement (never the job id), shared by its tries, and shows in the job drawer', async () => {
     const seen: Array<string | undefined> = []
     const ledger = { id: jobId, source: 'web', alerts: false, store: async () => [], confirm: async () => 'ok', fail: async () => true }
     const deps = { provider: { id: 'line', generate: async (call: ProviderInput) => { seen.push(call.clientRequestId); return { bytes: new Uint8Array(), contentType: 'image/png' } } }, rateLimitRetryWaitsMs: [] } as unknown as SettleDeps
-    await settleProviderCall(deps, ledger, { prompt: 'p', images: [], aspectRatio: '1:1', resolution: '1k', quality: 'medium', params: {} })
-    expect(seen).toEqual(['sv-3f2504e04f89'])
+    const call = { prompt: 'p', images: [], aspectRatio: '1:1', resolution: '1k' as const, quality: 'medium' as const, params: {} }
+    await settleProviderCall(deps, ledger, call)
+    await settleProviderCall(deps, ledger, call)
+    expect(seen).toHaveLength(2)
+    for (const prefix of seen) expect(prefix).toMatch(/^sv-[0-9a-f]{12}$/)
+    expect(seen[0]).not.toBe(clientRequestPrefix(jobId))
+    expect(seen[0]).not.toBe(seen[1])
     expect(attemptLine({ n: 1, reason: 'ok', client_request_id: 'sv-3f2504e04f89-1' })).toContain('我方请求号 sv-3f2504e04f89-1')
   })
 })

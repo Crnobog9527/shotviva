@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { randomBytes } from 'node:crypto'
+
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { noteGenerationFailure, noteSaleFloorCheck } from '../alerts'
@@ -14,7 +16,8 @@ import { estimatedRouterCost, jobCostUsd } from './job-cost'
 import { copyKindFor } from '../storage/rules'
 import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
-import { attemptFromError, clientRequestPrefix, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
+import { attemptFromError, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
+import { holdJob, recoverableCalls, type RecoveryNote } from './recovery-hold'
 import { confirmJob, refundJob, type JobCost } from './settlement'
 import { totalUsage } from './usage-total'
 
@@ -141,12 +144,12 @@ function costOf(provider: GenerationProvider, usage: ProviderUsage | null, decis
 // The output written, and alongside it the job's uploads copied next to it (T40, §8.3「输入图随
 // 作品保留」) and the small copies lists show (§8.3「作品小图」: the list copy and Photos' tile), marked like the work itself. Neither
 // extra ever throws: a failed copy is just not kept, a missing small copy is made on first view.
-async function storeOutput(deps: SettleDeps, job: Job, output: { key: string; bytes: Uint8Array; contentType: string }, inputKeys: string[]) {
+export async function storeOutput(store: ObjectStore, job: Job, output: { key: string; bytes: Uint8Array; contentType: string }, inputKeys: readonly string[]) {
   const owner = { userId: job.userId, jobId: job.id }
   const [, kept] = await Promise.all([
-    deps.store.put(output.key, output.bytes, output.contentType),
-    keepJobInputs(deps.store, owner, inputKeys),
-    writeWorkCopies(deps.store, { ...owner, bytes: output.bytes, mark: copyKindFor(job) }),
+    store.put(output.key, output.bytes, output.contentType),
+    keepJobInputs(store, owner, inputKeys),
+    writeWorkCopies(store, { ...owner, bytes: output.bytes, mark: copyKindFor(job) }),
   ])
   return kept
 }
@@ -154,7 +157,11 @@ async function storeOutput(deps: SettleDeps, job: Job, output: { key: string; by
 // decision: the photo-edit step's cost (T30). inputKeys: the job's own uploads, kept with it (T40).
 // finishOutput: what code does to the image before it is stored (a poster's QR code pasted on,
 // §5.3), returning PNG; when it throws, the job fails and is refunded like any store failure.
-export type SettleExtras = { decision?: DecisionCost; inputKeys?: string[]; finishOutput?: (bytes: Uint8Array) => Promise<Uint8Array> }
+// recoverable: the job may be held for Ark log recovery instead of refunded at once (recovery-hold.ts);
+// set by a user's generation only, when the recovery cron is configured.
+export type SettleExtras = {
+  decision?: DecisionCost; inputKeys?: string[]; finishOutput?: (bytes: Uint8Array) => Promise<Uint8Array>; recoverable?: boolean
+}
 
 // Who pays and where the result goes: a user's job (credits, generation_jobs, outputs/) or an
 // admin test run (nobody, admin_test_runs, admin-tests/; T85). The provider call, its deadline,
@@ -174,6 +181,9 @@ export type SettleLedger<T> = {
   // Keeps each provider attempt with the result (generation_jobs.provider_attempts). Best effort:
   // it never throws, and the job is already settled when it runs.
   noteAttempts?(attempts: StoredAttempt[]): Promise<void>
+  // Defers the refund of a provider failure that Ark may have billed (seedream recovery D): the
+  // still-running job, or null when it cannot be held (then fail runs as always).
+  hold?(jobCode: string, attempts: StoredAttempt[], cost: JobCost): Promise<T | null>
 }
 
 // What the job asked of the provider, for the failure log: counts and sizes, never bytes or text.
@@ -253,11 +263,14 @@ export async function settleProviderCall<T>(
   const timeoutMs = deps.providerTimeoutMs ?? PROVIDER_TIMEOUT_MS
   const receipts: Receipts = { current: null, earlier: [] }
   const plan = retryPlan(deps, log.startedAt + timeoutMs)
+  // sv-<12 random hex>, once per settlement and shared by its tries (control, review of #1109):
+  // nothing a client sends (a job id) can steer which of Ark's logged calls a job later claims.
+  const clientRequestId = `sv-${randomBytes(6).toString('hex')}`
   // The Vercel log line carries the region; this says what was asked and of whom.
   const context = { provider: deps.provider.id, timeoutMs, ...callShape(call) }
   try {
     const output = await withDeadline(
-      (signal) => generateRetrying(deps.provider, { ...call, clientRequestId: clientRequestPrefix(ledger.id), signal, noteUsage: (receipt) => { receipts.current = receipt }, noteAttempt: log.note }, plan, receipts),
+      (signal) => generateRetrying(deps.provider, { ...call, clientRequestId, signal, noteUsage: (receipt) => { receipts.current = receipt }, noteAttempt: log.note }, plan, receipts),
       timeoutMs,
       controller,
     )
@@ -279,8 +292,10 @@ export async function settleProviderCall<T>(
     // Also after the provider answered (store_output / confirm): the image was made and then lost,
     // which is exactly what the attempts are for.
     const tried = stage === 'provider' ? log.failed(error, controller.signal.aborted) : log.stored()
-    throw await settleFailure({ deps, ledger, stage, error, cost: costOf(deps.provider, usage, decision), tried,
-      context: { ...context, elapsedMs: Date.now() - log.startedAt } })
+    const failed = { deps, ledger, stage, error, cost: costOf(deps.provider, usage, decision), tried, context: { ...context, elapsedMs: Date.now() - log.startedAt } }
+    const held = await holdForRecovery(failed)
+    if (held !== null) return held
+    throw await settleFailure(failed)
   }
 }
 
@@ -299,6 +314,22 @@ function retryPlan(deps: SettleDeps, deadlineAt: number): RetryPlan {
 type FailureArgs<T> = {
   deps: SettleDeps; ledger: SettleLedger<T>; stage: FailureStage; error: unknown; cost: JobCost
   tried: StoredAttempt[]; context: Record<string, unknown>
+}
+
+// A provider failure with an attempt Ark may have billed, on a ledger that can wait: held instead of
+// refunded. Logged like any failure (the attempts say what broke) but not counted in the failure
+// rate until it really fails. Any error holding it means refunding now, as before this existed.
+async function holdForRecovery<T>({ ledger, stage, error, cost, tried, context }: FailureArgs<T>): Promise<T | null> {
+  if (stage !== 'provider' || !ledger.hold || recoverableCalls(ledger.id, tried).length === 0) return null
+  const failure = classifyFailure(stage, error)
+  try {
+    const held = await ledger.hold(failure.jobCode, tried, cost)
+    if (held !== null) logger.error('generation held for recovery', { jobId: ledger.id, stage, jobCode: failure.jobCode, ...context, attempts: tried, error })
+    return held
+  } catch (holdError) {
+    logger.error('generation hold failed; refunding now', { jobId: ledger.id, error: holdError })
+    return null
+  }
 }
 
 // Logs, alerts, refunds once and keeps the attempts; returns the error for the client.
@@ -328,7 +359,7 @@ export function settleGeneration(
   job: Job,
   call: Omit<ProviderInput, 'signal'>,
   outputKey: string,
-  { decision, inputKeys = [], finishOutput }: SettleExtras = {},
+  { decision, inputKeys = [], finishOutput, recoverable }: SettleExtras = {},
 ): Promise<Job> {
   const ledger: SettleLedger<Job> = {
     id: job.id,
@@ -336,7 +367,7 @@ export function settleGeneration(
     alerts: true,
     store: async (output) => {
       const finished = finishOutput ? { bytes: await finishOutput(output.bytes), contentType: 'image/png' } : output
-      return storeOutput(deps, job, { key: outputKey, bytes: finished.bytes, contentType: finished.contentType }, inputKeys)
+      return storeOutput(deps.store, job, { key: outputKey, bytes: finished.bytes, contentType: finished.contentType }, inputKeys)
     },
     confirm: (keptInputs, cost) => confirmJob(deps.db, { jobId: job.id, outputKey, keptInputs, ...cost }),
     fail: (errorCode, cost) => refundSafely(deps.db, job.id, errorCode, cost),
@@ -345,13 +376,32 @@ export function settleGeneration(
         .abortSignal(AbortSignal.timeout(3_000))
       if (error) throw new Error(error.message)
     },
+    ...(recoverable && !finishOutput ? { hold: holdFor(deps, job, call, inputKeys) } : {}),
   }
   // A finished public work goes to the content screen right after the response (§9 第 5 条).
   return settleProviderCall(deps, ledger, call, decision).then((settled) => {
+    // A held job (still running) is screened when the recovery cron confirms it.
+    if (settled.status !== 'succeeded') return settled
     scheduleScreen(settled)
     // Its cost may have moved a route's p95 past a template's floor (1295): checked after the
     // response, at most every 10 minutes per instance.
     noteSaleFloorCheck()
     return settled
   })
+}
+
+// A user's job held for recovery: the cron finishes it with what settlement had here.
+function holdFor(deps: SettleDeps, job: Job, call: Omit<ProviderInput, 'signal'>, inputKeys: readonly string[]) {
+  const photo = call.photoCount === 0 ? undefined : call.images[0]
+  const note: Omit<RecoveryNote, 'error_code'> = {
+    input_keys: [...inputKeys],
+    keep_alpha: keepsAlpha(call.params),
+    shape: {
+      resolution: call.resolution,
+      aspect_ratio: call.aspectRatio,
+      source: photo?.width && photo.height ? { width: photo.width, height: photo.height } : null,
+    },
+  }
+  return async (errorCode: string, attempts: StoredAttempt[], cost: JobCost): Promise<Job | null> =>
+    (await holdJob(deps.db, { jobId: job.id, note: { ...note, error_code: errorCode }, attempts, ...cost })) ? job : null
 }
