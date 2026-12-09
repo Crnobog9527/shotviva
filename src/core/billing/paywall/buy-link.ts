@@ -2,7 +2,7 @@
 // WeChat): /pricing with the product picked, in the page's language. /pricing is public, so it
 // opens before any sign-in, and the sign-in on the way to checkout comes back to the same address.
 
-import { isHandoffToken, withHandoff } from "../../auth/handoff/link"
+import { isHandoffToken, withHandoffQuery } from "../../auth/handoff/link"
 import { hasSessionCookie } from "../../auth/session-hint"
 import type { SiteProduct } from "../../config"
 import type { Locale } from "../../i18n/locales"
@@ -25,7 +25,7 @@ export function buyLink(href: string, productId: SiteProduct["id"], locale: Loca
   return url.toString()
 }
 
-// The address with its fragment: the hand-off reference rides there (core/auth/handoff/link.ts).
+// The address with its query and fragment, as the buyer sees it.
 const address = () => `${window.location.pathname}${window.location.search}${window.location.hash}`
 
 // Bounded: the copy button waits for these answers.
@@ -61,9 +61,10 @@ async function mintHandoff(): Promise<string | null> {
 export type HeldLink = { ref: string | null; handoff: string | null }
 type Readers = { ref: () => Promise<string | null>; handoff: () => Promise<string | null> }
 
-// The link as copied and as put in the address bar: the buy link, plus the hand-off as its fragment.
+// The link as copied and as put in the address bar: the buy link, plus the hand-off as ?handoff=
+// (WeChat drops fragments on the way out; core/auth/handoff/link.ts).
 export function heldLink(href: string, productId: SiteProduct["id"], locale: Locale, held: HeldLink): string {
-  return withHandoff(buyLink(href, productId, locale, held.ref), held.handoff)
+  return withHandoffQuery(buyLink(href, productId, locale, held.ref), held.handoff)
 }
 
 // While the guide is on screen the address bar holds the buy link, so WeChat's own 「在浏览器打开」

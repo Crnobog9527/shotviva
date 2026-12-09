@@ -72,12 +72,12 @@ describe("holdBuyLink", () => {
     expect(location.href).toBe(`${SITE}/zh/generate?t=1`)
   })
 
-  it("puts a signed-in buyer's hand-off in the fragment, and takes it out again", async () => {
+  it("puts a signed-in buyer's hand-off in the query (WeChat drops fragments), and takes it out again", async () => {
     const { location } = browserAt("/zh/pricing")
     const known = vi.fn()
     const undo = holdBuyLink("pro_monthly", "zh", known, answers("cafe-one", TOKEN))
     await flush()
-    expect(location.href).toBe(`${SITE}/zh/pricing?buy=pro_monthly&ref=cafe-one#h=${TOKEN}`)
+    expect(location.href).toBe(`${SITE}/zh/pricing?buy=pro_monthly&ref=cafe-one&handoff=${TOKEN}`)
     expect(known).toHaveBeenCalledWith({ ref: "cafe-one", handoff: TOKEN })
     undo()
     expect(location.href).toBe(`${SITE}/zh/pricing`)
@@ -106,11 +106,11 @@ describe("holdBuyLink", () => {
 })
 
 describe("heldLink", () => {
-  it("is the plain buy link without a hand-off, the fragment only with one", () => {
+  it("is the plain buy link without a hand-off, ?handoff= only with one", () => {
     expect(heldLink(`${SITE}/zh/pricing`, "pack_s", "zh", { ref: null, handoff: null })).toBe(`${SITE}/zh/pricing?buy=pack_s`)
     const link = new URL(heldLink(`${SITE}/zh/pricing`, "pack_s", "zh", { ref: "cafe-one", handoff: TOKEN }))
-    expect(link.search).toBe("?buy=pack_s&ref=cafe-one")
-    expect(link.hash).toBe(`#h=${TOKEN}`)
+    expect(link.search).toBe(`?buy=pack_s&ref=cafe-one&handoff=${TOKEN}`)
+    expect(link.hash).toBe("")
     // Never something else in that place.
     expect(heldLink(`${SITE}/zh/pricing`, "pack_s", "zh", { ref: null, handoff: "svh_short" })).toBe(`${SITE}/zh/pricing?buy=pack_s`)
   })

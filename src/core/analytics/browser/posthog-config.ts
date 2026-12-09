@@ -9,7 +9,7 @@ import { REPLAY_BLOCK_CLASS } from '../replay'
 export const INGEST_PATH = '/ingest'
 
 const URL_PROPS = new Set(['$current_url', '$referrer', '$initial_referrer', '$prev_pageview_url'])
-const SENSITIVE_PARAM = /code|token|e-?mail|key|secret|signature|x-amz|password/i
+const SENSITIVE_PARAM = /code|token|e-?mail|key|secret|signature|x-amz|password|handoff/i
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
 
 // Auth links carry one-time codes (?code=…, #access_token=…); campaign params (utm_*) stay.

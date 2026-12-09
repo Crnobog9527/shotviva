@@ -6,13 +6,19 @@ import { sanitizeNext } from '../redirect-target'
 // browser takes the buy link to the phone's own browser with a one-time reference on it, and signs in
 // there with the account's own number (shown masked) and an SMS code. Pure and browser-safe.
 //
-// The reference rides in the URL fragment (#h=…), which browsers never send to a server: not in
-// the request line (so no request log, CDN or function log sees it) and never in a Referer. PostHog,
-// PVUV and Sentry already drop every fragment (posthog-config scrubUrl, pvuv-scrub, sentry-scrub),
-// and the logger redacts the svh_ shape anywhere. The page that reads it removes it from the
-// address at once (billing/paywall/handoff-landing.ts, ui/use-handoff-fragment.ts).
+// The link that leaves WeChat carries the reference as ?handoff=, because WeChat's 「在浏览器打开」
+// drops the fragment (Owner's real-phone check on Android, 2026-12-09: the query arrived, #h= did
+// not). The proxy answers such an address at once with a no-store redirect to the same page with the
+// reference moved to the fragment (#h=…, proxy-link.ts), so no page, script, analytics call or
+// Referer ever sees it in a query; only that one request line does. Fragments are never sent to a
+// server. PostHog drops the fragment and the `handoff` parameter, PVUV keeps campaign tags only,
+// Sentry keeps paths only, and the logger redacts the svh_ shape anywhere. The page that reads the
+// fragment removes it from the address at once (billing/paywall/handoff-landing.ts,
+// ui/use-handoff-fragment.ts).
 
 export const HANDOFF_PARAM = 'h'
+// On the link copied or opened from WeChat (see above).
+export const HANDOFF_QUERY = 'handoff'
 
 // svh_ + 32 random bytes in hex.
 const TOKEN = /^svh_[0-9a-f]{64}$/
@@ -25,6 +31,16 @@ export function isHandoffToken(value: unknown): value is string {
 export function withHandoff(link: string, token: string | null | undefined): string {
   if (!isHandoffToken(token)) return link
   return `${link.split('#')[0]}#${HANDOFF_PARAM}=${token}`
+}
+
+// `link` (absolute) with the reference as ?handoff=, for the trip out of WeChat; any fragment goes.
+// Unchanged without a well-formed reference.
+export function withHandoffQuery(link: string, token: string | null | undefined): string {
+  if (!isHandoffToken(token)) return link
+  const url = new URL(link)
+  url.hash = ''
+  url.searchParams.set(HANDOFF_QUERY, token)
+  return url.toString()
 }
 
 // The reference in a location.hash (`#h=svh_…`), or null.
