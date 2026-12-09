@@ -46,7 +46,7 @@ function finalWrite(view: PaymentView, item: Item, fee: number, target: FeeTarge
 }
 
 async function settledStep(deps: ReconcileDeps, counters: Counters, view: PaymentView, item: Item, settled: WaffoSettlement): Promise<Step> {
-  if (settled.currency !== 'usd') throw new AppError('INTERNAL', 'Waffo fee not in USD')
+  if (settled.currency !== 'usd') throw new AppError('INTERNAL', `Waffo fee not in USD (${settled.currency.slice(0, 8)})`)
   const key = item.refundId === null ? 'charge' : item.refundId
   const issue = mismatchIssue(view, scopeOf(view, item.refundId), settled.feeCents, item.kind, `mismatch:${key}`)
   const target = await targetOf(deps, view.payment_id)
