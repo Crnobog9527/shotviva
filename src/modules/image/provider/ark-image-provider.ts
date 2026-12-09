@@ -8,6 +8,8 @@ import { ARK_BASE_URL } from '@/core/providers/types'
 import { ARK_MAX_PIXELS, ARK_MIN_PIXELS, ARK_RESOLUTIONS } from '@/core/providers/ark'
 
 import { arkListCost, type ArkPrice } from '@/core/jobs/ark-prices'
+import { closeAtDeadline, type AttemptReason, type ProviderAttempt } from '@/core/jobs/provider-attempt'
+
 import { pngFromBase64 } from './image-output'
 import { formatSize, outputSize, sourcePhoto, type OutputSize } from './output-size'
 
@@ -75,10 +77,13 @@ export function arkRequest(model: string, input: ProviderInput): ArkRequest {
 }
 
 const count = z.number().int().nonnegative().optional().catch(undefined)
+const errorSchema = z.object({ code: z.string().optional() }).nullish().catch({})
 const responseSchema = z.object({
-  data: z.array(z.object({ b64_json: z.string().min(1).optional(), size: z.string().optional() })).nullish().catch(undefined),
+  // A per-image error sits in data[] (Ark: a group request whose image failed moderation).
+  data: z.array(z.object({ b64_json: z.string().min(1).optional(), size: z.string().optional(), error: errorSchema }).catch({}))
+    .nullish().catch(undefined),
   usage: z.object({ generated_images: count, input_images: count }).nullish().catch(undefined),
-  error: z.object({ code: z.string().optional() }).nullish().catch({}),
+  error: errorSchema,
 })
 type ArkResponse = z.infer<typeof responseSchema>
 
@@ -110,14 +115,25 @@ function usageOf(body: ArkResponse, input: ProviderInput, config: ArkImageConfig
   return cost ? { ...usage, ...cost } : usage
 }
 
+function failureReason(status: number, limited: boolean, timeout: boolean): AttemptReason {
+  if (limited) return 'rate_limited'
+  if (timeout) return 'gateway_timeout'
+  if (status >= 500) return 'http_5xx'
+  return status >= 400 ? 'http_4xx' : 'provider_error'
+}
+
 // Status and Ark's error code only: its message can quote the prompt.
-function failure(status: number, code: string | undefined, usage: ProviderUsage | null) {
+function failure(status: number, code: string | undefined, usage: ProviderUsage | null, attempt: ProviderAttempt) {
   const detail = `ark image request failed (HTTP ${status} code=${code ?? '-'})`
-  if (code && REFUSAL.test(code)) return new ProviderError('content_rejected', detail, { usage })
+  if (code && REFUSAL.test(code)) {
+    attempt.reason = 'content_rejected'
+    return new ProviderError('content_rejected', detail, { usage })
+  }
   const timeout = status === 408 || status === 504
   // Ark answers 429 both for its per-minute limit and for AccountQuotaExceeded; only the first
   // clears by waiting.
   const limited = status === 429 && !(code && /quota|billing|credit|balance/i.test(code))
+  attempt.reason = failureReason(status, limited, timeout)
   return new ProviderError(limited ? 'rate_limited' : timeout ? 'timeout' : 'failed', detail, { usage })
 }
 
@@ -159,62 +175,144 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-function post(config: ArkImageConfig, input: ProviderInput, request: ArkRequest): Promise<Response> {
+function post(config: ArkImageConfig, input: ProviderInput, body: string): Promise<Response> {
   input.signal.throwIfAborted()
   return (config.fetch ?? fetch)(`${config.baseUrl ?? ARK_BASE_URL}/images/generations`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
+    body,
     signal: input.signal,
     redirect: 'error',
     cache: 'no-store',
   })
 }
 
-// After a thrown fetch: wait and go on when the connection was never made and a retry is left,
-// else the ProviderError the job records.
-async function afterThrow(error: unknown, attempt: number, delays: readonly number[], signal: AbortSignal): Promise<void> {
-  if (signal.aborted) throw new ProviderError('timeout', 'ark request aborted at deadline')
-  const code = networkCode(error)
-  const delay = delays[attempt]
-  if (!isConnectFailure(code) || delay === undefined) {
-    throw new ProviderError('failed', `ark request failed (${code}${attempt > 0 ? `, ${attempt + 1} attempts` : ''})`)
-  }
-  await wait(delay, signal).catch(() => {
-    throw new ProviderError('timeout', 'ark request aborted at deadline')
-  })
+function deadline(attempt: ProviderAttempt, usage: ProviderUsage | null = null) {
+  Object.assign(attempt, closeAtDeadline(attempt))
+  return new ProviderError('timeout', 'ark request aborted at deadline', { usage })
 }
 
-async function send(config: ArkImageConfig, input: ProviderInput, request: ArkRequest, delays: readonly number[]): Promise<Response> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await post(config, input, request)
-    } catch (error) {
-      await afterThrow(error, attempt, delays, input.signal)
-    }
-  }
+// Ark's request id and the relay's (it forwards x-request-id and x-client-request-id), for the
+// Volcano Engine console's call records. Ids only: short tokens, nothing from the request.
+const ID_HEADERS = ['x-request-id', 'x-client-request-id', 'x-tt-logid']
+
+function noteHeaders(response: Response, attempt: ProviderAttempt) {
+  attempt.headers_ms = Date.now() - attempt.started_at
+  attempt.status = response.status
+  const type = response.headers.get('content-type')
+  if (type) attempt.content_type = type.slice(0, 100)
+  const length = Number(response.headers.get('content-length') ?? NaN)
+  if (Number.isSafeInteger(length) && length >= 0) attempt.content_length = length
+  const ids = ID_HEADERS.map((name) => response.headers.get(name)).filter((id): id is string => Boolean(id && /^[\w.:-]{1,80}$/.test(id)))
+  if (ids.length) attempt.request_id = [...new Set(ids)].join(',')
 }
 
-// The parsed body and its usage, noted at once so a deadline that wins later keeps the evidence.
-async function readBody(response: Response, input: ProviderInput, config: ArkImageConfig, requested: OutputSize) {
-  const raw: unknown = await response.json().catch(() => null)
-  const body: ArkResponse = responseSchema.safeParse(raw).data ?? {}
-  const usage = usageOf(body, input, config, requested)
-  if (usage) input.noteUsage?.(usage)
-  return { body, usage }
-}
-
-async function readOutput(response: Response, input: ProviderInput, config: ArkImageConfig, requested: OutputSize): Promise<ProviderOutput> {
-  const { body, usage } = await readBody(response, input, config, requested)
-  if (input.signal.aborted) throw new ProviderError('timeout', 'ark request aborted at deadline', { usage })
-  if (!response.ok || body.error?.code) throw failure(response.status, body.error?.code, usage)
-  const image = body.data?.find((entry) => entry.b64_json)?.b64_json
-  if (!image) throw new ProviderError('failed', 'ark returned no image', { usage })
+// The body as text, counting bytes as they arrive (a deadline mid-body then knows how far it got).
+// A read that breaks returns the network code instead of throwing: on 2026-12-09 a cut-off body
+// was swallowed by response.json().catch() and reported as "no image".
+async function readText(response: Response, attempt: ProviderAttempt): Promise<{ text: string } | { broken: string }> {
+  attempt.bytes = 0
+  const chunks: Uint8Array[] = []
   try {
-    return { bytes: await pngFromBase64(image, 'image/png', input), contentType: 'image/png', usage }
+    if (response.body) {
+      const reader = response.body.getReader()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        chunks.push(value)
+        attempt.bytes += value.byteLength
+      }
+    }
+  } catch (error) {
+    return { broken: networkCode(error) }
+  } finally {
+    attempt.body_ms = Date.now() - attempt.started_at
+  }
+  return { text: Buffer.concat(chunks).toString('utf8') }
+}
+
+function cutShort(attempt: ProviderAttempt) {
+  return attempt.content_length !== undefined && (attempt.bytes ?? 0) < attempt.content_length
+}
+
+function sizeNote(attempt: ProviderAttempt) {
+  return `HTTP ${attempt.status}, ${attempt.bytes ?? 0}${attempt.content_length !== undefined ? ` of ${attempt.content_length}` : ''} bytes`
+}
+
+// The top-level code, else a per-image one in data[].
+function errorCodeOf(body: ArkResponse): string | undefined {
+  return body.error?.code ?? body.data?.find((entry) => entry.error?.code)?.error?.code
+}
+
+type Parsed = { ok: true; body: ArkResponse } | { ok: false; error: ProviderError }
+
+// JSON.parse noting what it found: undefined for an empty or non-JSON body.
+function parseJson(text: string, attempt: ProviderAttempt): unknown {
+  if (!text.length) return undefined
+  try {
+    const raw: unknown = JSON.parse(text)
+    attempt.json = true
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) attempt.keys = Object.keys(raw).slice(0, 20).map((key) => key.slice(0, 40))
+    return raw
+  } catch (error) {
+    attempt.json = false
+    attempt.parse_error = error instanceof Error ? error.name : 'unknown'
+    return undefined
+  }
+}
+
+// A 2xx whose body is not usable JSON: cut short, empty or something else.
+function unreadable(text: string, attempt: ProviderAttempt): ProviderError {
+  const reason = cutShort(attempt) ? 'truncated_body' : text.length === 0 ? 'empty_body' : 'non_json'
+  attempt.reason = reason
+  return new ProviderError('failed', `ark ${reason} (${sizeNote(attempt)})`)
+}
+
+// The body parsed, or why not. Every failing branch sets attempt.reason; errors never hold body text.
+function parse(response: Response, read: { text: string } | { broken: string }, attempt: ProviderAttempt): Parsed {
+  if ('broken' in read) {
+    attempt.reason = 'truncated_body'
+    attempt.network = read.broken
+    return { ok: false, error: new ProviderError('failed', `ark truncated_body (${sizeNote(attempt)}, ${read.broken})`) }
+  }
+  const raw = parseJson(read.text, attempt)
+  if (raw === undefined && response.ok) return { ok: false, error: unreadable(read.text, attempt) }
+  const body: ArkResponse = responseSchema.safeParse(raw).data ?? {}
+  attempt.data = body.data?.length
+  const code = errorCodeOf(body)
+  if (code) attempt.error_code = code.slice(0, 120)
+  return { ok: true, body }
+}
+
+// The PNG from a parsed 2xx answer without an error code.
+async function imageOf(body: ArkResponse, input: ProviderInput, usage: ProviderUsage | null, attempt: ProviderAttempt): Promise<ProviderOutput> {
+  const image = body.data?.find((entry) => entry.b64_json)?.b64_json
+  if (!image) {
+    attempt.reason = 'empty_data'
+    throw new ProviderError('failed', `ark returned no image (empty_data, data=${attempt.data ?? '-'}, ${sizeNote(attempt)})`, { usage })
+  }
+  try {
+    const bytes = await pngFromBase64(image, 'image/png', input)
+    attempt.reason = 'ok'
+    return { bytes, contentType: 'image/png', usage }
   } catch {
+    attempt.reason = 'unusable_image'
     throw new ProviderError('failed', 'ark returned an unusable image', { usage })
   }
+}
+
+async function readOutput(response: Response, input: ProviderInput, config: ArkImageConfig, requested: OutputSize, attempt: ProviderAttempt): Promise<ProviderOutput> {
+  noteHeaders(response, attempt)
+  const read = await readText(response, attempt)
+  if (input.signal.aborted) throw deadline(attempt)
+  const parsed = parse(response, read, attempt)
+  if (!parsed.ok) throw parsed.error
+  // Noted at once so a deadline that wins later keeps the evidence.
+  const usage = usageOf(parsed.body, input, config, requested)
+  if (usage) input.noteUsage?.(usage)
+  if ((usage?.generated_images ?? 0) > 0) attempt.billed = true
+  if (!response.ok || attempt.error_code) throw failure(response.status, attempt.error_code, usage, attempt)
+  return imageOf(parsed.body, input, usage, attempt)
 }
 
 export function createArkImageProvider(config: ArkImageConfig, retryDelays: readonly number[] = ARK_CONNECT_RETRY_DELAYS): GenerationProvider {
@@ -222,9 +320,31 @@ export function createArkImageProvider(config: ArkImageConfig, retryDelays: read
     id: 'ark-image',
     honoursBackground: true,
     async generate(input): Promise<ProviderOutput> {
-      const request = arkRequest(config.model, input)
-      const response = await send(config, input, request, retryDelays)
-      return readOutput(response, input, config, arkSize(input))
+      const requested = arkSize(input)
+      const body = JSON.stringify(arkRequest(config.model, input))
+      for (let n = 1; ; n++) {
+        const attempt: ProviderAttempt = { n, started_at: Date.now() }
+        input.noteAttempt?.(attempt)
+        let response: Response
+        try {
+          response = await post(config, input, body)
+        } catch (error) {
+          if (input.signal.aborted) throw deadline(attempt)
+          const code = networkCode(error)
+          attempt.reason = 'network'
+          attempt.network = code
+          const delay = retryDelays[n - 1]
+          // Only a connection that never opened is tried again here: Ark never saw that request.
+          if (!isConnectFailure(code) || delay === undefined) {
+            throw new ProviderError('failed', `ark request failed (${code}${n > 1 ? `, ${n} attempts` : ''})`)
+          }
+          await wait(delay, input.signal).catch(() => {
+            throw new ProviderError('timeout', 'ark request aborted at deadline')
+          })
+          continue
+        }
+        return readOutput(response, input, config, requested, attempt)
+      }
     },
   }
 }

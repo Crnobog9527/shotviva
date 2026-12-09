@@ -218,7 +218,9 @@ describe('noteGenerationFailureWith', () => {
     await noteGenerationFailureWith(deps)
     expect(sent()).toHaveLength(1)
     expect(sent()[0]).toContain('过去 60 分钟有 6 张图没生成出来（共 10 张，失败 60%）')
-    expect(db.from).toHaveBeenCalledTimes(2)
+    // The two counts, then the failure mix once the rule fired (this fake cannot answer it, and the
+    // alert goes out without it).
+    expect(db.from).toHaveBeenCalledTimes(3)
   })
 
   it('counts at most once a minute per instance and stays quiet below the rule', async () => {

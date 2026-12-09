@@ -13,6 +13,7 @@ import { estimatedRouterCost, jobCostUsd } from './job-cost'
 import { copyKindFor } from '../storage/rules'
 import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
+import { attemptFromError, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
 import { confirmJob, refundJob, type JobCost } from './settlement'
 
 // Vercel stops the function at maxDuration (300s). The provider gets less than that so a
@@ -60,8 +61,7 @@ export type SettleDeps = {
 
 // Races the call against a timer as well as aborting it, so an adapter that ignores the
 // signal still cannot hold the request past the deadline.
-async function withDeadline<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
-  const controller = new AbortController()
+async function withDeadline<T>(run: (signal: AbortSignal) => Promise<T>, ms: number, controller = new AbortController()): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -140,6 +140,48 @@ export type SettleLedger<T> = {
   // false: an admin test run, which stays out of Sentry's failure alert and the Owner's
   // failure-rate check (ARCHITECTURE §10.b 「隔离」).
   alerts: boolean
+  // Keeps each provider attempt with the result (generation_jobs.provider_attempts). Best effort:
+  // it never throws, and the job is already settled when it runs.
+  noteAttempts?(attempts: StoredAttempt[]): Promise<void>
+}
+
+// What the job asked of the provider, for the failure log: counts and sizes, never bytes or text.
+function callShape(call: Omit<ProviderInput, 'signal'>) {
+  return {
+    inputImages: call.images.length,
+    inputBytes: call.images.map((image) => image.bytes.byteLength),
+    resolution: call.resolution,
+    aspectRatio: call.aspectRatio,
+  }
+}
+
+// The attempts of one provider call, numbered across adapter and settlement retries.
+function attemptLog() {
+  const list: ProviderAttempt[] = []
+  const startedAt = Date.now()
+  return {
+    startedAt,
+    note(attempt: ProviderAttempt) {
+      attempt.n = list.length + 1
+      list.push(attempt)
+    },
+    stored: () => toStored(list),
+    // After a provider failure: the attempts, with one built from the error when the adapter
+    // reported none.
+    failed(error: unknown, timedOut: boolean) {
+      if (list.length === 0) list.push(attemptFromError(error instanceof ProviderError ? error.kind : null, timedOut, startedAt))
+      return toStored(list)
+    },
+  }
+}
+
+async function noteAttemptsSafely<T>(ledger: SettleLedger<T>, attempts: StoredAttempt[]) {
+  if (!ledger.noteAttempts || attempts.length === 0) return
+  try {
+    await ledger.noteAttempts(attempts)
+  } catch (error) {
+    logger.warn('provider attempts not recorded', { jobId: ledger.id, error })
+  }
 }
 
 async function verifiedUsage(provider: GenerationProvider, usage: ProviderUsage | null) {
@@ -164,31 +206,59 @@ export async function settleProviderCall<T>(
 ): Promise<T> {
   let stage: FailureStage = 'provider'
   let usage: ProviderUsage | null = null
+  const log = attemptLog()
+  const controller = new AbortController()
+  const timeoutMs = deps.providerTimeoutMs ?? PROVIDER_TIMEOUT_MS
+  // The Vercel log line carries the region; this says what was asked and of whom.
+  const context = { provider: deps.provider.id, timeoutMs, ...callShape(call) }
   try {
     const output = await withDeadline(
-      (signal) => generateRetrying(deps.provider, { ...call, signal, noteUsage: receipt => { usage = receipt } }, deps.rateLimitRetryWaitsMs ?? RATE_LIMIT_RETRY_WAITS_MS),
-      deps.providerTimeoutMs ?? PROVIDER_TIMEOUT_MS,
+      (signal) => generateRetrying(deps.provider, { ...call, signal, noteUsage: receipt => { usage = receipt }, noteAttempt: log.note }, deps.rateLimitRetryWaitsMs ?? RATE_LIMIT_RETRY_WAITS_MS),
+      timeoutMs,
+      controller,
     )
     usage = await verifiedUsage(deps.provider, output.usage ?? null)
+    const tried = log.stored()
+    // Where the time went on a success (headers = the vendor generating, body = the transfer back).
+    if (tried.length) logger.info('generation provider attempts', { jobId: ledger.id, ...context, attempts: tried })
     stage = 'store_output'
     const stored = await ledger.store(await storable(output, call.params))
     stage = 'confirm'
-    return await ledger.confirm(stored, costOf(deps.provider, usage, decision))
+    const settled = await ledger.confirm(stored, costOf(deps.provider, usage, decision))
+    await noteAttemptsSafely(ledger, tried)
+    return settled
   } catch (error) {
     if (stage === 'provider') usage = await verifiedUsage(deps.provider, error instanceof ProviderError ? error.usage ?? usage : usage)
-    const failure = classifyFailure(stage, error)
-    // `error` is redacted by the logger and adapters never put prompts in messages.
-    logger.error('generation failed', { jobId: ledger.id, stage, jobCode: failure.jobCode, error })
-    // A declined photo or text is the user's input, not an outage; it stays out of the
-    // failure-rate alert and is still counted in the `generate` event's error_code.
-    const alert = ledger.alerts && !QUIET_FAILURES.has(failure.jobCode)
-    if (alert) captureError(error, { alert: 'generation_failed', fields: { jobId: ledger.id, stage, jobCode: failure.jobCode, source: ledger.source } })
-    const refunded = await ledger.fail(failure.jobCode, costOf(deps.provider, usage, decision))
-    // After the refund, so this job counts as failed in the Owner's failure-rate check (T72); the
-    // check itself runs after the response (after()), never on this request.
-    if (alert) noteGenerationFailure()
-    throw new GenerationFailure(failure.error, ledger.id, refunded, failure.jobCode)
+    const tried = stage === 'provider' ? log.failed(error, controller.signal.aborted) : []
+    throw await settleFailure({ deps, ledger, stage, error, cost: costOf(deps.provider, usage, decision), tried,
+      context: { ...context, elapsedMs: Date.now() - log.startedAt } })
   }
+}
+
+type FailureArgs<T> = {
+  deps: SettleDeps; ledger: SettleLedger<T>; stage: FailureStage; error: unknown; cost: JobCost
+  tried: StoredAttempt[]; context: Record<string, unknown>
+}
+
+// Logs, alerts, refunds once and keeps the attempts; returns the error for the client.
+async function settleFailure<T>({ ledger, stage, error, cost, tried, context }: FailureArgs<T>): Promise<GenerationFailure> {
+  const failure = classifyFailure(stage, error)
+  const last = tried.at(-1)
+  const reason = last ? reasonCode(last) : null
+  // `error` is redacted by the logger and adapters never put prompts in messages. The attempts
+  // say where it broke: before the headers (the vendor never answered), in the body (the answer
+  // was cut off on the way back), or what the answer was.
+  logger.error('generation failed', { jobId: ledger.id, stage, jobCode: failure.jobCode, ...context, reason, attempts: tried, error })
+  // A declined photo or text is the user's input, not an outage; it stays out of the
+  // failure-rate alert and is still counted in the `generate` event's error_code.
+  const alert = ledger.alerts && !QUIET_FAILURES.has(failure.jobCode)
+  if (alert) captureError(error, { alert: 'generation_failed', fields: { jobId: ledger.id, stage, jobCode: failure.jobCode, source: ledger.source, reason } })
+  const refunded = await ledger.fail(failure.jobCode, cost)
+  await noteAttemptsSafely(ledger, tried)
+  // After the refund, so this job counts as failed in the Owner's failure-rate check (T72); the
+  // check itself runs after the response (after()), never on this request.
+  if (alert) noteGenerationFailure()
+  return new GenerationFailure(failure.error, ledger.id, refunded, failure.jobCode)
 }
 
 // A user's job: output under outputs/, uploads kept next to it (T40), confirm_job or refund_job.
@@ -209,6 +279,11 @@ export function settleGeneration(
     },
     confirm: (keptInputs, cost) => confirmJob(deps.db, { jobId: job.id, outputKey, keptInputs, ...cost }),
     fail: (errorCode, cost) => refundSafely(deps.db, job.id, errorCode, cost),
+    noteAttempts: async (attempts) => {
+      const { error } = await deps.db.from('generation_jobs').update({ provider_attempts: attempts }).eq('id', job.id)
+        .abortSignal(AbortSignal.timeout(3_000))
+      if (error) throw new Error(error.message)
+    },
   }
   // A finished public work goes to the content screen right after the response (§9 第 5 条).
   return settleProviderCall(deps, ledger, call, decision).then((settled) => {

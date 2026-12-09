@@ -64,7 +64,11 @@ export type PaymentReceivedAlert = {
   renewal: boolean
 }
 
-export type GenerationSpikeAlert = { kind: 'generation_spike'; failed: number; total: number; windowMinutes: number }
+// mix: the most common failure reason and provider line among them (absent when not read).
+export type GenerationSpikeAlert = {
+  kind: 'generation_spike'; failed: number; total: number; windowMinutes: number
+  mix?: { reason: string; reasonCount: number; provider: string | null; providerCount: number }
+}
 
 // A user's new ticket, or their follow-up on one (reply). The notifier fills ticketType for a
 // follow-up and pending: the user's messages since the Owner last answered.

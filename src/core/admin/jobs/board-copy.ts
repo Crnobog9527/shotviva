@@ -33,6 +33,7 @@ export const BOARD_COPY = {
       credits: '积分 · 池',
       cost: '成本',
       error: '失败原因',
+      attempts: '出图尝试',
       toggles: '模板开关',
       compensation: '补偿',
       jobId: '任务 id',

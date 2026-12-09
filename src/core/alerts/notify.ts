@@ -15,7 +15,7 @@ import { createBackoff, type Backoff } from './backoff'
 import { createDedupe, type Dedupe } from './dedupe'
 import { enrich } from './enrich'
 import { FeishuError, sendFeishu, type FeishuDeps } from './feishu'
-import { isSpike, readFailureStats, spikeAlert } from './failure-spike'
+import { isSpike, readFailureMix, readFailureStats, spikeAlert } from './failure-spike'
 import { runtimeFeishuConfig } from './runtime-config'
 import { schedule } from './schedule'
 import { recordServerError, sentryIssuesUrl, siteErrorsAlert, type ErrorBreach, type ErrorWindow } from './site-errors'
@@ -116,7 +116,13 @@ export async function noteGenerationFailureWith(deps: NotifyDeps): Promise<void>
   deps.lastSpikeCheck.at = now
   try {
     const stats = await readFailureStats(deps.db(), now)
-    if (isSpike(stats)) await notifyOwnerWith(deps, spikeAlert(stats))
+    if (!isSpike(stats)) return
+    // Best effort: an alert without the mix beats no alert.
+    const mix = await readFailureMix(deps.db(), now).catch((error: unknown) => {
+      logger.warn('generation failure mix read failed', { error })
+      return null
+    })
+    await notifyOwnerWith(deps, spikeAlert(stats, mix))
   } catch (error) {
     logger.warn('generation failure-rate check failed', { error })
   }
