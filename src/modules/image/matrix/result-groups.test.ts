@@ -26,4 +26,16 @@ describe('multi-template results', () => {
     ])
     expect(photoNumbers(jobs).get('4')).toBe(2)
   })
+
+  it('a retried photo keeps its place: same groups, in the same order, only that tile changes', () => {
+    // retryJob swaps the failed id for the new one where it stood in the batch's view.
+    const retried = jobs.map((member) => (member.id === '3' ? { ...member, id: '3b' } : member))
+    for (const view of ['template', 'photo'] as const) {
+      const before = resultGroups(jobs, view)
+      const after = resultGroups(retried, view)
+      expect(after.map((group) => group.key)).toEqual(before.map((group) => group.key))
+      expect(after.map((group) => group.jobs.map((member) => member.id))).toEqual(before.map((group) => group.jobs.map((member) => (member.id === '3' ? '3b' : member.id))))
+    }
+    expect(photoNumbers(retried).get('3b')).toBe(photoNumbers(jobs).get('3'))
+  })
 })
