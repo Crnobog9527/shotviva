@@ -24,7 +24,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   error_code: null, created_at: '2026-12-09T12:00:00Z', finished_at: null,
   recovery_until: '2026-12-09T12:12:00Z',
   recovery: { error_code: 'PROVIDER_FAILED', input_keys: ['inputs/u/a.jpg'], keep_alpha: true, shape: { resolution: '2k', aspect_ratio: '1:1', source: null } },
-  provider_attempts: [{ n: 1, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-0123456789ab-1' }],
+  provider_attempts: [{ n: 1, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-a1b2c3d4e5f6-1' }],
   provider_usage: null,
   ...over,
 })
@@ -46,7 +46,7 @@ function fixture(lookUp: LookUp, answers: Record<string, () => { data?: unknown;
 
 const image = new Uint8Array([137, 80, 78, 71])
 const billedImage = { generated_images: 1, input_images: 0, list_cost_cny: 0.25, cny_per_usd: 7.2, list_cost_usd: 0.034722 }
-const found = (n: number) => ({ clientId: `sv-0123456789ab-${n}`, usage: billedImage })
+const found = (n: number) => ({ clientId: `sv-a1b2c3d4e5f6-${n}`, usage: billedImage })
 
 async function held(over: Record<string, unknown> = {}): Promise<HeldJob> {
   const { deps, calls } = fixture(async () => ({ usages: [], image: null, refused: false }), { claim_held_generation_jobs: () => ({ data: [row(over)] }) })
@@ -65,7 +65,7 @@ describe('settling a held job (seedream recovery D)', () => {
     const lookUp = vi.fn<LookUp>(async () => ({ usages: [found(1)], image, refused: false }))
     const { deps, calls, put } = fixture(lookUp)
     await expect(settleHeldJob(deps, job)).resolves.toBe('recovered')
-    expect(lookUp).toHaveBeenCalledWith(job, ['sv-0123456789ab-1'])
+    expect(lookUp).toHaveBeenCalledWith(job, ['sv-a1b2c3d4e5f6-1'])
     expect(put).toHaveBeenCalledWith(`outputs/${USER}/${JOB}.png`, image, 'image/png')
     expect(calls.map((c) => c.fn)).toEqual(['confirm_job'])
     expect(calls[0]!.args).toMatchObject({ p_job_id: JOB, p_output_key: `outputs/${USER}/${JOB}.png`, p_cost_usd: 0.034722,
@@ -131,23 +131,23 @@ describe('settling a held job: costs and odd cases', () => {
   it('a billed try whose download failed is looked up too, without charging its call twice', async () => {
     const lost = await held({
       provider_usage: billedImage, cost_usd: 0.034722,
-      provider_attempts: [{ n: 1, reason: 'download_failed', billed: true, client_request_id: 'sv-0123456789ab-1' }],
+      provider_attempts: [{ n: 1, reason: 'download_failed', billed: true, client_request_id: 'sv-a1b2c3d4e5f6-1' }],
     })
     const lookUp = vi.fn<LookUp>(async () => ({ usages: [found(1)], image, refused: false }))
     const { deps, calls } = fixture(lookUp)
     await expect(settleHeldJob(deps, lost)).resolves.toBe('recovered')
-    expect(lookUp).toHaveBeenCalledWith(lost, ['sv-0123456789ab-1'])
+    expect(lookUp).toHaveBeenCalledWith(lost, ['sv-a1b2c3d4e5f6-1'])
     expect(calls[0]!.args).toMatchObject({ p_cost_usd: 0.034722, p_provider_usage: billedImage })
   })
 
-  it('looks up only ids with the job’s own prefix', async () => {
+  it('never looks up an old-format id derived from the job id (a client-chosen id could steer it)', async () => {
     const mixed = await held({ provider_attempts: [
-      { n: 1, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-ffffffffffff-1' },
-      { n: 2, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-0123456789ab-2' },
+      { n: 1, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-0123456789ab-1' },
+      { n: 2, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-a1b2c3d4e5f6-2' },
     ] })
     const lookUp = vi.fn<LookUp>(async () => ({ usages: [], image: null, refused: false }))
     await settleHeldJob(fixture(lookUp).deps, mixed)
-    expect(lookUp).toHaveBeenCalledWith(mixed, ['sv-0123456789ab-2'])
+    expect(lookUp).toHaveBeenCalledWith(mixed, ['sv-a1b2c3d4e5f6-2'])
   })
 
   it('Ark refused every call: refunded at once, inside the window', async () => {
@@ -169,7 +169,7 @@ describe('settling a held job: costs and odd cases', () => {
 describe('a recovery run', () => {
   it('claims a batch with a lease and tallies each outcome', async () => {
     const { deps, calls } = fixture(async (job) => ({ usages: [], image: job.id === JOB ? image : null, refused: false }), {
-      claim_held_generation_jobs: () => ({ data: [row(), row({ id: OTHER, provider_attempts: [{ n: 1, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-000000000000-1' }] }), { id: 'bad' }] }),
+      claim_held_generation_jobs: () => ({ data: [row(), row({ id: OTHER, provider_attempts: [{ n: 1, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-f0e1d2c3b4a5-1' }] }), { id: 'bad' }] }),
     })
     const tally = await runHeldRecovery(deps)
     expect(calls[0]).toEqual({ fn: 'claim_held_generation_jobs', args: { p_limit: 5, p_lease: '70 seconds' } })

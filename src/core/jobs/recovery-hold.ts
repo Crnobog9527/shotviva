@@ -46,14 +46,17 @@ const LOST_IMAGE = new Set(['download_failed', 'deadline_in_body'])
 export type RecoverableCall = { clientId: string; counted: boolean }
 
 // The calls of this job whose image may exist at Ark: a try that may have been billed, or one
-// that was billed but whose image download failed. Only ids carrying this job's own prefix, so a
-// look-up never reaches another job's (or a test run's) calls.
+// that was billed but whose image download failed. Only the ids recorded in this job's own
+// attempts, whose prefix is random per settlement (settle-generation); the look-up then keeps only
+// log records whose X-Client-Request-Id equals one of them exactly. An id in the old format (the
+// first 12 hex of the job id, which a client-supplied job id could steer) is never looked up: such
+// a job refunds as before.
 export function recoverableCalls(jobId: string, attempts: readonly StoredAttempt[]): RecoverableCall[] {
-  const prefix = clientRequestPrefix(jobId)
-  if (!prefix) return []
+  const derived = clientRequestPrefix(jobId)
   return attempts
     .filter((attempt) => attempt.maybe_billed || (attempt.billed && LOST_IMAGE.has(attempt.reason)))
-    .filter((attempt) => attempt.client_request_id && CLIENT_REQUEST_ID.test(attempt.client_request_id) && attempt.client_request_id.startsWith(`${prefix}-`))
+    .filter((attempt) => attempt.client_request_id && CLIENT_REQUEST_ID.test(attempt.client_request_id)
+      && !(derived && attempt.client_request_id.startsWith(`${derived}-`)))
     .map((attempt) => ({ clientId: attempt.client_request_id!, counted: Boolean(attempt.billed) }))
 }
 

@@ -17,7 +17,7 @@ let db: Client
 let templateId: string
 
 const note = { error_code: 'PROVIDER_FAILED', input_keys: [], keep_alpha: false, shape: { resolution: '2k', aspect_ratio: '1:1', source: null } }
-const attempts = [{ n: 1, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-0123456789ab-1' }]
+const attempts = [{ n: 1, reason: 'truncated_body', maybe_billed: true, client_request_id: 'sv-a1b2c3d4e5f6-1' }]
 const hold = (jobId: string, over: Record<string, unknown> = {}) => callRpc(service, 'hold_generation_job',
   { p_job_id: jobId, p_hold: '8 minutes', p_recovery: note, p_attempts: attempts, ...over }, z.boolean())
 const claim = (limit = 50) => callRpc(service, 'claim_held_generation_jobs', { p_limit: limit, p_lease: '70 seconds' }, z.array(z.object({ id: z.string() })))

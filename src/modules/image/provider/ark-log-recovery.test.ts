@@ -11,7 +11,7 @@ const line = {
 }
 const shape = { resolution: '2k' as const, aspectRatio: '1:1' }
 const record = (over: Partial<ArkLogRecord> = {}): ArkLogRecord => ({
-  clientId: 'sv-0123456789ab-1', endpointId: null, modelName: null, statusCode: 200, errorCode: null,
+  clientId: 'sv-a1b2c3d4e5f6-1', endpointId: null, modelName: null, statusCode: 200, errorCode: null,
   output: { model: 'doubao-seedream-5-5-251201', data: [{ url: 'https://ark-content-generation-cn-beijing.tos-cn-beijing.volces.com/a.png', size: '2048x2048' }], usage: { generated_images: 1 } },
   ...over,
 })
@@ -19,7 +19,7 @@ const record = (over: Partial<ArkLogRecord> = {}): ArkLogRecord => ({
 describe('billed calls from Ark’s log', () => {
   it('prices an answered call of the job’s model like a live answer', () => {
     expect(billedCalls([record()], line, shape)).toEqual([{
-      clientId: 'sv-0123456789ab-1', url: expect.stringContaining('volces.com'),
+      clientId: 'sv-a1b2c3d4e5f6-1', url: expect.stringContaining('volces.com'),
       usage: { generated_images: 1, input_images: 0, list_cost_cny: 0.25, cny_per_usd: 7.2, list_cost_usd: 0.034722 },
     }])
   })
@@ -45,18 +45,18 @@ describe('the recovered image', () => {
     const bytes = await png()
     const fetcher = vi.fn<typeof fetch>(async (url) => String(url).includes('/b.png') ? new Response(bytes, { headers: { 'content-length': String(bytes.length) } }) : new Response(null, { status: 403 }))
     const calls = [
-      { clientId: 'sv-0123456789ab-1', usage: null, url: 'https://evil.example.com/a.png' },
-      { clientId: 'sv-0123456789ab-2', usage: null, url: 'https://ark-content-generation-cn-beijing.tos-cn-beijing.volces.com/a.png' },
-      { clientId: 'sv-0123456789ab-3', usage: null, url: 'https://ark-content-generation-cn-beijing.tos-cn-beijing.volces.com/b.png' },
+      { clientId: 'sv-a1b2c3d4e5f6-1', usage: null, url: 'https://evil.example.com/a.png' },
+      { clientId: 'sv-a1b2c3d4e5f6-2', usage: null, url: 'https://ark-content-generation-cn-beijing.tos-cn-beijing.volces.com/a.png' },
+      { clientId: 'sv-a1b2c3d4e5f6-3', usage: null, url: 'https://ark-content-generation-cn-beijing.tos-cn-beijing.volces.com/b.png' },
     ]
     const image = await recoveredImage(calls, shape, { fetch: fetcher, signal: new AbortController().signal, waits: [0, 0, 0] })
-    expect(image?.clientId).toBe('sv-0123456789ab-3')
+    expect(image?.clientId).toBe('sv-a1b2c3d4e5f6-3')
     expect(fetcher.mock.calls.every(([url]) => String(url).includes('volces.com'))).toBe(true)
   })
 
   it('is null when no link can be fetched', async () => {
     const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 404 }))
-    const calls = [{ clientId: 'sv-0123456789ab-1', usage: null, url: 'https://ark-content-generation-cn-beijing.tos-cn-beijing.volces.com/a.png' }]
+    const calls = [{ clientId: 'sv-a1b2c3d4e5f6-1', usage: null, url: 'https://ark-content-generation-cn-beijing.tos-cn-beijing.volces.com/a.png' }]
     await expect(recoveredImage(calls, shape, { fetch: fetcher, signal: new AbortController().signal, waits: [0, 0, 0] })).resolves.toBeNull()
   })
 })
@@ -64,9 +64,9 @@ describe('the recovered image', () => {
 describe('calls Ark refused', () => {
   it('is refused only when every call is in the log and each record is an error', () => {
     const refusedRecord = record({ statusCode: 400, errorCode: 'OutputImageSensitiveContentDetected', output: null })
-    expect(allRefused([refusedRecord], ['sv-0123456789ab-1'])).toBe(true)
-    expect(allRefused([refusedRecord], ['sv-0123456789ab-1', 'sv-0123456789ab-2'])).toBe(false)
-    expect(allRefused([refusedRecord, record()], ['sv-0123456789ab-1'])).toBe(false)
-    expect(allRefused([record({ statusCode: null, output: null })], ['sv-0123456789ab-1'])).toBe(false)
+    expect(allRefused([refusedRecord], ['sv-a1b2c3d4e5f6-1'])).toBe(true)
+    expect(allRefused([refusedRecord], ['sv-a1b2c3d4e5f6-1', 'sv-a1b2c3d4e5f6-2'])).toBe(false)
+    expect(allRefused([refusedRecord, record()], ['sv-a1b2c3d4e5f6-1'])).toBe(false)
+    expect(allRefused([record({ statusCode: null, output: null })], ['sv-a1b2c3d4e5f6-1'])).toBe(false)
   })
 })

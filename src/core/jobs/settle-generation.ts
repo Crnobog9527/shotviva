@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { randomBytes } from 'node:crypto'
+
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { noteGenerationFailure, noteSaleFloorCheck } from '../alerts'
@@ -14,7 +16,7 @@ import { estimatedRouterCost, jobCostUsd } from './job-cost'
 import { copyKindFor } from '../storage/rules'
 import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
-import { attemptFromError, clientRequestPrefix, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
+import { attemptFromError, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
 import { holdJob, recoverableCalls, type RecoveryNote } from './recovery-hold'
 import { confirmJob, refundJob, type JobCost } from './settlement'
 import { totalUsage } from './usage-total'
@@ -261,11 +263,14 @@ export async function settleProviderCall<T>(
   const timeoutMs = deps.providerTimeoutMs ?? PROVIDER_TIMEOUT_MS
   const receipts: Receipts = { current: null, earlier: [] }
   const plan = retryPlan(deps, log.startedAt + timeoutMs)
+  // sv-<12 random hex>, once per settlement and shared by its tries (control, review of #1109):
+  // nothing a client sends (a job id) can steer which of Ark's logged calls a job later claims.
+  const clientRequestId = `sv-${randomBytes(6).toString('hex')}`
   // The Vercel log line carries the region; this says what was asked and of whom.
   const context = { provider: deps.provider.id, timeoutMs, ...callShape(call) }
   try {
     const output = await withDeadline(
-      (signal) => generateRetrying(deps.provider, { ...call, clientRequestId: clientRequestPrefix(ledger.id), signal, noteUsage: (receipt) => { receipts.current = receipt }, noteAttempt: log.note }, plan, receipts),
+      (signal) => generateRetrying(deps.provider, { ...call, clientRequestId, signal, noteUsage: (receipt) => { receipts.current = receipt }, noteAttempt: log.note }, plan, receipts),
       timeoutMs,
       controller,
     )

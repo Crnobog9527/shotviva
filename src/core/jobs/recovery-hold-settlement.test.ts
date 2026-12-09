@@ -17,7 +17,7 @@ const call: Omit<ProviderInput, 'signal'> = {
 const lostAnswer: GenerationProvider['generate'] = async (input) => {
   const attempt: ProviderAttempt = { n: 1, started_at: Date.now(), status: 200, bytes: 10 }
   input.noteAttempt?.(attempt)
-  attempt.client_request_id = 'sv-0123456789ab-1'
+  attempt.client_request_id = 'sv-a1b2c3d4e5f6-1'
   attempt.reason = 'truncated_body'
   throw new ProviderError('failed', 'ark truncated_body', { transient: true })
 }
@@ -39,7 +39,7 @@ describe('holding a possibly billed failure for recovery', () => {
     await expect(run()).resolves.toBe('running')
     expect(fail).not.toHaveBeenCalled()
     expect(hold).toHaveBeenCalledTimes(1)
-    expect(hold).toHaveBeenCalledWith('PROVIDER_FAILED', [expect.objectContaining({ client_request_id: 'sv-0123456789ab-1', maybe_billed: true })], expect.anything())
+    expect(hold).toHaveBeenCalledWith('PROVIDER_FAILED', [expect.objectContaining({ client_request_id: 'sv-a1b2c3d4e5f6-1', maybe_billed: true })], expect.anything())
   })
 
   it('refunds at once when the hold is refused, fails, or the ledger cannot hold', async () => {
@@ -53,7 +53,7 @@ describe('holding a possibly billed failure for recovery', () => {
   it('never holds a failure Ark did not bill, or one without our client id', async () => {
     const hold = vi.fn(async () => 'running')
     const refused = fixture(async (input) => {
-      input.noteAttempt?.({ n: 1, started_at: Date.now(), status: 400, client_request_id: 'sv-0123456789ab-1', reason: 'http_4xx' })
+      input.noteAttempt?.({ n: 1, started_at: Date.now(), status: 400, client_request_id: 'sv-a1b2c3d4e5f6-1', reason: 'http_4xx' })
       throw new ProviderError('failed', 'ark 400')
     }, hold)
     await expect(refused.run()).rejects.toMatchObject({ refunded: true })
@@ -71,7 +71,7 @@ describe('holding a possibly billed failure for recovery', () => {
     const ledger: SettleLedger<string> = { id: '01234567-89ab-4000-8000-000000000001', source: 'web', alerts: false, hold, fail,
       store: async () => { throw new Error('r2 down') }, confirm: async () => 'succeeded' }
     const generate: GenerationProvider['generate'] = async (input) => {
-      input.noteAttempt?.({ n: 1, started_at: Date.now(), reason: 'ok', status: 200, client_request_id: 'sv-0123456789ab-1' })
+      input.noteAttempt?.({ n: 1, started_at: Date.now(), reason: 'ok', status: 200, client_request_id: 'sv-a1b2c3d4e5f6-1' })
       return { bytes: new Uint8Array(), contentType: 'image/png' }
     }
     const deps = { provider: { id: 'ark', generate }, providerTimeoutMs: 1_000, rateLimitRetryWaitsMs: [] } as unknown as SettleDeps
