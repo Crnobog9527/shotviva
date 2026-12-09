@@ -75,7 +75,8 @@ export type ProviderAttempt = {
   // The vendor reported a generated image for this attempt (Ark bills those).
   billed?: boolean
   // Ark's response_format url: the image fetched from its storage after the answer. Tries
-  // (Range-resumed), bytes received and time from the start of the attempt to the end of it.
+  // (Range-resumed), bytes received, and time from the start of the download (after Ark answered)
+  // to its end: the download alone, not the generation (body_ms is when Ark's answer ended).
   download_tries?: number
   download_bytes?: number
   download_ms?: number

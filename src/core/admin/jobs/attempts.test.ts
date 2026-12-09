@@ -14,6 +14,12 @@ describe('出图尝试 in the job drawer', () => {
       .toBe('第 1 次 · 图已生成但回传中途断开（响应被截断）（UND_ERR_SOCKET） · HTTP 200 · 首包 92.1s · 结束 140.3s · 收到 3.1MB / 8.2MB · 模型已计费 · 请求号 req-1')
   })
 
+  it('shows the generation and the download as separate times for Seedream by link', () => {
+    expect(attemptLine({ n: 1, reason: 'ok', status: 200, headers_ms: 64_000, body_ms: 65_400, billed: true,
+      download_tries: 1, download_bytes: 6_500_000, download_ms: 3_500 }))
+      .toBe('第 1 次 · 成功 · HTTP 200 · 首包 64.0s · 生成 65.4s · 下载 3.5s（1 次，6.2MB） · 模型已计费')
+  })
+
   it('ignores missing or malformed values', () => {
     expect(parseAttempts(null)).toBeNull()
     expect(parseAttempts([])).toBeNull()

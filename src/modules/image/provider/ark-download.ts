@@ -154,6 +154,7 @@ export async function downloadImage(
   const url = allowedImageUrl(raw)
   if (!url) throw new ProviderError('failed', 'ark image link not on an allowed host')
   const progress: Progress = { chunks: [], have: 0, total: null }
+  const began = Date.now()
   let last = 'unknown'
   for (let tries = 1; tries <= DOWNLOAD_TRIES; tries++) {
     attempt.download_tries = tries
@@ -163,7 +164,7 @@ export async function downloadImage(
     } catch (error) {
       last = triedAndFailed(error, signal)
     } finally {
-      attempt.download_ms = Date.now() - attempt.started_at
+      attempt.download_ms = Date.now() - began
     }
     if (tries < DOWNLOAD_TRIES) await pause(waits[tries - 1] ?? 3_000, signal).catch(() => { throw stopped() })
   }
