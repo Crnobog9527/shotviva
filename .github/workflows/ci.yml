@@ -49,6 +49,7 @@ jobs:
 
   observe-guard:
     needs: typecheck
+    if: ${{ !cancelled() && needs.typecheck.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -66,6 +67,7 @@ jobs:
 
   displace-guard:
     needs: observe-guard
+    if: ${{ !cancelled() && needs.observe-guard.result == 'success' }}
     concurrency:
       group: guard-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
       cancel-in-progress: true
