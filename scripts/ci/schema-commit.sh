@@ -69,12 +69,12 @@ post 'supabase db tests' "$(conclusion "$DB_RESULT")" "$carried"
 if [ -n "${GATE_RESULT:-}" ]; then
   # Never carry a skipped or unknown parent gate as a passing protected check.
   result=failure
-  if [ "$GATE_RESULT" = success ] && scripts/ci/schema-pr-state.sh "$new_head"; then result=success; fi
+  if [ "$GATE_RESULT" = success ] && scripts/ci/schema-pr-state.sh "$new_head" "$OLD_HEAD"; then result=success; fi
   post 'CI gate' "$result" "$carried"
 fi
-post 'no silent reverts of recent main' success "Checked this schema child before pushing it in $RUN_URL."
+post 'stale / no silent reverts of recent main' success "Checked this schema child before pushing it in $RUN_URL."
 if [ "$migrations" = true ]; then
   ran="Ran in $RUN_URL against this commit before it was pushed (T88)."
-  post 'merged migrations unchanged' success "$ran"
-  post 'new migrations keep the deployed code working' success "$ran"
+  post 'append / merged migrations unchanged' success "$ran"
+  post 'expand / new migrations keep the deployed code working' success "$ran"
 fi

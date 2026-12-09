@@ -32,7 +32,7 @@ beforeEach(() => {
   write('bin/gh', [
     '#!/bin/sh',
     'case "$2" in',
-    `  */pulls/*) jq -n --arg sha "$(git rev-parse pr)" '{head:{sha:$sha},title:"",base:{ref:"main"}}' ;;`,
+    `  */pulls/*) jq -n --arg sha "$(git rev-parse pr)" '{head:$sha,title:"",base:"main"}' ;;`,
     '  *) echo "$*" >> "$CHECK_LOG" ;;',
     'esac',
   ].join('\n'))
@@ -102,10 +102,38 @@ it('pushes only the verified schema child and posts the guard results for a safe
   expect(git('rev-parse', 'pr^{tree}')).toBe(tree)
   expect(git('diff', '--name-only', head, 'pr')).toBe(schema)
   const checks = readFileSync(join(dir, 'checks'), 'utf8')
-  expect(checks).toContain('name=no silent reverts of recent main')
+  expect(checks).toContain('name=stale / no silent reverts of recent main')
   expect(checks).toContain('name=CI gate -f head_sha=' + git('rev-parse', 'pr') + ' -f status=completed -f conclusion=success')
-  expect(checks).toContain('name=merged migrations unchanged')
-  expect(checks).toContain('name=new migrations keep the deployed code working')
+  expect(checks).toContain('name=append / merged migrations unchanged')
+  expect(checks).toContain('name=expand / new migrations keep the deployed code working')
   // The codex-findings job in ci.yml posts "Codex findings" on exactly this commit.
   expect(readFileSync(join(dir, 'outputs'), 'utf8')).toBe(`new-head=${git('rev-parse', 'pr')}\n`)
+})
+
+it('retries only a still-propagating old head with unchanged PR metadata', () => {
+  write('bin/sleep', '#!/bin/sh\nexit 0\n')
+  write('bin/gh', [
+    '#!/bin/sh',
+    'count=$(cat calls); count=$((count + 1)); echo "$count" > calls',
+    'sed -n "${count}p" responses',
+  ].join('\n'))
+  execFileSync('chmod', ['+x', join(dir, 'bin/sleep'), join(dir, 'bin/gh')])
+  const old = { head: 'old', base: 'main', title: 'PR' }
+  const next = { ...old, head: 'new' }
+  const probes = [
+    { replies: [old, next], success: true, calls: 2 },
+    { replies: [{ ...old, title: 'edited' }, next], success: false, calls: 1 },
+    { replies: [{ ...old, base: 'retargeted' }, next], success: false, calls: 1 },
+    { replies: [{ ...old, head: 'some-other-push' }, next], success: false, calls: 1 },
+    { replies: [old, old, old, old], success: false, calls: 4 },
+  ]
+  for (const probe of probes) {
+    write('calls', '0')
+    write('responses', probe.replies.map((row) => JSON.stringify(row)).join('\n') + '\n')
+    const result = spawnSync('bash', [state, 'new', 'old'], { cwd: dir, env: {
+      ...process.env, PATH: join(dir, 'bin') + ':' + process.env.PATH, PR_TITLE: 'PR', PR_BASE: 'main', REPO: 'fixture/repo', PR_NUMBER: '1',
+    } })
+    expect(result.status === 0).toBe(probe.success)
+    expect(readFileSync(join(dir, 'calls'), 'utf8').trim()).toBe(String(probe.calls))
+  }
 })
