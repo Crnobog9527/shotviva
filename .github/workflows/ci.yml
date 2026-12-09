@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   # Runs everything, Lighthouse included.
@@ -10,7 +11,7 @@ on:
 # A new push to a PR cancels that PR's run in progress. Pushes to main are grouped per commit,
 # so every merge gets a complete run and none is cancelled or dropped from the queue.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.run_attempt > 1 && format('rerun-{0}', github.run_id) || (github.event.action != 'edited' && 'head' || ((github.event.changes.title != null || github.event.changes.base != null) && 'reviewed-metadata' || format('edit-{0}', github.run_id)))) || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -33,12 +34,73 @@ env:
   NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: c2hvdHZpdmEtY2ktZmluZ2VycHJpbnQta2V5LTAwMDE=
 
 jobs:
+  # Edited runs have their own concurrency group. Only a known body-only edit may do nothing.
+  edit:
+    # GitHub queues this check before a hosted runner is available. The first step
+    # creates a newer pending gate before this job can finish successfully.
+    name: ${{ github.event.action == 'edited' && (github.event.changes.title != null || github.event.changes.base != null) && 'CI gate' || 'Classify PR edit' }}
+    if: github.event_name == 'pull_request' && github.event.action == 'edited'
+    runs-on: ubuntu-latest
+    permissions:
+      checks: write
+    outputs:
+      body_only: ${{ steps.edit.outputs.body_only }}
+      pending_gate_id: ${{ steps.pending.outputs.id }}
+    steps:
+      - id: pending
+        name: Mark CI gate pending for the edited title or base
+        if: github.event.changes.title != null || github.event.changes.base != null
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/check-runs" --jq .id \
+            -f name='CI gate' -f head_sha="$PR_HEAD" -f status=in_progress \
+            -f details_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - id: edit
+        run: |
+          value=$(jq -r '(.changes | type == "object" and keys == ["body"])' "$GITHUB_EVENT_PATH")
+          echo "body_only=$value" >> "$GITHUB_OUTPUT"
+
+  # pull_request loads these workflow definitions from the candidate merge ref. The three
+  # executables come only from main. CI/workflow changes themselves require independent review.
+  stale:
+    permissions:
+      contents: read
+      pull-requests: read
+    needs: edit
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && needs.edit.outputs.body_only != 'true'
+    uses: ./.github/workflows/stale-revert.yml
+
+  append:
+    permissions:
+      contents: read
+      pull-requests: read
+    needs: stale
+    if: >-
+      !cancelled() && needs.stale.outputs.append == 'true'
+    uses: ./.github/workflows/db-migrations-append-only.yml
+
+  expand:
+    permissions:
+      contents: read
+      pull-requests: read
+    needs: stale
+    if: >-
+      !cancelled() && needs.stale.outputs.expand == 'true'
+    uses: ./.github/workflows/db-migrations-expand-only.yml
+
   # "lint · typecheck · test · build" (required through the CI gate) is the sum of four jobs that
   # run in parallel: lint, typecheck, unit tests and the build with its checks. Each decides on its
   # own, from the same commit, whether there is code to check (.github/actions/changes); the sum
   # passes only when all four succeeded and agree (scripts/ci/checks-verify.mjs). Lighthouse needs
   # only the build, so it starts as soon as the build is done.
   lint:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true'
     name: lint
     runs-on: ubuntu-latest
     outputs:
@@ -62,6 +124,9 @@ jobs:
         run: pnpm lint
 
   typecheck:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true'
     name: typecheck
     runs-on: ubuntu-latest
     outputs:
@@ -85,6 +150,9 @@ jobs:
         run: pnpm typecheck
 
   unit:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true'
     name: unit tests
     runs-on: ubuntu-latest
     outputs:
@@ -108,6 +176,9 @@ jobs:
         run: pnpm test
 
   build:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true'
     name: build
     runs-on: ubuntu-latest
     outputs:
@@ -192,22 +263,45 @@ jobs:
   # cancelled, so it is never skipped (a skipped required check would count as passed). Its
   # outputs are the build's, for Lighthouse's decision in the gate.
   checks:
-    name: lint · typecheck · test · build
-    needs: [lint, typecheck, unit, build]
-    if: always()
+    name: ${{ needs.edit.outputs.body_only == 'true' && 'Ignored PR body edit (code)' || 'lint · typecheck · test · build' }}
+    # This existing join samples metadata after all the parallel work. A late superseded run
+    # gets its own name instead of replacing the required CI gate for a newer PR title or base.
+    needs: [edit, lint, typecheck, unit, build, db, lighthouse-base, lighthouse, stale, append, expand]
+    permissions:
+      contents: read
+      pull-requests: read
+    if: always() && needs.edit.outputs.body_only != 'true'
     runs-on: ubuntu-latest
     outputs:
+      metadata: ${{ steps.metadata.outputs.state }}
       code: ${{ needs.build.outputs.code }}
       fingerprint: ${{ needs.build.outputs.fingerprint }}
       pages: ${{ needs.build.outputs.pages }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: refs/heads/main
           sparse-checkout: scripts/ci
           persist-credentials: false
       - env:
           RESULTS: ${{ toJSON(needs) }}
         run: node scripts/ci/checks-verify.mjs
+      - id: metadata
+        name: Identify superseded PR events
+        if: always() && github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+            jq -er --arg head "$PR_HEAD" --arg title "$PR_TITLE" --arg base "$PR_BASE" '
+              if ([.head.sha,.title,.base.ref] | all(type == "string" and length > 0)) then
+                if .head.sha == $head and .title == $title and .base.ref == $base then "current" else "superseded" end
+              else error("incomplete live PR metadata") end')
+          echo "state=$state" >> "$GITHUB_OUTPUT"
 
   # The database stage (T88) is three jobs. "supabase schema" and the four "supabase db tests (k/4)"
   # shards each start their own local Supabase and run in parallel; "supabase db tests", the
@@ -219,6 +313,9 @@ jobs:
   # Schema check, kept apart from the tests so the snapshot comes from migrations only, never from
   # test data, and so the release dry run gets a database no test is writing to.
   db-schema:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true'
     name: supabase schema
     runs-on: ubuntu-latest
     outputs:
@@ -284,6 +381,9 @@ jobs:
   # serial within it, as `pnpm test:db` runs them. Every shard uploads a record of what it decided
   # and the JSON report of what it ran, even when it fails, for the sum below to check.
   db-shard:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true'
     name: supabase db tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     strategy:
@@ -346,9 +446,9 @@ jobs:
   # Runs even when a shard failed or the run was cancelled, so it is never skipped: a skipped
   # required check would count as passed.
   db:
-    name: supabase db tests
-    needs: [db-schema, db-shard]
-    if: always()
+    name: ${{ needs.edit.outputs.body_only == 'true' && 'Ignored PR body edit (database)' || 'supabase db tests' }}
+    needs: [edit, db-schema, db-shard]
+    if: always() && needs.edit.outputs.body_only != 'true'
     runs-on: ubuntu-latest
     outputs:
       schema-fix: ${{ needs.db-schema.outputs.fix }}
@@ -375,8 +475,10 @@ jobs:
   # The base commit's fingerprint, built here in parallel with the checks. Skipped when the change
   # forces Lighthouse anyway (scripts/ci/lighthouse-force.sh) or has no code.
   lighthouse-base:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true' && github.event_name == 'pull_request'
     name: lighthouse baseline
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.changes.outputs.code }}
@@ -509,13 +611,18 @@ jobs:
   # an unchanged fingerprint, everything on a docs-only change). The baseline is advisory: when it
   # fails, Lighthouse runs and decides.
   gate:
-    name: CI gate
-    needs: [checks, build, db, lighthouse-base, lighthouse]
-    if: always()
+    name: ${{ needs.edit.outputs.body_only == 'true' && 'Ignored PR body edit' || (needs.checks.outputs.metadata == 'superseded' && 'Superseded CI verdict' || 'CI gate') }}
+    needs: [edit, checks, build, db, lighthouse-base, lighthouse, stale, append, expand]
+    permissions:
+      checks: write
+      contents: read
+      pull-requests: read
+    if: always() && needs.edit.outputs.body_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: refs/heads/main
           sparse-checkout: scripts/ci
           persist-credentials: false
       - env:
@@ -531,20 +638,68 @@ jobs:
           BASE_PAGES: ${{ needs.lighthouse-base.outputs.pages }}
           EVENT: ${{ github.event_name }}
         run: node scripts/ci/ci-gate.mjs
+      - name: Verify all applicable PR guards and the current PR state
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          METADATA: ${{ needs.checks.outputs.metadata }}
+          STALE_TITLE: ${{ needs.stale.outputs.title_hash }}
+          APPEND_TITLE: ${{ needs.append.outputs.title_hash }}
+          EXPAND_TITLE: ${{ needs.expand.outputs.title_hash }}
+          STALE: ${{ needs.stale.result }}
+          STALE_HEAD: ${{ needs.stale.outputs.verified_head }}
+          APPEND: ${{ needs.append.result }}
+          APPEND_HEAD: ${{ needs.append.outputs.verified_head }}
+          NEED_APPEND: ${{ needs.stale.outputs.append }}
+          EXPAND: ${{ needs.expand.result }}
+          EXPAND_HEAD: ${{ needs.expand.outputs.verified_head }}
+          NEED_EXPAND: ${{ needs.stale.outputs.expand }}
+        run: |
+          [[ "$METADATA" == current ]] || { echo "::error::PR event superseded or live metadata unavailable"; exit 1; }
+          title_hash=$(printf %s "$PR_TITLE" | sha256sum | cut -d' ' -f1)
+          check_migration_guard() {
+            case "$1/$2/$3/$5" in
+              "true/success/$PR_HEAD/$title_hash" | 'false/skipped//') return ;;
+              *) echo "::error::$4 guard evidence is missing or inconsistent"; return 1 ;;
+            esac
+          }
+          [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ && "$STALE" == success && "$STALE_HEAD" == "$PR_HEAD" && "$STALE_TITLE" == "$title_hash" ]] || { echo "::error::Missing successful stale-revert proof for this head"; exit 1; }
+          check_migration_guard "$NEED_APPEND" "$APPEND" "$APPEND_HEAD" append-only "$APPEND_TITLE"
+          check_migration_guard "$NEED_EXPAND" "$EXPAND" "$EXPAND_HEAD" expand-only "$EXPAND_TITLE"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+            jq -e --arg head "$PR_HEAD" --arg title "$PR_TITLE" --arg base "$PR_BASE" \
+              '.head.sha == $head and .title == $title and .base.ref == $base' > /dev/null
+      # The API check can be in a different suite. Finish only this run's own
+      # placeholder after the live guard verdict; a superseded edit stays pending.
+      - name: Complete the pending edit check with the verified verdict
+        if: >-
+          !cancelled() && needs.edit.outputs.pending_gate_id != '' && needs.checks.outputs.metadata == 'current'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_ID: ${{ needs.edit.outputs.pending_gate_id }}
+          VERDICT: ${{ job.status }}
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" --silent \
+            -f status=completed -f conclusion="$VERDICT"
 
   # T88: commits the schema.sql the db job regenerated to the PR branch, once both required jobs
   # and the gate have finished, and posts their results on the new commit
-  # (scripts/ci/schema-commit.sh). The only job with write access, and it installs and builds
+  # (scripts/ci/schema-commit.sh). The only job with contents write access, and it installs and builds
   # nothing. Runs for same-repo PRs only (the db job prepares a fix for nothing else) and never
   # on top of its own commit.
   schema-sql:
     name: commit regenerated schema.sql
     needs: [checks, db, gate]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.db.outputs.schema-fix == 'true' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.checks.outputs.metadata == 'current' && needs.db.outputs.schema-fix == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       checks: write
+      pull-requests: read
     outputs:
       new-head: ${{ steps.commit.outputs.new-head }}
     steps:
@@ -570,6 +725,8 @@ jobs:
           OLD_HEAD: ${{ github.event.pull_request.head.sha }}
           HEAD_REF: ${{ github.head_ref }}
           # Through env, never interpolated into the script: titles are untrusted input.
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           CHECKS_RESULT: ${{ needs.checks.result }}
           DB_RESULT: ${{ needs.db.result }}
@@ -577,7 +734,10 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
-        run: scripts/ci/schema-commit.sh
+        run: |
+          # A base predating the guarded writer cannot carry CI gate to an untested schema child.
+          scripts/ci/schema-pr-state.sh "$OLD_HEAD"
+          scripts/ci/schema-commit.sh
 
   # The schema.sql commit above starts no workflow run, so nothing would post the required "Codex
   # findings" check on it. This job runs the same evaluation as codex-review.yml against the new
