@@ -42,15 +42,14 @@ to prepare the separate invitation acceptance account.
 | `qa-max` | qa-max@shotviva.com | Max tier from a `max_yearly` purchase (paid until a year after the first run), 6 free + 3360 paid credits |
 | `qa-free` | qa-free@shotviva.com | Signup credits only: 6 free, 0 paid, no tier |
 | `qa-graylum` | qa-graylum@shotviva.com | Graylum connection tests only. Deleted and recreated by its own reset: the free pool keeps whatever the real signup grant gives (as for a new account, so a partner generation can succeed), 0 paid, no tier, no Graylum link |
-| `qa-enterprise` | qa-enterprise@shotviva.com | Enterprise (org) checks only. Owner of the test site's QA org 「QA 企业」 (made once in `/admin/orgs` by `qa-admin`, 企业联盟 on), so `/zh/partners/enterprise` and the org console open for it. Never recreated, outside `qa:accounts`; its reset only puts its personal pools back to 6 free, 0 paid |
 | `qa-invitee` | qa-invitee@shotviva.com | Created by its own reset with a fixed test signup IP, the configured signup grant in the free pool and no prior payment or invitation |
 
 For Graylum connection tests, use only `qa-graylum`: `pnpm qa:reset qa-graylum`, then
 `pnpm qa:login qa-graylum`. Every reset gives it a new identity, so a rerun starts unlinked.
-Do not use `qa-free` for enterprise (org) tests; use `qa-enterprise`. Once it owns an org, its reset can no longer delete
+Do not use `qa-free` for enterprise (org) tests. Once it owns an org, its reset can no longer delete
 it: the org and promo tables have no `ON DELETE CASCADE` and `service_role` may only read them, so
-`deleteUser` fails with "Database error deleting user". Enterprise checks use `qa-enterprise`, whose org is
-never expected to be reset. Affiliate checks that create no org may keep using `qa-free`.
+`deleteUser` fails with "Database error deleting user". Enterprise checks use a dedicated persona
+whose org is never expected to be reset. Affiliate checks that create no org may keep using `qa-free`.
 
 For invitation acceptance, reset `qa-invitee` before the first purchase and use
 `pnpm qa:login qa-invitee`. Resetting recreates this test identity, records `192.0.2.94`
@@ -131,7 +130,7 @@ lands on `next` (default `/account`).
 > From the repo root, which has the preview `.env.local`. For each browser window, run
 > `pnpm qa:login <persona>` (add `--next /path` to land on a specific page) and open the
 > printed link in that window only. Personas: `qa-admin`, `qa-creator`, `qa-fresh`, `qa-max`,
-> `qa-free`, `qa-invitee`, `qa-graylum` (Graylum connection tests only), `qa-enterprise` (enterprise/org tests only). Never paste the links anywhere; each works once. The window must already be through
+> `qa-free`, `qa-invitee`, `qa-graylum` (Graylum connection tests only). Never paste the links anywhere; each works once. The window must already be through
 > Vercel's deployment protection.
 >
 > Sign-up steps: sign up with `delivered+<pr>-<step>-<yyyymmddhhmm>@resend.dev`, then

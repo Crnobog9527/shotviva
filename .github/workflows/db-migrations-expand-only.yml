@@ -23,17 +23,16 @@
 # when the title changes.
 name: DB migrations expand-only
 
-# Also exercise the trusted checkout and PR fetch when this check itself changes.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-    paths:
-      - 'supabase/migrations/**'
-      - '.github/workflows/db-migrations-expand-only.yml'
-      - 'scripts/check-migrations-destructive.ts'
+  workflow_call:
+    outputs:
+      verified_head:
+        description: PR head verified by this guard.
+        value: ${{ jobs.expand-only.outputs.verified_head }}
 
 concurrency:
-  group: db-expand-only-${{ github.event.pull_request.number }}
+  # Edits get their own run so neither a body edit nor a title recheck cancels a head check.
+  group: db-expand-only-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && github.run_id || 'head' }}
   cancel-in-progress: true
 
 permissions:
@@ -42,9 +41,9 @@ permissions:
 jobs:
   expand-only:
     name: new migrations keep the deployed code working
-    # `edited` matters only for the title ([contract]); a description edit skips the job.
-    if: github.event.action != 'edited' || github.event.changes.title != null
     runs-on: ubuntu-latest
+    outputs:
+      verified_head: ${{ steps.verified.outputs.verified_head }}
     env:
       PR_HEAD: ${{ github.event.pull_request.head.sha }}
     steps:
@@ -60,8 +59,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-      - name: Scan added migrations for destructive SQL
+      - id: verified
+        name: Scan added migrations for destructive SQL
         env:
           # Through env, never interpolated into the script: titles are untrusted input.
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-migrations-destructive.ts HEAD "$PR_HEAD"
+        run: |
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-migrations-destructive.ts HEAD "$PR_HEAD"
+          echo "verified_head=$PR_HEAD" >> "$GITHUB_OUTPUT"
