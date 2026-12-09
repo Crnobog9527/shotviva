@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { JobView } from '@/core/jobs'
 
-import { applyError, applyView, restore, serialize, type TrackedJob } from './job-model'
+import { applyError, applyView, restore, runningCount, serialize, type TrackedJob } from './job-model'
 
 const job: TrackedJob = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -75,7 +75,32 @@ describe('job model', () => {
     const back = restore(raw, 2_000)
     expect(back).toHaveLength(1)
     expect(back[0]).not.toHaveProperty('previewUrl')
+    // An unheld running job older than six minutes died with its function: not restored (nor resent).
     expect(restore(raw, 1_000 + 7 * 60_000)).toEqual([])
+    expect(restore(raw, 1_000 + 14 * 60_000)).toEqual([])
     expect(restore('not json', 0)).toEqual([])
+  })
+
+  it('keeps a held job past six minutes until its hold ends, polled, never resent', () => {
+    const body = { template_id: 'pure-white', input_key: 'inputs/u/a.jpg', inputs: { copy: {}, aspect_ratio: 'original', resolution: '1k' } } as unknown as TrackedJob['body']
+    const held = applyView({ ...job, body }, view({ status: 'running', recovery_until: new Date(1_000 + 12 * 60_000).toISOString() }))
+    expect(held.heldUntil).toBe(1_000 + 12 * 60_000)
+    const back = restore(serialize([held]), 1_000 + 10 * 60_000)
+    expect(back).toHaveLength(1)
+    expect(back[0]).toMatchObject({ status: 'running' })
+    expect(restore(serialize([held]), 1_000 + 12 * 60_000 + 1)).toEqual([])
+  })
+})
+
+describe('runningCount', () => {
+  const tracked = (id: string, status: TrackedJob['status'], heldUntil?: number): TrackedJob => ({ ...job, id, status, heldUntil })
+  it('adds this tab\'s live jobs to the server list and takes out settled and held ones', () => {
+    const jobs = [tracked('a', 'running'), tracked('b', 'succeeded'), tracked('c', 'running', Date.parse('2026-12-10T12:05:00Z'))]
+    // Server list: b (settled here), c (held here), x (another tab). Live: a and x.
+    expect(runningCount(['b', 'c', 'x'], jobs)).toBe(2)
+  })
+
+  it('a held job frees the Create button', () => {
+    expect(runningCount(['c'], [tracked('c', 'running', Date.parse('2026-12-10T12:05:00Z'))])).toBe(0)
   })
 })

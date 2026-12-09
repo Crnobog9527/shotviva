@@ -119,3 +119,14 @@ describe('requeue after a 429', () => {
     expect(requeue({ ...queued(0), status: 'running' }, 1_000)).toMatchObject({ retryAt: 1_000 + RATE_LIMIT_RETRY_MS })
   })
 })
+
+describe('nextToSend: held jobs', () => {
+  it('a job the server holds for recovery does not take a slot', () => {
+    const now = 10_000
+    const held: TrackedJob = { ...queued(0), status: 'running', startedAt: 1_000, heldUntil: now + 60_000 }
+    const expired: TrackedJob = { ...held, id: 'job-x', heldUntil: now - 1 }
+    expect(nextToSend([held, queued(1)], 1, now)).toEqual(['job-1'])
+    expect(nextToSend([expired, queued(1)], 1, now)).toEqual([])
+  })
+})
+

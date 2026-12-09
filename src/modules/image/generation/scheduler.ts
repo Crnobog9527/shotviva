@@ -1,4 +1,4 @@
-import type { TrackedJob } from './job-model'
+import { isHeld, type TrackedJob } from './job-model'
 
 // The batch queue's one rule (ARCHITECTURE §6.2 "批量上传的语义"): never more requests in flight
 // than the account's concurrency (TIER_LIMITS), oldest queued photo first. A settled job,
@@ -9,7 +9,8 @@ import type { TrackedJob } from './job-model'
 export const RATE_LIMIT_RETRY_MS = 15_000
 
 export function nextToSend(jobs: readonly TrackedJob[], limit: number, now: number): string[] {
-  const inFlight = jobs.filter((job) => job.status === 'running').length
+  // A held job makes no provider call (recovery D): its slot is free for the next photo.
+  const inFlight = jobs.filter((job) => job.status === 'running' && !isHeld(job, now)).length
   const slots = Math.max(0, limit - inFlight)
   if (slots === 0) return []
   return jobs

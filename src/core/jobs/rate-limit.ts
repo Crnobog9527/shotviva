@@ -15,17 +15,30 @@ import { AppError } from '../errors'
 // partner route (T7) reuses this.
 export const RATE_LIMIT = {
   WINDOW_MS: 10 * 60 * 1000,
-  // A job still 'running' after the 300s function limit died with its function (v1 has no
-  // sweeper); stop counting it so it cannot lock the account forever.
+  // A job still 'running' after the 300s function limit died with its function; stop counting it
+  // so it cannot lock the account until the stale sweep (15 minutes) fails it.
   RUNNING_STALE_MS: 6 * 60 * 1000,
 } as const
 
-type RecentJob = { status: string; created_at: string }
+type RecentJob = { status: string; created_at: string; recovery_until?: string | null }
 export type RateLimits = Pick<TierLimits, 'concurrency' | 'perWindow'>
 
-// A 'running' row younger than the function limit is really in flight.
+// A 'running' row younger than the function limit is really in flight, unless it is held while
+// its image is looked up (recovery D): a held job makes no provider call, so it never takes a slot.
+// The browser scheduler (isHeld) and listRunningJobIds apply the same rule.
 export function isLiveRunning(job: RecentJob, now: Date): boolean {
-  return job.status === 'running' && now.getTime() - new Date(job.created_at).getTime() < RATE_LIMIT.RUNNING_STALE_MS
+  if (job.status !== 'running') return false
+  if (job.recovery_until != null && new Date(job.recovery_until).getTime() > now.getTime()) return false
+  return now.getTime() - new Date(job.created_at).getTime() < RATE_LIMIT.RUNNING_STALE_MS
+}
+
+// What the user sees as in progress: a live job, or one held while its image is looked up
+// (recovery D, up to 13 minutes after it started). A held job makes no provider call, so
+// isLiveRunning does not count it against the concurrency limit (it still counts per window).
+export function isShownRunning(job: { status: string; createdAt: Date; recoveryUntil?: Date | null }, now: Date): boolean {
+  if (job.status !== 'running') return false
+  return now.getTime() - job.createdAt.getTime() < RATE_LIMIT.RUNNING_STALE_MS
+    || (job.recoveryUntil != null && job.recoveryUntil.getTime() > now.getTime())
 }
 
 export function rateLimitVerdict(recent: RecentJob[], now: Date, limits: RateLimits): 'ok' | 'too_many_running' | 'too_many_recent' {
@@ -61,7 +74,7 @@ export async function assertWithinRateLimit(
   // Served by generation_jobs(user_id, created_at).
   const { data, error } = await client
     .from('generation_jobs')
-    .select('id, status, created_at, idempotency_key')
+    .select('id, status, created_at, idempotency_key, recovery_until')
     .eq('user_id', userId)
     .gte('created_at', since)
     .order('created_at', { ascending: false })

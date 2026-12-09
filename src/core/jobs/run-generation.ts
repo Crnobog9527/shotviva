@@ -248,10 +248,15 @@ function reserveFields(req: GenerationRequest) {
 // page. Edits (T30) settle elsewhere and get none; their source is the work they edited. A slot
 // template's work has none either: a logo and prize photos are no "before" (§5.1e). (The
 // uploads themselves are copied next to the result during settle, T40.)
-async function keepInputPreview(deps: GenerationDeps, job: Job, { images, inputs }: Pick<Prepared, 'images' | 'inputs'>) {
+// A job held for recovery (still running) gets it from the recovery cron, if it is recovered.
+export async function keepInputPreview(deps: Pick<GenerationDeps, 'store'>, job: Job, { images, inputs }: Pick<Prepared, 'images' | 'inputs'>) {
   const [image] = images
-  if (image && !inputs.slots) await writeInputPreview(deps.store, { userId: job.userId, jobId: job.id, bytes: image.bytes })
+  if (image && !inputs.slots && job.status === 'succeeded') await writeInputPreview(deps.store, { userId: job.userId, jobId: job.id, bytes: image.bytes })
 }
+
+// The upload keepInputPreview uses (images[0] is loaded from keys[0]), for a held job.
+export const previewKeyOf = ({ images, inputs, keys }: Pick<Prepared, 'images' | 'inputs' | 'keys'>) =>
+  images.length > 0 && !inputs.slots ? keys[0] : undefined
 
 // Synchronous generation (ARCHITECTURE §4) shared by the web route and, later, the partner
 // route. Returns the settled job; failures after reservation throw GenerationFailure with
@@ -319,6 +324,7 @@ async function settleOwnJob(deps: GenerationDeps, req: GenerationRequest, prepar
       // Web jobs only (the partner API answers a fresh request finished, never 'running'); posters
       // finish in code after the image (QR code, free redraw), so they are never held either.
       recoverable: req.source === 'web' && !prepared.poster && arkRecoveryConfigured(),
+      previewKey: previewKeyOf(prepared),
     })
   }
   const settled = await settleTracked(job, template.category, settle, {

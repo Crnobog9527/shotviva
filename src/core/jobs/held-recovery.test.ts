@@ -5,6 +5,8 @@ import { runHeldRecovery, settleHeldJob, type HeldJob, type LookUp, type Recover
 
 vi.mock('../moderation', () => ({ scheduleScreen: vi.fn() }))
 vi.mock('../alerts', () => ({ noteGenerationFailure: vi.fn() }))
+const { writeInputPreview } = vi.hoisted(() => ({ writeInputPreview: vi.fn(async () => true) }))
+vi.mock('../storage', async (original) => ({ ...(await original<typeof import('../storage')>()), writeInputPreview }))
 // Kept small: storing a recovered image is settle-generation's own storeOutput.
 vi.mock('./settle-generation', () => ({
   storeOutput: vi.fn(async (store: ObjectStore, job: { userId: string; id: string }, output: { key: string; bytes: Uint8Array }) => {
@@ -39,7 +41,8 @@ function fixture(lookUp: LookUp, answers: Record<string, () => { data?: unknown;
   }) }
   const put = vi.fn(async () => {})
   const remove = vi.fn(async () => {})
-  const store = { put, delete: remove } as unknown as ObjectStore
+  const get = vi.fn(async () => new Uint8Array([1, 2, 3]))
+  const store = { put, delete: remove, get } as unknown as ObjectStore
   const deps = { db, store, lookUp, now: () => NOW } as unknown as RecoveryDeps
   return { deps, calls, put, remove }
 }
@@ -154,6 +157,18 @@ describe('settling a held job: costs and odd cases', () => {
     const { deps, calls } = fixture(async () => ({ usages: [], image: null, refused: true }))
     await expect(settleHeldJob(deps, job)).resolves.toBe('refunded')
     expect(calls.map((c) => c.fn)).toEqual(['refund_job'])
+  })
+
+  it('makes the 原图小图 from the recorded upload once recovered, and only then', async () => {
+    writeInputPreview.mockClear()
+    const withPreview = await held({ recovery: { ...row().recovery, preview_key: 'inputs/u/a.jpg' } })
+    const { deps } = fixture(async () => ({ usages: [found(1)], image, refused: false }))
+    await settleHeldJob(deps, withPreview)
+    expect(writeInputPreview).toHaveBeenCalledWith(deps.store, { userId: USER, jobId: JOB, bytes: new Uint8Array([1, 2, 3]) })
+    writeInputPreview.mockClear()
+    const late = { ...withPreview, recoveryUntil: new Date(NOW.getTime() - 1) }
+    await settleHeldJob(fixture(async () => ({ usages: [], image: null, refused: false })).deps, late)
+    expect(writeInputPreview).not.toHaveBeenCalled()
   })
 
   it('a job held without anything to look up is refunded with its error, never left running', async () => {

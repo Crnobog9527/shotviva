@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { AppError } from '../errors'
 import { JOB_COLUMNS, jobRowSchema, type Job } from './job-schema'
-import { isLiveRunning, RATE_LIMIT } from './rate-limit'
+import { isShownRunning, RATE_LIMIT } from './rate-limit'
 
 // Photos reads on the server: the raw row may contain private template references.
 // Scope every query to the signed-in owner and undeleted works. A 'running' row older
@@ -104,8 +104,7 @@ export async function listOwnJobs(client: SupabaseClient, userId: string, now: D
   // Cut at either end (more below, or the window full above): a batch may straddle the cut.
   const cut = next !== null || above.length >= window
   const jobs = cut ? await withWholeBatches(client, userId, listed, filter) : listed
-  const live = (job: Job) => isLiveRunning({ status: job.status, created_at: job.createdAt.toISOString() }, now)
-  return { running: jobs.filter(live), done: jobs.filter((job) => job.status === 'succeeded'), total, next }
+  return { running: jobs.filter((job) => isShownRunning(job, now)), done: jobs.filter((job) => job.status === 'succeeded'), total, next }
 }
 
 async function countDone(client: SupabaseClient, userId: string): Promise<number> {
@@ -203,13 +202,16 @@ export async function listOwnRunning(client: SupabaseClient, userId: string, now
     .eq('user_id', userId)
     .eq('status', 'running')
     .is('deleted_at', null).is('org_access_ended_at', null)
-    .gt('created_at', since)
+    // Live, or held while its image is looked up (isShownRunning).
+    .or(`created_at.gt.${since},recovery_until.gt.${now.toISOString()}`)
     .order('created_at', { ascending: false })
     .limit(RUNNING_LIMIT)
   if (error) throw new AppError('INTERNAL', `listOwnRunning failed: ${error.message}`)
   return data.map((row) => jobRowSchema.parse(row))
 }
 
+// Same rule as isLiveRunning, not isShownRunning: a job held for recovery (D) makes no provider
+// call, so it does not take a concurrency slot even while Photos shows it in progress.
 // The ids of the user's photos in flight, for the concurrency check of the creation dialog on
 // Create (T38): ids and times only, the running rows younger than the function limit. Served
 // by generation_jobs_user_id_created_at_idx (user_id, created_at desc).
@@ -222,6 +224,7 @@ export async function listRunningJobIds(client: SupabaseClient, userId: string, 
     .eq('status', 'running')
     .is('deleted_at', null).is('org_access_ended_at', null)
     .gt('created_at', since)
+    .or(`recovery_until.is.null,recovery_until.lte.${now.toISOString()}`)
     .order('created_at', { ascending: false })
     .limit(RUNNING_LIMIT)
   if (error) throw new AppError('INTERNAL', `listRunningJobIds failed: ${error.message}`)

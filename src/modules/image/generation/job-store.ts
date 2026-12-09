@@ -211,7 +211,12 @@ function applyPolled(job: TrackedJob, view: JobView | 'missing' | undefined): bo
       ? applyError(current, { code: 'INTERNAL' }) : current)
     return true
   }
-  if (!view || view.status === 'running') return false
+  if (!view) return false
+  if (view.status === 'running') {
+    // Held or not: the answer may say the server is now holding it (frees its slot).
+    update(job.id, (current) => (current.status === 'running' ? applyView(current, view) : current))
+    return false
+  }
   if (view.status === 'failed' && view.error_code === PROVIDER_LIMITED_CODE) {
     requeueAsNew(job.id)
     return true

@@ -22,6 +22,9 @@ export type JobView = {
   transparent?: boolean | null
   created_at: string
   finished_at: string | null
+  // A running job held while its image is looked up (recovery D), until then: the browser keeps
+  // showing it but does not count it against its concurrency (it makes no provider call).
+  recovery_until?: string
 }
 
 export const fileUrlFor = (jobId: string) => `/api/files/${jobId}`
@@ -46,5 +49,6 @@ export function toJobView(job: Job): JobView {
     transparent: isCutOut(job),
     created_at: job.createdAt.toISOString(),
     finished_at: job.finishedAt?.toISOString() ?? null,
+    ...(job.status === 'running' && job.recoveryUntil ? { recovery_until: job.recoveryUntil.toISOString() } : {}),
   }
 }
