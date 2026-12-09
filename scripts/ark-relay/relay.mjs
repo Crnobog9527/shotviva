@@ -13,6 +13,11 @@ import { timingSafeEqual } from 'node:crypto'
 export const ARK_ORIGIN = 'https://ark.cn-beijing.volces.com'
 const ROUTES = new Map([['POST images/generations', true], ['GET models', true]])
 const FORWARD_REQUEST = ['authorization', 'content-type', 'accept']
+// Shotviva's own id for the call (sv-<job12>-<n>), forwarded so it reaches Ark's call logs, and
+// logged here: the one field that ties this relay's line, Ark's log and the job together.
+const CLIENT_ID = /^sv-[0-9a-f]{12}-\d{1,3}$/
+// Ark's request id, logged when it looks like one; anything else in a header is never logged.
+const SAFE_ID = /^[\w.:-]{1,80}$/
 const FORWARD_RESPONSE = ['content-type', 'x-request-id', 'x-client-request-id']
 // Connect-phase failures only: the body never reached Ark, so one more try cannot bill twice.
 const CONNECT_FAILURES = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'])
@@ -58,42 +63,98 @@ export function routeFor(method, url, secret) {
   return ROUTES.has(`${method} ${arkPath}`) ? arkPath : null
 }
 
-export function createRelay({ secret, origin = ARK_ORIGIN, fetchImpl = fetch, retryDelayMs = 1_000, timeoutMs = UPSTREAM_TIMEOUT_MS }) {
+const safe = (value, pattern) => (typeof value === 'string' && pattern.test(value) ? value : undefined)
+
+// One JSON line per call on stdout (veFaaS delivers stdout to TLS once its log switch is on).
+// Ids, statuses, sizes and timings only: never the secret, the Ark key, the prompt or an image.
+function callLog(arkPath, req) {
+  const started = Date.now()
+  const line = {
+    msg: 'ark call', path: arkPath, client_id: safe(req.headers['x-client-request-id'], CLIENT_ID),
+    outcome: 'pending', connect_retries: 0,
+  }
+  return {
+    line,
+    at: () => Date.now() - started,
+    write: (log) => log(JSON.stringify({ ...line, total_ms: Date.now() - started })),
+  }
+}
+
+async function upstreamCall(fetchImpl, url, init, retryDelayMs, call) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const upstream = await fetchImpl(url, init)
+      call.line.upstream_headers_ms = call.at()
+      return upstream
+    } catch (error) {
+      const code = errorCode(error)
+      if (attempt === 0 && CONNECT_FAILURES.has(code)) {
+        call.line.connect_retries = 1
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs))
+        continue
+      }
+      throw error
+    }
+  }
+}
+
+function forwarded(upstream, call) {
+  const out = {}
+  for (const name of FORWARD_RESPONSE) {
+    const value = upstream.headers.get(name)
+    if (value) out[name] = value
+  }
+  call.line.status = upstream.status
+  call.line.ark_request_id = safe(upstream.headers.get('x-request-id'), SAFE_ID)
+  return out
+}
+
+export function createRelay({ secret, origin = ARK_ORIGIN, fetchImpl = fetch, retryDelayMs = 1_000, timeoutMs = UPSTREAM_TIMEOUT_MS, log = console.log }) {
   if (typeof secret !== 'string' || secret.length < 24) throw new Error('RELAY_SECRET must be at least 24 characters')
   return async function handle(req, res) {
     const arkPath = routeFor(req.method ?? '', req.url ?? '/', secret)
     if (!arkPath) return reply(res, 404, 'RelayNotFound')
+    const call = callLog(arkPath, req)
+    // The line is written once the caller's side closes: 'client_closed' when Shotviva gave up
+    // (its deadline) before the answer was fully sent.
+    res.on('close', () => {
+      if (!res.writableFinished && call.line.outcome === 'ok') call.line.outcome = 'client_closed'
+      call.write(log)
+    })
     let body
     try {
       body = req.method === 'POST' ? await readBody(req) : undefined
     } catch (error) {
+      call.line.outcome = 'bad_request'
       return reply(res, error?.code === 'RelayBodyTooLarge' ? 413 : 400, error?.code ?? 'RelayBadRequest')
     }
+    call.line.request_bytes = body?.length ?? 0
     const headers = {}
     for (const name of FORWARD_REQUEST) if (req.headers[name]) headers[name] = req.headers[name]
+    if (call.line.client_id) headers['x-client-request-id'] = call.line.client_id
     let upstream
-    for (let attempt = 0; ; attempt++) {
-      try {
-        upstream = await fetchImpl(`${origin}/api/v3/${arkPath}`, {
-          method: req.method, headers, body, signal: AbortSignal.timeout(timeoutMs),
-        })
-        break
-      } catch (error) {
-        const code = errorCode(error)
-        if (attempt === 0 && CONNECT_FAILURES.has(code)) {
-          await new Promise((resolve) => setTimeout(resolve, retryDelayMs))
-          continue
-        }
-        console.error(JSON.stringify({ msg: 'ark upstream failed', path: arkPath, code }))
-        return code === 'TimeoutError' ? reply(res, 504, 'RelayTimeout') : reply(res, 502, `RelayUpstream_${code}`)
-      }
+    try {
+      upstream = await upstreamCall(fetchImpl, `${origin}/api/v3/${arkPath}`, { method: req.method, headers, body, signal: AbortSignal.timeout(timeoutMs) }, retryDelayMs, call)
+    } catch (error) {
+      const code = errorCode(error)
+      call.line.outcome = code === 'TimeoutError' ? 'upstream_timeout' : 'upstream_failed'
+      call.line.code = code
+      return code === 'TimeoutError' ? reply(res, 504, 'RelayTimeout') : reply(res, 502, `RelayUpstream_${code}`)
     }
-    const out = {}
-    for (const name of FORWARD_RESPONSE) {
-      const value = upstream.headers.get(name)
-      if (value) out[name] = value
+    const out = forwarded(upstream, call)
+    let payload
+    try {
+      payload = Buffer.from(await upstream.arrayBuffer())
+    } catch (error) {
+      // Ark answered but its body broke off: the image may exist and be billed. Logged with Ark's
+      // request id and the client id so it can be found in Ark's call logs.
+      call.line.outcome = 'upstream_body_failed'
+      call.line.code = errorCode(error)
+      return reply(res, 502, `RelayUpstreamBody_${call.line.code}`)
     }
-    const payload = Buffer.from(await upstream.arrayBuffer())
+    call.line.response_bytes = payload.length
+    call.line.upstream_body_ms = call.at()
+    call.line.outcome = 'ok'
     out['content-length'] = String(payload.length)
     res.writeHead(upstream.status, out)
     res.end(payload)
