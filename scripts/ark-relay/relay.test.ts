@@ -105,3 +105,100 @@ describe('relay timeout', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 })
+
+// One JSON line per call (seedream recovery B): ids, statuses, sizes, timings; never the secret,
+// the key, the prompt or image data.
+async function startLogged(fetchImpl: typeof fetch) {
+  const lines: Array<Record<string, unknown>> = []
+  const raw: string[] = []
+  const handle = createRelay({ secret: SECRET, fetchImpl, retryDelayMs: 1, log: (text: string) => { raw.push(text); lines.push(JSON.parse(text)) } })
+  server = createServer((req, res) => void handle(req, res))
+  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`
+  const settled = () => vi.waitFor(() => expect(lines.length).toBeGreaterThan(0))
+  return { base, lines, raw, settled }
+}
+
+const PRIVATE = '{"prompt":"private fixture prompt","image":"data:image/png;base64,AAAA"}'
+
+describe('relay call log', () => {
+  it('forwards the client id to Ark and logs one line with ids, status, sizes and timings', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{"data":[{"url":"https://x.volces.com/a.png?sig=secret"}]}', {
+      status: 200, headers: { 'content-type': 'application/json', 'x-request-id': 'ark-req-1' },
+    }))
+    const { base, lines, raw, settled } = await startLogged(fetchImpl as unknown as typeof fetch)
+    const res = await fetch(`${base}/${SECRET}/api/v3/images/generations`, {
+      method: 'POST', headers: { authorization: 'Bearer ark-key-secret', 'x-client-request-id': 'sv-3f2504e04f89-2' }, body: PRIVATE,
+    })
+    expect(res.status).toBe(200)
+    await res.text()
+    await settled()
+    expect((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ 'x-client-request-id': 'sv-3f2504e04f89-2' })
+    expect(lines).toEqual([expect.objectContaining({
+      msg: 'ark call', path: 'images/generations', client_id: 'sv-3f2504e04f89-2', ark_request_id: 'ark-req-1', status: 200,
+      outcome: 'ok', connect_retries: 0, request_bytes: PRIVATE.length, response_bytes: expect.any(Number),
+      upstream_headers_ms: expect.any(Number), upstream_body_ms: expect.any(Number), total_ms: expect.any(Number),
+    })])
+    for (const secret of [SECRET, 'ark-key-secret', 'private fixture prompt', 'base64', 'sig=secret']) expect(raw.join('')).not.toContain(secret)
+  })
+
+  it('drops a client id that is not ours, from the forward and the log', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }))
+    const { base, lines, settled } = await startLogged(fetchImpl as unknown as typeof fetch)
+    await (await fetch(`${base}/${SECRET}/api/v3/models`, { headers: { 'x-client-request-id': 'user@example.com' } })).text()
+    await settled()
+    expect((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].headers).not.toHaveProperty('x-client-request-id')
+    expect(lines[0]).not.toHaveProperty('client_id')
+  })
+
+  it('logs an upstream failure and a body that broke off after Ark answered', async () => {
+    const failing = await startLogged(vi.fn().mockRejectedValue(connectError('ECONNRESET')) as unknown as typeof fetch)
+    await (await fetch(`${failing.base}/${SECRET}/api/v3/images/generations`, { method: 'POST', body: '{}', headers: { 'x-client-request-id': 'sv-3f2504e04f89-1' } })).text()
+    await failing.settled()
+    expect(failing.lines[0]).toMatchObject({ outcome: 'upstream_failed', code: 'ECONNRESET', client_id: 'sv-3f2504e04f89-1' })
+    await new Promise<void>((resolve) => server!.close(() => resolve()))
+
+    const cut = new ReadableStream<Uint8Array>({ pull(stream) { stream.error(Object.assign(new TypeError('terminated'), { cause: { code: 'UND_ERR_SOCKET' } })) } })
+    const broken = await startLogged((async () => new Response(cut, { status: 200, headers: { 'x-request-id': 'ark-req-2' } })) as unknown as typeof fetch)
+    const res = await fetch(`${broken.base}/${SECRET}/api/v3/images/generations`, { method: 'POST', body: '{}' })
+    expect(res.status).toBe(502)
+    await res.text()
+    await broken.settled()
+    expect(broken.lines[0]).toMatchObject({ outcome: 'upstream_body_failed', code: 'UND_ERR_SOCKET', ark_request_id: 'ark-req-2', status: 200 })
+  })
+
+  it('waits for Ark when the caller gives up first: one line with Ark’s status and request id', async () => {
+    let answer: (response: Response) => void = () => {}
+    let upstreamSignal: AbortSignal | undefined
+    const fetchImpl = vi.fn((_url: string, init: RequestInit) => {
+      upstreamSignal = init.signal ?? undefined
+      return new Promise<Response>((resolve) => { answer = resolve })
+    })
+    const { base, lines } = await startLogged(fetchImpl as unknown as typeof fetch)
+    const caller = new AbortController()
+    const sent = fetch(`${base}/${SECRET}/api/v3/images/generations`, {
+      method: 'POST', body: '{}', headers: { 'x-client-request-id': 'sv-3f2504e04f89-1' }, signal: caller.signal,
+    }).catch(() => null)
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalled())
+    caller.abort()
+    await sent
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // Nothing yet: Ark is still generating, and its call is left running (it bills either way).
+    expect(lines).toEqual([])
+    expect(upstreamSignal?.aborted).toBe(false)
+    answer(new Response('{"data":[]}', { status: 200, headers: { 'x-request-id': 'ark-req-9' } }))
+    await vi.waitFor(() => expect(lines).toHaveLength(1))
+    expect(lines[0]).toMatchObject({
+      outcome: 'client_closed', status: 200, ark_request_id: 'ark-req-9', client_id: 'sv-3f2504e04f89-1',
+      caller_closed_ms: expect.any(Number), upstream_headers_ms: expect.any(Number),
+    })
+  })
+
+  it('logs the connect retry', async () => {
+    const fetchImpl = vi.fn().mockRejectedValueOnce(connectError('UND_ERR_CONNECT_TIMEOUT')).mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    const { base, lines, settled } = await startLogged(fetchImpl as unknown as typeof fetch)
+    await (await fetch(`${base}/${SECRET}/api/v3/models`)).text()
+    await settled()
+    expect(lines[0]).toMatchObject({ outcome: 'ok', connect_retries: 1 })
+  })
+})
