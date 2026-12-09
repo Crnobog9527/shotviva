@@ -10,7 +10,8 @@ import { ARK_MAX_PIXELS, ARK_MIN_PIXELS, ARK_RESOLUTIONS } from '@/core/provider
 import { arkListCost, type ArkPrice } from '@/core/jobs/ark-prices'
 import { closeAtDeadline, type AttemptReason, type ProviderAttempt } from '@/core/jobs/provider-attempt'
 
-import { pngFromBase64 } from './image-output'
+import { downloadImage } from './ark-download'
+import { pngFromBase64, pngFromBytes } from './image-output'
 import { formatSize, outputSize, sourcePhoto, type OutputSize } from './output-size'
 
 // The 'ark_images' adapter (ARCHITECTURE §3.3): Seedream through Volcano Engine Ark's
@@ -28,6 +29,9 @@ export type ArkImageConfig = {
   listPrice?: ArkPrice | null
   fetch?: typeof fetch
   baseUrl?: string
+  // Waits between image download tries and the idle limit of one try; tests pass small values.
+  downloadWaitsMs?: readonly number[]
+  downloadIdleMs?: number
 }
 
 // Keys template_prompts.model_params may set. Seedream 5.5 accepts transparent output as PNG.
@@ -58,7 +62,7 @@ function dataUri({ bytes, contentType }: ProviderInput['images'][number]) {
 
 export type ArkRequest = {
   model: string; prompt: string; image?: string | string[]; size: string
-  output_format: 'png'; response_format: 'b64_json'; watermark: false; background?: 'auto' | 'opaque' | 'transparent'
+  output_format: 'png'; response_format: 'url'; watermark: false; background?: 'auto' | 'opaque' | 'transparent'
 }
 
 export function arkRequest(model: string, input: ProviderInput): ArkRequest {
@@ -70,7 +74,10 @@ export function arkRequest(model: string, input: ProviderInput): ArkRequest {
     ...(images.length === 1 ? { image: images[0] } : images.length > 1 ? { image: images } : {}),
     size: formatSize(arkSize(input)),
     output_format: 'png',
-    response_format: 'b64_json',
+    // A link to the image instead of a multi-MB base64 body (seedream-failures 2026-12-09): the
+    // small answer proves the image exists and what it cost, and the image itself is downloaded
+    // with retries (ark-download.ts) without generating it again.
+    response_format: 'url',
     watermark: false,
     ...(params.background ? { background: params.background } : {}),
   }
@@ -80,7 +87,7 @@ const count = z.number().int().nonnegative().optional().catch(undefined)
 const errorSchema = z.object({ code: z.string().optional() }).nullish().catch({})
 const responseSchema = z.object({
   // A per-image error sits in data[] (Ark: a group request whose image failed moderation).
-  data: z.array(z.object({ b64_json: z.string().min(1).optional(), size: z.string().optional(), error: errorSchema }).catch({}))
+  data: z.array(z.object({ url: z.string().min(1).optional(), b64_json: z.string().min(1).optional(), size: z.string().optional(), error: errorSchema }).catch({}))
     .nullish().catch(undefined),
   usage: z.object({ generated_images: count, input_images: count }).nullish().catch(undefined),
   error: errorSchema,
@@ -106,7 +113,7 @@ function counts(body: ArkResponse, input: ProviderInput, image: boolean) {
 // Counts as reported, with the list price in yuan and dollars when the model has one. Ark
 // bills only successful images, so a response without one records no price.
 function usageOf(body: ArkResponse, input: ProviderInput, config: ArkImageConfig, requested: OutputSize): ProviderUsage | null {
-  const image = body.data?.find((entry) => entry.b64_json)
+  const image = body.data?.find((entry) => entry.url || entry.b64_json)
   if (!image && !body.usage) return null
   const { generatedImages, inputImages } = counts(body, input, Boolean(image))
   const usage: ProviderUsage = { generated_images: generatedImages, input_images: inputImages }
@@ -134,7 +141,9 @@ function failure(status: number, code: string | undefined, usage: ProviderUsage 
   // clears by waiting.
   const limited = status === 429 && !(code && /quota|billing|credit|balance/i.test(code))
   attempt.reason = failureReason(status, limited, timeout)
-  return new ProviderError(limited ? 'rate_limited' : timeout ? 'timeout' : 'failed', detail, { usage })
+  // A gateway timeout or a 5xx may pass; a 4xx is our request or the account and will not.
+  const transient = attempt.reason === 'gateway_timeout' || attempt.reason === 'http_5xx'
+  return new ProviderError(limited ? 'rate_limited' : timeout ? 'timeout' : 'failed', detail, { usage, transient })
 }
 
 // Which network failure a thrown fetch was (undici puts it on `cause.code`, e.g. ECONNRESET or
@@ -246,7 +255,7 @@ function sizeNote(attempt: ProviderAttempt) {
 // in the answer is taken whatever happened to the others).
 function errorCodeOf(body: ArkResponse): string | undefined {
   if (body.error?.code) return body.error.code
-  if (body.data?.some((entry) => entry.b64_json)) return undefined
+  if (body.data?.some((entry) => entry.url || entry.b64_json)) return undefined
   return body.data?.find((entry) => entry.error?.code)?.error?.code
 }
 
@@ -271,7 +280,7 @@ function parseJson(text: string, attempt: ProviderAttempt): unknown {
 function unreadable(text: string, attempt: ProviderAttempt): ProviderError {
   const reason = cutShort(attempt) ? 'truncated_body' : text.length === 0 ? 'empty_body' : 'non_json'
   attempt.reason = reason
-  return new ProviderError('failed', `ark ${reason} (${sizeNote(attempt)})`)
+  return new ProviderError('failed', `ark ${reason} (${sizeNote(attempt)})`, { transient: true })
 }
 
 // The body parsed, or why not. Every failing branch sets attempt.reason; errors never hold body text.
@@ -279,7 +288,7 @@ function parse(response: Response, read: { text: string } | { broken: string }, 
   if ('broken' in read) {
     attempt.reason = 'truncated_body'
     attempt.network = read.broken
-    return { ok: false, error: new ProviderError('failed', `ark truncated_body (${sizeNote(attempt)}, ${read.broken})`) }
+    return { ok: false, error: new ProviderError('failed', `ark truncated_body (${sizeNote(attempt)}, ${read.broken})`, { transient: true }) }
   }
   const raw = parseJson(read.text, attempt)
   if (raw === undefined && response.ok) return { ok: false, error: unreadable(read.text, attempt) }
@@ -290,17 +299,31 @@ function parse(response: Response, read: { text: string } | { broken: string }, 
   return { ok: true, body }
 }
 
+// The image's bytes: downloaded from its link, or decoded from base64 (an answer in the old form).
+async function bytesOf(entry: { url?: string; b64_json?: string }, config: ArkImageConfig, input: ProviderInput, usage: ProviderUsage | null, attempt: ProviderAttempt) {
+  if (!entry.url) return { bytes: entry.b64_json!, base64: true }
+  try {
+    return { bytes: await downloadImage(entry.url, config.fetch ?? fetch, input.signal, attempt, { waits: config.downloadWaitsMs, idleMs: config.downloadIdleMs }), base64: false }
+  } catch (error) {
+    const failed = error instanceof ProviderError ? error : new ProviderError('failed', 'ark image download failed')
+    // The deadline stopped the download: the image was still on its way.
+    attempt.reason = failed.kind === 'timeout' ? 'deadline_in_body' : 'download_failed'
+    throw new ProviderError(failed.kind, failed.message, { usage, transient: failed.transient })
+  }
+}
+
 // The PNG from a parsed 2xx answer without an error code.
-async function imageOf(body: ArkResponse, input: ProviderInput, usage: ProviderUsage | null, attempt: ProviderAttempt): Promise<ProviderOutput> {
-  const image = body.data?.find((entry) => entry.b64_json)?.b64_json
-  if (!image) {
+async function imageOf(body: ArkResponse, config: ArkImageConfig, input: ProviderInput, usage: ProviderUsage | null, attempt: ProviderAttempt): Promise<ProviderOutput> {
+  const entry = body.data?.find((item) => item.url || item.b64_json)
+  if (!entry) {
     attempt.reason = 'empty_data'
     throw new ProviderError('failed', `ark returned no image (empty_data, data=${attempt.data ?? '-'}, ${sizeNote(attempt)})`, { usage })
   }
+  const { bytes, base64 } = await bytesOf(entry, config, input, usage, attempt)
   try {
-    const bytes = await pngFromBase64(image, 'image/png', input)
+    const png = base64 ? await pngFromBase64(bytes as string, 'image/png', input) : await pngFromBytes(bytes as Uint8Array, 'image/png', input)
     attempt.reason = 'ok'
-    return { bytes, contentType: 'image/png', usage }
+    return { bytes: png, contentType: 'image/png', usage }
   } catch {
     attempt.reason = 'unusable_image'
     throw new ProviderError('failed', 'ark returned an unusable image', { usage })
@@ -318,7 +341,7 @@ async function readOutput(response: Response, input: ProviderInput, config: ArkI
   if (usage) input.noteUsage?.(usage)
   if ((usage?.generated_images ?? 0) > 0) attempt.billed = true
   if (!response.ok || attempt.error_code) throw failure(response.status, attempt.error_code, usage, attempt)
-  return imageOf(parsed.body, input, usage, attempt)
+  return imageOf(parsed.body, config, input, usage, attempt)
 }
 
 export function createArkImageProvider(config: ArkImageConfig, retryDelays: readonly number[] = ARK_CONNECT_RETRY_DELAYS): GenerationProvider {
@@ -342,7 +365,8 @@ export function createArkImageProvider(config: ArkImageConfig, retryDelays: read
           const delay = retryDelays[n - 1]
           // Only a connection that never opened is tried again here: Ark never saw that request.
           if (!isConnectFailure(code) || delay === undefined) {
-            throw new ProviderError('failed', `ark request failed (${code}${n > 1 ? `, ${n} attempts` : ''})`)
+            // A dropped connection may pass; settlement decides whether time is left to try again.
+            throw new ProviderError('failed', `ark request failed (${code}${n > 1 ? `, ${n} attempts` : ''})`, { transient: true })
           }
           await wait(delay, input.signal).catch(() => {
             throw new ProviderError('timeout', 'ark request aborted at deadline')
