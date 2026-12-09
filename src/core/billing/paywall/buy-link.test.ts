@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { TEST_PRODUCTS } from "../stripe/test-products"
 import { buyLink, heldLink, holdBuyLink } from "./buy-link"
 import { buyOptions } from "./buy-options"
+import { fakeHead } from "./test-head"
 
 const SITE = "https://shotviva.com"
 
@@ -81,6 +82,19 @@ describe("holdBuyLink", () => {
     expect(known).toHaveBeenCalledWith({ ref: "cafe-one", handoff: TOKEN })
     undo()
     expect(location.href).toBe(`${SITE}/zh/pricing`)
+  })
+
+  // The hand-off is in the address while held: same-origin requests must not send it as Referer.
+  it("sends the origin only as Referer while the link is held, and the default again after", async () => {
+    browserAt("/zh/pricing")
+    const { doc, tags, policies } = fakeHead()
+    vi.stubGlobal("document", doc)
+    const undo = holdBuyLink("pro_monthly", "zh", vi.fn(), answers("cafe-one", TOKEN))
+    await flush()
+    expect(tags).toEqual([expect.objectContaining({ name: "referrer", content: "origin" })])
+    undo()
+    expect(tags).toEqual([])
+    expect(policies).toEqual(["origin", "strict-origin-when-cross-origin"])
   })
 
   it("says there is no partner too, and nothing once the guide is gone", async () => {

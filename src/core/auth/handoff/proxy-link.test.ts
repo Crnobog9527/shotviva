@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { NextRequest } from 'next/server'
 import { describe, expect, it } from 'vitest'
 
@@ -27,5 +30,20 @@ describe('captureHandoffLink', () => {
     expect(at(`/zh/login?handoff=${TOKEN}`)).toBeNull()
     expect(at(`/api/auth/handoff?handoff=${TOKEN}`)).toBeNull()
     expect(at(`/zh/pricing?handoff=${TOKEN}`, 'POST')).toBeNull()
+  })
+})
+
+// proxy.ts cannot be imported here (its server modules), so its source is read, as in
+// src/proxy-matcher.test.ts: the capture answers early, before any session work, cookie or referral.
+describe('proxy.ts', () => {
+  const source = readFileSync(join(process.cwd(), 'src', 'proxy.ts'), 'utf8')
+  const early = /function earlyResponse[\s\S]*?\n}\n/.exec(source)?.[0] ?? ''
+
+  it('runs captureHandoffLink in earlyResponse, and earlyResponse before anything else answers', () => {
+    expect(early).toContain('captureHandoffLink(request)')
+    const proxy = source.slice(source.indexOf('export async function proxy'))
+    expect(proxy.indexOf('earlyResponse(request)')).toBeGreaterThan(-1)
+    expect(proxy.indexOf('earlyResponse(request)')).toBeLessThan(proxy.indexOf('proxyGate('))
+    expect(proxy.indexOf('earlyResponse(request)')).toBeLessThan(proxy.indexOf('visitorCookies('))
   })
 })

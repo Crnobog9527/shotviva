@@ -9,9 +9,10 @@ import { sanitizeNext } from '../redirect-target'
 // The link that leaves WeChat carries the reference as ?handoff=, because WeChat's 「在浏览器打开」
 // drops the fragment (Owner's real-phone check on Android, 2026-12-09: the query arrived, #h= did
 // not). The proxy answers such an address at once with a no-store redirect to the same page with the
-// reference moved to the fragment (#h=…, proxy-link.ts), so no page, script, analytics call or
-// Referer ever sees it in a query; only that one request line does. Fragments are never sent to a
-// server. PostHog drops the fragment and the `handoff` parameter, PVUV keeps campaign tags only,
+// reference moved to the fragment (#h=…, proxy-link.ts), so no page, script or analytics call on
+// the other browser sees it in a query; only that one request line does (the redirect itself sends
+// no Referer). In WeChat, while the guide holds that link in the address bar, the page sends its
+// origin only as Referer (billing/paywall/quiet-referrer.ts). Fragments are never sent to a server. PostHog drops the fragment and the `handoff` parameter, PVUV keeps campaign tags only,
 // Sentry keeps paths only, and the logger redacts the svh_ shape anywhere. The page that reads the
 // fragment removes it from the address at once (billing/paywall/handoff-landing.ts,
 // ui/use-handoff-fragment.ts).

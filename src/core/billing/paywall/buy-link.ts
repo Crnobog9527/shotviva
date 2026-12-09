@@ -8,6 +8,7 @@ import type { SiteProduct } from "../../config"
 import type { Locale } from "../../i18n/locales"
 import { localizePath } from "../../i18n/paths"
 import { BUY_PARAM } from "./buy-options"
+import { quietReferrer } from "./quiet-referrer"
 
 // What the next browser would otherwise lose: a Graylum top-up's way back, and a partner's `ref`
 // (its cookie stays behind in WeChat; the new browser sets its own from the address).
@@ -72,7 +73,7 @@ export function heldLink(href: string, productId: SiteProduct["id"], locale: Loc
 // null when there is none) once both are known, and the copy button waits for them: a link copied
 // earlier would leave the partner, or the hand-off, behind. Returns the undo; neither step touches
 // an address the buyer has since navigated away to. The undo also takes the hand-off back out of
-// the address bar.
+// the address bar. Meanwhile the page sends its origin only as Referer (quiet-referrer.ts).
 export function holdBuyLink(
   productId: SiteProduct["id"], locale: Locale, onReady: (held: HeldLink) => void,
   read: Readers = { ref: readRef, handoff: mintHandoff },
@@ -80,6 +81,7 @@ export function holdBuyLink(
   const original = address()
   let shown = ""
   let live = true
+  const loud = quietReferrer()
   const show = (held: HeldLink) => {
     const url = new URL(heldLink(window.location.href, productId, locale, held))
     shown = `${url.pathname}${url.search}${url.hash}`
@@ -95,5 +97,6 @@ export function holdBuyLink(
   return () => {
     live = false
     if (address() === shown) window.history.replaceState(null, "", original)
+    loud()
   }
 }
