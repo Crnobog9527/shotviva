@@ -111,8 +111,10 @@ describe('stored attempts', () => {
       { n: 3, started_at: 0, reason: 'gateway_timeout' },
       { n: 4, started_at: 0, reason: 'content_rejected' },
       { n: 5, started_at: 0, reason: 'truncated_body', billed: true },
+      { n: 6, started_at: 0, reason: 'http_5xx', status: 502 },
+      { n: 7, started_at: 0, reason: 'http_4xx', status: 400 },
     ]).map((attempt) => attempt.maybe_billed ?? false)
-    expect(marks).toEqual([false, true, true, false, false])
+    expect(marks).toEqual([false, true, true, false, false, true, false])
   })
 
   it('closes open attempts by phase and drops what does not validate', () => {

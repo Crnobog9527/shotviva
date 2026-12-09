@@ -43,16 +43,34 @@ function totalOf(response: Response, have: number): number | null {
   return Number.isSafeInteger(length) ? length + (response.status === 206 ? have : 0) : null
 }
 
-// 200 (from the start, also when a Range was ignored) or 206 (the rest); anything else throws.
+function restart(progress: Progress) {
+  progress.chunks = []
+  progress.have = 0
+}
+
+function refuse(response: Response, error: Error): never {
+  response.body?.cancel().catch(() => undefined)
+  throw error
+}
+
+// 200 (from the start, also when a Range was ignored) or 206 (the rest, starting where we are);
+// anything else throws, its body cancelled. A 206 that starts elsewhere is dropped and the next
+// try starts over: appending it would corrupt the image.
 function accept(response: Response, progress: Progress) {
   if (response.status !== 200 && response.status !== 206) {
-    throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status })
+    refuse(response, Object.assign(new Error(`HTTP ${response.status}`), { status: response.status }))
   }
-  if (response.status === 200) {
-    progress.chunks = []
-    progress.have = 0
+  if (response.status === 200) restart(progress)
+  else if (rangeStart(response) !== progress.have) {
+    restart(progress)
+    refuse(response, Object.assign(new Error('range does not start where the image stopped'), { name: 'RangeMismatch' }))
   }
   progress.total = totalOf(response, progress.have) ?? progress.total
+}
+
+function rangeStart(response: Response): number | null {
+  const start = /^bytes (\d+)-/.exec(response.headers.get('content-range') ?? '')
+  return start ? Number(start[1]) : null
 }
 
 // A part that delivers no byte for this long is dropped and resumed with Range (control review of
@@ -83,6 +101,7 @@ async function fetchPart(url: URL, progress: Progress, fetcher: typeof fetch, si
   const aborted = onAbort(either)
   aborted.catch(() => undefined)
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  let ended = false
   try {
     const headers: Record<string, string> = progress.have > 0 ? { Range: `bytes=${progress.have}-` } : {}
     const response = await Promise.race([fetcher(url, { headers, signal: either, redirect: 'error', cache: 'no-store' }), aborted])
@@ -91,7 +110,10 @@ async function fetchPart(url: URL, progress: Progress, fetcher: typeof fetch, si
     reader = response.body.getReader()
     for (;;) {
       const { done, value } = await Promise.race([reader.read(), aborted])
-      if (done) return
+      if (done) {
+        ended = true
+        return
+      }
       poke()
       progress.chunks.push(value)
       progress.have += value.byteLength
@@ -100,7 +122,7 @@ async function fetchPart(url: URL, progress: Progress, fetcher: typeof fetch, si
     }
   } finally {
     clearTimeout(timer)
-    if (either.aborted) reader?.cancel().catch(() => undefined)
+    if (!ended) reader?.cancel().catch(() => undefined)
   }
 }
 

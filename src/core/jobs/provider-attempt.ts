@@ -136,7 +136,7 @@ export const storedAttempts = z.array(stored).max(10)
 
 // Codes of a connection that never opened: the request cannot have reached the vendor.
 const NEVER_SENT = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'])
-const UNCERTAIN = new Set<AttemptReason>(['gateway_timeout', 'truncated_body', 'empty_body', 'non_json', 'deadline_no_headers', 'deadline_in_body', 'deadline'])
+const UNCERTAIN = new Set<AttemptReason>(['gateway_timeout', 'http_5xx', 'truncated_body', 'empty_body', 'non_json', 'deadline_no_headers', 'deadline_in_body', 'deadline'])
 
 function maybeBilled(attempt: ProviderAttempt): boolean {
   if (attempt.billed || !attempt.reason) return false

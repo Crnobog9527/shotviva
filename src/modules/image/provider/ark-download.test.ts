@@ -79,6 +79,24 @@ describe('the image by link, downloaded with resume (response_format url)', () =
     expect(attempts[0]).toMatchObject({ reason: 'ok', download_tries: 2, download_bytes: image.length })
   })
 
+  it('drops a 206 that starts at the wrong byte and starts over, never appending it', async () => {
+    const image = Buffer.from(await png(), 'base64')
+    const half = Math.floor(image.length / 2)
+    let pulls = 0
+    const cut = () => new Response(new ReadableStream<Uint8Array>({
+      pull(stream) {
+        if (pulls++ === 0) stream.enqueue(image.subarray(0, half))
+        else stream.error(new TypeError('terminated'))
+      },
+    }), { headers: { 'content-length': String(image.length) } })
+    const wrong = () => new Response(image.subarray(0), { status: 206, headers: { 'content-range': `bytes 0-${image.length - 1}/${image.length}` } })
+    const whole = () => new Response(image, { headers: { 'content-length': String(image.length) } })
+    const { fetcher, calls } = router([cut, wrong, whole])
+    const { result, attempts } = await run(fetcher)
+    expect(result).toMatchObject({ contentType: 'image/png' })
+    expect(calls.map((call) => call.range)).toEqual([undefined, `bytes=${half}-`, undefined])
+    expect(attempts[0]).toMatchObject({ reason: 'ok', download_tries: 3, download_bytes: image.length })
+  })
 })
 
 describe('a download that cannot finish', () => {
