@@ -16,6 +16,11 @@ import type { JobCost } from './settlement'
 
 // From the hold. The database caps it at 13 minutes after the job started (2072).
 export const RECOVERY_HOLD = '8 minutes'
+// The same window in ms, and the database's cap (2072): when a job held now is due, for the
+// answer the request returns (the database keeps the exact time; polling reads it).
+export const RECOVERY_HOLD_MS = 8 * 60_000
+const RECOVERY_CAP_MS = 13 * 60_000
+export const heldUntil = (createdAt: Date, now = Date.now()) => new Date(Math.min(now + RECOVERY_HOLD_MS, createdAt.getTime() + RECOVERY_CAP_MS))
 
 // The cron can only look calls up with its read-only TLS access key and the log topic; without
 // them nothing is held and every failure is refunded at once, as before.

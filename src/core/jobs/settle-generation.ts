@@ -17,7 +17,7 @@ import { copyKindFor } from '../storage/rules'
 import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
 import { attemptFromError, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
-import { holdJob, recoverableCalls, type RecoveryNote } from './recovery-hold'
+import { heldUntil, holdJob, recoverableCalls, type RecoveryNote } from './recovery-hold'
 import { confirmJob, refundJob, type JobCost } from './settlement'
 import { totalUsage } from './usage-total'
 
@@ -406,5 +406,6 @@ function holdFor(deps: SettleDeps, job: Job, call: Omit<ProviderInput, 'signal'>
     },
   }
   return async (errorCode: string, attempts: StoredAttempt[], cost: JobCost): Promise<Job | null> =>
-    (await holdJob(deps.db, { jobId: job.id, note: { ...note, error_code: errorCode }, attempts, ...cost })) ? job : null
+    (await holdJob(deps.db, { jobId: job.id, note: { ...note, error_code: errorCode }, attempts, ...cost }))
+      ? { ...job, recoveryUntil: heldUntil(job.createdAt) } : null
 }

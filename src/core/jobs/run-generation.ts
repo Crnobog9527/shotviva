@@ -249,13 +249,13 @@ function reserveFields(req: GenerationRequest) {
 // template's work has none either: a logo and prize photos are no "before" (§5.1e). (The
 // uploads themselves are copied next to the result during settle, T40.)
 // A job held for recovery (still running) gets it from the recovery cron, if it is recovered.
-async function keepInputPreview(deps: GenerationDeps, job: Job, { images, inputs }: Pick<Prepared, 'images' | 'inputs'>) {
+export async function keepInputPreview(deps: Pick<GenerationDeps, 'store'>, job: Job, { images, inputs }: Pick<Prepared, 'images' | 'inputs'>) {
   const [image] = images
   if (image && !inputs.slots && job.status === 'succeeded') await writeInputPreview(deps.store, { userId: job.userId, jobId: job.id, bytes: image.bytes })
 }
 
 // The upload keepInputPreview uses (images[0] is loaded from keys[0]), for a held job.
-const previewKeyOf = ({ images, inputs, keys }: Pick<Prepared, 'images' | 'inputs' | 'keys'>) =>
+export const previewKeyOf = ({ images, inputs, keys }: Pick<Prepared, 'images' | 'inputs' | 'keys'>) =>
   images.length > 0 && !inputs.slots ? keys[0] : undefined
 
 // Synchronous generation (ARCHITECTURE §4) shared by the web route and, later, the partner

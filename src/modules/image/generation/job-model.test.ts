@@ -75,9 +75,19 @@ describe('job model', () => {
     const back = restore(raw, 2_000)
     expect(back).toHaveLength(1)
     expect(back[0]).not.toHaveProperty('previewUrl')
-    // A job held for recovery is still running at 13 minutes; past the stale sweep's 15 it is gone.
-    expect(restore(raw, 1_000 + 13 * 60_000)).toHaveLength(1)
-    expect(restore(raw, 1_000 + 16 * 60_000)).toEqual([])
+    // An unheld running job older than six minutes died with its function: not restored (nor resent).
+    expect(restore(raw, 1_000 + 7 * 60_000)).toEqual([])
+    expect(restore(raw, 1_000 + 14 * 60_000)).toEqual([])
     expect(restore('not json', 0)).toEqual([])
+  })
+
+  it('keeps a held job past six minutes until its hold ends, polled, never resent', () => {
+    const body = { template_id: 'pure-white', input_key: 'inputs/u/a.jpg', inputs: { copy: {}, aspect_ratio: 'original', resolution: '1k' } } as unknown as TrackedJob['body']
+    const held = applyView({ ...job, body }, view({ status: 'running', recovery_until: new Date(1_000 + 12 * 60_000).toISOString() }))
+    expect(held.heldUntil).toBe(1_000 + 12 * 60_000)
+    const back = restore(serialize([held]), 1_000 + 10 * 60_000)
+    expect(back).toHaveLength(1)
+    expect(back[0]).toMatchObject({ status: 'running' })
+    expect(restore(serialize([held]), 1_000 + 12 * 60_000 + 1)).toEqual([])
   })
 })
