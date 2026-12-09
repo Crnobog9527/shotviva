@@ -33,7 +33,7 @@ const fake = (body: unknown, status = 200) => vi.fn<typeof fetch>(async () => Re
 const sent = (fetch: ReturnType<typeof fake>) => JSON.parse(String(fetch.mock.calls[0]![1]!.body)) as Record<string, unknown>
 
 describe('Ark image requests', () => {
-  it('posts JSON to /images/generations with the watermark off and b64 png output', async () => {
+  it('posts JSON to /images/generations with the watermark off and png output by link', async () => {
     const fetch = fake(await ok())
     await createArkImageProvider({ ...config, fetch }).generate(input())
     const [url, init] = fetch.mock.calls[0]!
@@ -42,7 +42,7 @@ describe('Ark image requests', () => {
       headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' } })
     expect(sent(fetch)).toEqual({
       model, prompt: 'private fixture prompt', image: 'data:image/jpeg;base64,AQI=', size: '1184x880',
-      output_format: 'png', response_format: 'b64_json', watermark: false,
+      output_format: 'png', response_format: 'url', watermark: false,
     })
   })
 
