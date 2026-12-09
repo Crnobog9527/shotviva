@@ -8,7 +8,7 @@ import { ARK_BASE_URL } from '@/core/providers/types'
 import { ARK_MAX_PIXELS, ARK_MIN_PIXELS, ARK_RESOLUTIONS } from '@/core/providers/ark'
 
 import { arkListCost, type ArkPrice } from '@/core/jobs/ark-prices'
-import { closeAtDeadline, type AttemptReason, type ProviderAttempt } from '@/core/jobs/provider-attempt'
+import { clientRequestId, closeAtDeadline, type AttemptReason, type ProviderAttempt } from '@/core/jobs/provider-attempt'
 
 import { pngFromBase64 } from './image-output'
 import { formatSize, outputSize, sourcePhoto, type OutputSize } from './output-size'
@@ -175,11 +175,15 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-function post(config: ArkImageConfig, input: ProviderInput, body: string): Promise<Response> {
+function post(config: ArkImageConfig, input: ProviderInput, body: string, clientId?: string): Promise<Response> {
   input.signal.throwIfAborted()
   return (config.fetch ?? fetch)(`${config.baseUrl ?? ARK_BASE_URL}/images/generations`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      'Content-Type': 'application/json',
+      ...(clientId ? { 'X-Client-Request-Id': clientId } : {}),
+    },
     body,
     signal: input.signal,
     redirect: 'error',
@@ -331,9 +335,12 @@ export function createArkImageProvider(config: ArkImageConfig, retryDelays: read
       for (let n = 1; ; n++) {
         const attempt: ProviderAttempt = { n, started_at: Date.now() }
         input.noteAttempt?.(attempt)
+        // Read after noteAttempt: settlement numbers attempts across a job's retries.
+        const clientId = clientRequestId(input.clientRequestId, attempt.n)
+        if (clientId) attempt.client_request_id = clientId
         let response: Response
         try {
-          response = await post(config, input, body)
+          response = await post(config, input, body, clientId)
         } catch (error) {
           if (input.signal.aborted) throw deadline(attempt)
           const code = networkCode(error)

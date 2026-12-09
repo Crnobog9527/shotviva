@@ -41,16 +41,22 @@ export function reasonLabel(attempt: Pick<StoredAttempt, 'reason' | 'network'>):
 }
 
 // 「第 1 次 · HTTP 200 · 首包 92.1s · 传完 140.3s · 收到 3.1MB / 8.2MB · 已计费 · 请求号 …」
-export function attemptLine(attempt: StoredAttempt): string {
-  const parts = [`第 ${attempt.n} 次`, reasonLabel(attempt)]
+function transferParts(attempt: StoredAttempt): string[] {
+  const parts: string[] = []
   if (attempt.status !== undefined) parts.push(`HTTP ${attempt.status}`)
   if (attempt.headers_ms !== undefined) parts.push(`首包 ${seconds(attempt.headers_ms)}`)
   if (attempt.body_ms !== undefined) parts.push(`结束 ${seconds(attempt.body_ms)}`)
   if (attempt.bytes !== undefined || attempt.content_length !== undefined) {
     parts.push(`收到 ${bytes(attempt.bytes)}${attempt.content_length !== undefined ? ` / ${bytes(attempt.content_length)}` : ''}`)
   }
+  return parts
+}
+
+export function attemptLine(attempt: StoredAttempt): string {
+  const parts = [`第 ${attempt.n} 次`, reasonLabel(attempt), ...transferParts(attempt)]
   if (attempt.error_code) parts.push(`错误码 ${attempt.error_code}`)
   if (attempt.billed) parts.push('模型已计费')
   if (attempt.request_id) parts.push(`请求号 ${attempt.request_id}`)
+  if (attempt.client_request_id) parts.push(`我方请求号 ${attempt.client_request_id}`)
   return parts.join(' · ')
 }

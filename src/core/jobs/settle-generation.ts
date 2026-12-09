@@ -14,7 +14,7 @@ import { estimatedRouterCost, jobCostUsd } from './job-cost'
 import { copyKindFor } from '../storage/rules'
 import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
-import { attemptFromError, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
+import { attemptFromError, clientRequestPrefix, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
 import { confirmJob, refundJob, type JobCost } from './settlement'
 
 // Vercel stops the function at maxDuration (300s). The provider gets less than that so a
@@ -225,7 +225,7 @@ export async function settleProviderCall<T>(
   const context = { provider: deps.provider.id, timeoutMs, ...callShape(call) }
   try {
     const output = await withDeadline(
-      (signal) => generateRetrying(deps.provider, { ...call, signal, noteUsage: receipt => { usage = receipt }, noteAttempt: log.note }, deps.rateLimitRetryWaitsMs ?? RATE_LIMIT_RETRY_WAITS_MS),
+      (signal) => generateRetrying(deps.provider, { ...call, clientRequestId: clientRequestPrefix(ledger.id), signal, noteUsage: receipt => { usage = receipt }, noteAttempt: log.note }, deps.rateLimitRetryWaitsMs ?? RATE_LIMIT_RETRY_WAITS_MS),
       timeoutMs,
       controller,
     )
