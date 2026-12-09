@@ -105,7 +105,7 @@ describe('claim_held_generation_jobs', () => {
 
   it('two runs claiming at once never get the same job', async () => {
     const user = await createUser(db, { credits: 30 })
-    const jobs = [await running(user), await running(user), await running(user)]
+    const jobs: string[] = [await running(user), await running(user), await running(user)]
     left.push(...jobs)
     for (const jobId of jobs) await hold(jobId)
     const [a, b] = await Promise.all([claim(), claim()])
