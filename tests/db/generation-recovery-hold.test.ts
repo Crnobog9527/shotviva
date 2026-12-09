@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { callRpc } from '@/core/billing'
 import { reserveJob } from '@/core/jobs'
 
-import { anonClient, connectAdmin, createPricedTemplate, createUser, profileOf, serviceClient } from './helpers'
+import { anonClient, connectAdmin, createPricedTemplate, createUser, ledgerOf, profileOf, serviceClient } from './helpers'
 
 // Seedream recovery D (SQL 2072): a held job stays 'running' until exactly one of confirm_job,
 // refund_job (the recovery cron's) or the stale sweep's refund ends it.
@@ -102,6 +102,17 @@ describe('claim_held_generation_jobs', () => {
     await db.query("update public.generation_jobs set recovery_claimed_until = now() - interval '1 second' where id = $1", [heldJob])
     expect((await claim()).map((row) => row.id)).toContain(heldJob)
   })
+
+  it('two runs claiming at once never get the same job', async () => {
+    const user = await createUser(db, { credits: 30 })
+    const jobs = [await running(user), await running(user), await running(user)]
+    left.push(...jobs)
+    for (const jobId of jobs) await hold(jobId)
+    const [a, b] = await Promise.all([claim(), claim()])
+    const ours = (rows: { id: string }[]) => rows.map((row) => row.id).filter((id) => jobs.includes(id))
+    expect(ours(a).filter((id) => ours(b).includes(id))).toEqual([])
+    expect([...ours(a), ...ours(b)].sort()).toEqual([...jobs].sort())
+  })
 })
 
 describe('one outcome per held job', () => {
@@ -115,6 +126,11 @@ describe('one outcome per held job', () => {
       const { status } = await rowOf(jobId)
       expect((await profileOf(db, user)).credits).toBe(status === 'succeeded' ? 7 : 10)
       expect(status).toBe(confirmed.status === 'fulfilled' ? 'succeeded' : 'failed')
+      // One reservation, and a refund row only when the refund won: never two, never neither.
+      const rows = (await ledgerOf(db, user)).filter((entry) => entry.idempotency_key.includes(jobId))
+      expect(rows.filter((entry) => entry.delta < 0)).toHaveLength(1)
+      expect(rows.filter((entry) => entry.delta > 0)).toHaveLength(status === 'failed' ? 1 : 0)
+      expect(rows.reduce((sum, entry) => sum + entry.delta, 0)).toBe(status === 'failed' ? 0 : -3)
     }
   })
 
@@ -139,6 +155,15 @@ describe('one outcome per held job', () => {
 })
 
 describe('grants', () => {
+  it('neither function is executable by anon or a signed-in user', async () => {
+    for (const fn of ['public.hold_generation_job(uuid, interval, jsonb, jsonb, jsonb, numeric)', 'public.claim_held_generation_jobs(integer, interval)']) {
+      for (const role of ['anon', 'authenticated', 'public']) {
+        const { rows } = await db.query<{ ok: boolean }>('select has_function_privilege($1, $2, \'execute\') as ok', [role, fn])
+        expect(rows[0]!.ok).toBe(false)
+      }
+    }
+  })
+
   it('neither function is callable by browsers', async () => {
     for (const [fn, args] of [
       ['hold_generation_job', { p_job_id: randomUUID(), p_hold: '8 minutes', p_recovery: note, p_attempts: [] }],

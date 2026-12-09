@@ -34,6 +34,16 @@ describe('Ark call log records from TLS', () => {
     expect(JSON.stringify(init)).not.toContain('SKTEST')
   })
 
+  it('stops at the caller’s deadline for the whole look-up', async () => {
+    const deadline = new AbortController()
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+      deadline.abort()
+      expect(init!.signal!.aborted).toBe(true)
+      return Response.json({ Logs: [] })
+    })
+    await searchArkLog(search, ID, { from: 1, to: 2 }, { ...deps(fetcher), signal: deadline.signal })
+  })
+
   it('refuses anything but a client request id, before calling TLS', async () => {
     const fetcher = vi.fn<typeof fetch>()
     for (const bad of ['*', 'sv-0123456789ab-1" OR "x', 'user@example.com', '']) {

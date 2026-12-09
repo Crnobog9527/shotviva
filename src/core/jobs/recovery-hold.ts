@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { callRpc } from '../billing/rpc'
 import { serverEnv } from '../env'
-import { CLIENT_REQUEST_ID, type StoredAttempt } from './provider-attempt'
+import { CLIENT_REQUEST_ID, clientRequestPrefix, type StoredAttempt } from './provider-attempt'
 import type { JobCost } from './settlement'
 
 // Seedream recovery D (Owner 2026-12-09: 「先等几分钟再退」): when a user's job ends with a provider
@@ -39,11 +39,22 @@ export const recoveryNote = z.object({
 })
 export type RecoveryNote = z.infer<typeof recoveryNote>
 
-// The client request ids of the attempts Ark may have billed: what the cron looks up.
-export function recoverableIds(attempts: readonly StoredAttempt[]): string[] {
+// Ark answered and billed, then the image did not reach us: its 24-hour link is in Ark's log.
+const LOST_IMAGE = new Set(['download_failed', 'deadline_in_body'])
+
+// counted: Ark's answer reached us, so the call's usage and cost are already on the job.
+export type RecoverableCall = { clientId: string; counted: boolean }
+
+// The calls of this job whose image may exist at Ark: a try that may have been billed, or one
+// that was billed but whose image download failed. Only ids carrying this job's own prefix, so a
+// look-up never reaches another job's (or a test run's) calls.
+export function recoverableCalls(jobId: string, attempts: readonly StoredAttempt[]): RecoverableCall[] {
+  const prefix = clientRequestPrefix(jobId)
+  if (!prefix) return []
   return attempts
-    .filter((attempt) => attempt.maybe_billed && attempt.client_request_id && CLIENT_REQUEST_ID.test(attempt.client_request_id))
-    .map((attempt) => attempt.client_request_id!)
+    .filter((attempt) => attempt.maybe_billed || (attempt.billed && LOST_IMAGE.has(attempt.reason)))
+    .filter((attempt) => attempt.client_request_id && CLIENT_REQUEST_ID.test(attempt.client_request_id) && attempt.client_request_id.startsWith(`${prefix}-`))
+    .map((attempt) => ({ clientId: attempt.client_request_id!, counted: Boolean(attempt.billed) }))
 }
 
 // true: the job is held (still running, refund deferred). false: not running any more, already

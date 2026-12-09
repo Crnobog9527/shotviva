@@ -5,7 +5,7 @@ vi.mock('server-only', () => ({}))
 vi.mock('@/core/auth/supabase-admin', () => ({ createAdminSupabase: () => ({ rpc }) }))
 vi.mock('@/core/env', () => ({ serverEnv: () => env.value }))
 vi.mock('@/core/storage/r2-store', () => ({ r2Store: () => ({}) }))
-vi.mock('@/modules/image', () => ({ arkLookUp: () => async () => ({ usages: [], image: null }) }))
+vi.mock('@/modules/image', () => ({ arkLookUp: () => async () => ({ usages: [], image: null, refused: false }) }))
 
 const { GET } = await import('./route')
 
@@ -28,7 +28,7 @@ it('does nothing without its TLS settings', async () => {
 it('claims at most one batch a run and reports the tally', async () => {
   rpc.mockResolvedValueOnce({ data: [], error: null })
   const response = await GET(req('Bearer local-cron-fixture'))
-  expect(rpc).toHaveBeenCalledWith('claim_held_generation_jobs', { p_limit: 10, p_lease: '70 seconds' })
+  expect(rpc).toHaveBeenCalledWith('claim_held_generation_jobs', { p_limit: 5, p_lease: '70 seconds' })
   expect(await response.json()).toEqual({ recovered: 0, refunded: 0, left: 0, settled_elsewhere: 0, lookup_failed: 0 })
   rpc.mockResolvedValueOnce({ data: null, error: { message: 'boom' } })
   expect((await GET(req('Bearer local-cron-fixture'))).status).toBe(500)

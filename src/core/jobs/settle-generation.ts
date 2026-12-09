@@ -15,7 +15,7 @@ import { copyKindFor } from '../storage/rules'
 import type { Job } from './job-schema'
 import { ProviderError, type GenerationProvider, type ProviderInput, type ProviderOutput, type ProviderPrices, type ProviderUsage } from './provider'
 import { attemptFromError, clientRequestPrefix, reasonCode, toStored, type ProviderAttempt, type StoredAttempt } from './provider-attempt'
-import { holdJob, recoverableIds, type RecoveryNote } from './recovery-hold'
+import { holdJob, recoverableCalls, type RecoveryNote } from './recovery-hold'
 import { confirmJob, refundJob, type JobCost } from './settlement'
 import { totalUsage } from './usage-total'
 
@@ -315,7 +315,7 @@ type FailureArgs<T> = {
 // refunded. Logged like any failure (the attempts say what broke) but not counted in the failure
 // rate until it really fails. Any error holding it means refunding now, as before this existed.
 async function holdForRecovery<T>({ ledger, stage, error, cost, tried, context }: FailureArgs<T>): Promise<T | null> {
-  if (stage !== 'provider' || !ledger.hold || recoverableIds(tried).length === 0) return null
+  if (stage !== 'provider' || !ledger.hold || recoverableCalls(ledger.id, tried).length === 0) return null
   const failure = classifyFailure(stage, error)
   try {
     const held = await ledger.hold(failure.jobCode, tried, cost)

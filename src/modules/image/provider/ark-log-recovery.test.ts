@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { ArkLogRecord } from '@/core/volc/tls-search'
 
-import { billedCalls, recoveredImage } from './ark-log-recovery'
+import { allRefused, billedCalls, recoveredImage } from './ark-log-recovery'
 
 const line = {
   model: 'doubao-seedream-5-5-251201', cnyPerUsd: 7.2,
@@ -58,5 +58,15 @@ describe('the recovered image', () => {
     const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 404 }))
     const calls = [{ clientId: 'sv-0123456789ab-1', usage: null, url: 'https://ark-content-generation-cn-beijing.tos-cn-beijing.volces.com/a.png' }]
     await expect(recoveredImage(calls, shape, { fetch: fetcher, signal: new AbortController().signal, waits: [0, 0, 0] })).resolves.toBeNull()
+  })
+})
+
+describe('calls Ark refused', () => {
+  it('is refused only when every call is in the log and each record is an error', () => {
+    const refusedRecord = record({ statusCode: 400, errorCode: 'OutputImageSensitiveContentDetected', output: null })
+    expect(allRefused([refusedRecord], ['sv-0123456789ab-1'])).toBe(true)
+    expect(allRefused([refusedRecord], ['sv-0123456789ab-1', 'sv-0123456789ab-2'])).toBe(false)
+    expect(allRefused([refusedRecord, record()], ['sv-0123456789ab-1'])).toBe(false)
+    expect(allRefused([record({ statusCode: null, output: null })], ['sv-0123456789ab-1'])).toBe(false)
   })
 })

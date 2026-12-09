@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { ProviderUsage } from '@/core/jobs'
 import { currentListPrice, type ArkPrice } from '@/core/jobs/ark-prices'
-import type { LookUp } from '@/core/jobs/held-recovery'
+import type { FoundUsage, LookUp } from '@/core/jobs/held-recovery'
 import type { ProviderAttempt } from '@/core/jobs/provider-attempt'
 import { findProviderRow } from '@/core/providers/repository'
 import { searchArkLog, type ArkLogRecord, type TlsSearch } from '@/core/volc/tls-search'
@@ -70,23 +70,43 @@ export async function recoveredImage(
   return null
 }
 
-// The cron's look-up (held-recovery.ts): each possibly billed call of the job in Ark's log, priced
+// One deadline for the whole look-up (TLS searches and link downloads), started before anything
+// else: the cron's 60 s also has to decode, store and confirm the image.
+export const ARK_LOOKUP_MS = 30_000
+
+// Every call is in the log and each record is an error answer: Ark made nothing.
+export function allRefused(records: readonly ArkLogRecord[], clientIds: readonly string[]): boolean {
+  return clientIds.every((id) => {
+    const own = records.filter((record) => record.clientId === id)
+    return own.length > 0 && own.every((record) => record.statusCode !== null && record.statusCode !== 200)
+  })
+}
+
+// One usage per call, however many records the log keeps for it.
+function usagesOf(calls: readonly LoggedCall[]): FoundUsage[] {
+  const seen = new Map<string, FoundUsage>()
+  for (const call of calls) if (call.usage && !seen.has(call.clientId)) seen.set(call.clientId, { clientId: call.clientId, usage: call.usage })
+  return [...seen.values()]
+}
+
+// The cron's look-up (held-recovery.ts): each recoverable call of the job in Ark's log, priced
 // with the job's own provider line. A job on another adapter (or a line since deleted) has nothing
-// to find there. The TLS search and the link downloads share one time limit.
+// to find there.
 export function arkLookUp(
   search: TlsSearch,
   deps: { db: SupabaseClient; fetch: typeof fetch; now: () => Date; cnyPerUsd: number; timeoutMs?: number },
 ): LookUp {
   return async (job, clientIds) => {
+    const signal = AbortSignal.timeout(deps.timeoutMs ?? ARK_LOOKUP_MS)
     const row = job.provider ? await findProviderRow(deps.db, job.provider).catch(() => null) : null
-    if (!row || row.adapter !== 'ark_images' || !job.note) return { usages: [], image: null }
+    if (!row || row.adapter !== 'ark_images' || !job.note) return { usages: [], image: null, refused: false }
     const line: RecoveryLine = { model: row.model, listPrice: currentListPrice(row), cnyPerUsd: deps.cnyPerUsd }
     const { shape } = job.note
     const png: PngShape = { resolution: shape.resolution, aspectRatio: shape.aspect_ratio, ...(shape.source ? { source: shape.source } : {}) }
     const window = { from: job.createdAt.getTime() - 60_000, to: deps.now().getTime() }
-    const records = (await Promise.all(clientIds.map((id) => searchArkLog(search, id, window, deps)))).flat()
+    const records = (await Promise.all(clientIds.map((id) => searchArkLog(search, id, window, { ...deps, signal })))).flat()
     const calls = billedCalls(records, line, png)
-    const image = await recoveredImage(calls, png, { fetch: deps.fetch, signal: AbortSignal.timeout(deps.timeoutMs ?? 40_000) })
-    return { usages: calls.flatMap((call) => (call.usage ? [call.usage] : [])), image: image?.bytes ?? null }
+    const image = await recoveredImage(calls, png, { fetch: deps.fetch, signal })
+    return { usages: usagesOf(calls), image: image?.bytes ?? null, refused: calls.length === 0 && allRefused(records, clientIds) }
   }
 }

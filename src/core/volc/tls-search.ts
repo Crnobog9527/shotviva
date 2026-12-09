@@ -62,7 +62,7 @@ export type TlsSearch = { credentials: VolcCredentials; topicId: string }
 // Every logged call with this client request id between from and to (ms).
 export async function searchArkLog(
   search: TlsSearch, clientId: string, window: { from: number; to: number },
-  deps: { fetch: typeof fetch; now: () => Date },
+  deps: { fetch: typeof fetch; now: () => Date; signal?: AbortSignal },
 ): Promise<ArkLogRecord[]> {
   if (!CLIENT_REQUEST_ID.test(clientId)) throw new Error('not a client request id')
   const body = JSON.stringify({
@@ -73,7 +73,9 @@ export async function searchArkLog(
     headers: { 'Content-Type': 'application/json', 'X-Tls-Apiversion': '0.3.0' }, now: deps.now(),
   }, search.credentials)
   const response = await deps.fetch(`https://${HOST}/SearchLogs`, {
-    method: 'POST', headers, body, signal: AbortSignal.timeout(TIMEOUT_MS), cache: 'no-store',
+    method: 'POST', headers, body, cache: 'no-store',
+    // Its own limit, and the caller's deadline for the whole look-up when given.
+    signal: deps.signal ? AbortSignal.any([deps.signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
   })
   // Status only: an error body could echo the query, which is fine, but nothing else is needed.
   if (!response.ok) throw new Error(`TLS SearchLogs HTTP ${response.status}`)

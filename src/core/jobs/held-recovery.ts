@@ -11,11 +11,10 @@ import { logger } from '../logger'
 import { scheduleScreen } from '../moderation'
 import { opaquePng, type ObjectStore } from '../storage'
 import { inputPreviewKeyFor, outputKeyFor, protectedCopyKeysFor, workThumbKeysFor } from '../storage/keys'
-import { jobCostUsd } from './job-cost'
 import { jobRowSchema, type Job } from './job-schema'
 import { storedAttempts, type StoredAttempt } from './provider-attempt'
 import { providerUsage, type ProviderUsage } from './provider-usage'
-import { recoverableIds, recoveryNote, type RecoveryNote } from './recovery-hold'
+import { recoverableCalls, recoveryNote, type RecoverableCall, type RecoveryNote } from './recovery-hold'
 import { storeOutput } from './settle-generation'
 import { confirmJob, refundJob } from './settlement'
 import { totalUsage } from './usage-total'
@@ -28,16 +27,24 @@ import { totalUsage } from './usage-total'
 // vanished (account deleted) cannot make it both or neither. Slots are not touched: the request
 // that held the job released its own generation slot when it returned.
 
-export const RECOVERY_BATCH = 10
+// Small: each recovered image is decoded and stored inside the run's 60 s (maxDuration), after a
+// look-up capped at ARK_LOOKUP_MS (ark-log-recovery).
+export const RECOVERY_BATCH = 5
 // Longer than one run (maxDuration 60 s), so a job is looked at by one run at a time.
 export const RECOVERY_LEASE = '70 seconds'
 
 // heldUsage: what the job's failed tries had already cost when it was held.
-export type HeldJob = Job & { recoveryUntil: Date; note: RecoveryNote | null; attempts: StoredAttempt[]; heldUsage: ProviderUsage | null }
+// heldCostUsd: the cost_usd written at hold time (the tries whose answers reached us).
+export type HeldJob = Job & {
+  recoveryUntil: Date; note: RecoveryNote | null; attempts: StoredAttempt[]; heldUsage: ProviderUsage | null; heldCostUsd: number | null
+}
 
-// What Ark's log holds for the job's possibly billed calls: each billed call's usage, and the
-// image of one of them when it could be fetched. Throws when the log cannot be read.
-export type LookUp = (job: HeldJob, clientIds: string[]) => Promise<{ usages: ProviderUsage[]; image: Uint8Array | null }>
+// What Ark's log holds for the job's calls: each billed call's usage (by client id), the image of
+// one of them when it could be fetched, and refused: every call is in the log and Ark answered each
+// with an error (nothing made, nothing to wait for). Throws when the log cannot be read.
+export type FoundUsage = { clientId: string; usage: ProviderUsage }
+export type Found = { usages: FoundUsage[]; image: Uint8Array | null; refused: boolean }
+export type LookUp = (job: HeldJob, clientIds: string[]) => Promise<Found>
 
 export type RecoveryDeps = { db: SupabaseClient; store: ObjectStore; lookUp: LookUp; now: () => Date }
 
@@ -51,28 +58,40 @@ function heldJob(row: Record<string, unknown>): HeldJob {
     note: note.success ? note.data : null,
     attempts: storedAttempts.catch([]).parse(row.provider_attempts ?? []),
     heldUsage: providerUsage.nullable().catch(null).parse(row.provider_usage ?? null),
+    heldCostUsd: z.coerce.number().finite().nonnegative().nullable().catch(null).parse(row.cost_usd ?? null),
   }
 }
 
 // JOB_ALREADY_SETTLED (CONFLICT) or JOB_NOT_FOUND: someone else ended it, or it is gone.
 const endedElsewhere = (error: unknown) => error instanceof AppError && (error.code === 'CONFLICT' || error.code === 'NOT_FOUND')
 
-// Usage of the tries already counted at hold time plus every billed call found in the log.
-function costOf(job: HeldJob, found: ProviderUsage[]) {
-  const usage = totalUsage(job.heldUsage ? [job.heldUsage, ...found] : found, null)
-  return { usage, costUsd: usage ? jobCostUsd(usage, null) : null }
+const round6 = (value: number) => Math.round(value * 1e6) / 1e6
+
+// Usage and cost: what was on the job at hold time, plus every billed call found in the log that
+// was not already counted there (a call whose answer reached us but whose image did not).
+// The added cost is the list cost the log's usage was priced at; when one is missing the hold-time
+// cost stays as it was rather than becoming unknown.
+export function costOf(job: HeldJob, found: readonly FoundUsage[], calls: readonly RecoverableCall[]) {
+  const counted = new Set(calls.filter((call) => call.counted).map((call) => call.clientId))
+  const fresh = found.filter((entry) => !counted.has(entry.clientId)).map((entry) => entry.usage)
+  const usage = totalUsage(job.heldUsage ? [job.heldUsage, ...fresh] : fresh, null)
+  const priced = fresh.every((entry) => entry.list_cost_usd !== undefined || !entry.generated_images)
+  const added = fresh.reduce((sum, entry) => sum + (entry.list_cost_usd ?? 0), 0)
+  if (!priced || fresh.length === 0) return { usage, costUsd: job.heldCostUsd }
+  return { usage, costUsd: round6((job.heldCostUsd ?? 0) + added) }
 }
 
 async function quietly(store: ObjectStore, keys: readonly string[]) {
   await Promise.all(keys.map((key) => store.delete(key).catch(() => undefined)))
 }
 
-async function deliver(deps: RecoveryDeps, job: HeldJob, note: RecoveryNote, image: Uint8Array, usages: ProviderUsage[]): Promise<RecoveryOutcome> {
+async function deliver(deps: RecoveryDeps, job: HeldJob, note: RecoveryNote, found: Found, calls: RecoverableCall[]): Promise<RecoveryOutcome> {
+  const image = found.image!
   const key = outputKeyFor(job.userId, job.id)
   const bytes = note.keep_alpha ? image : await opaquePng(image)
   const kept = await storeOutput(deps.store, job, { key, bytes, contentType: 'image/png' }, note.input_keys)
   try {
-    const settled = await confirmJob(deps.db, { jobId: job.id, outputKey: key, keptInputs: kept, ...costOf(job, usages) })
+    const settled = await confirmJob(deps.db, { jobId: job.id, outputKey: key, keptInputs: kept, ...costOf(job, found.usages, calls) })
     scheduleScreen(settled)
     return 'recovered'
   } catch (error) {
@@ -83,9 +102,9 @@ async function deliver(deps: RecoveryDeps, job: HeldJob, note: RecoveryNote, ima
   }
 }
 
-async function refund(deps: RecoveryDeps, job: HeldJob, errorCode: string, usages: ProviderUsage[]): Promise<RecoveryOutcome> {
+async function refund(deps: RecoveryDeps, job: HeldJob, errorCode: string, usages: FoundUsage[], calls: RecoverableCall[]): Promise<RecoveryOutcome> {
   try {
-    await refundJob(deps.db, { jobId: job.id, errorCode, ...costOf(job, usages) })
+    await refundJob(deps.db, { jobId: job.id, errorCode, ...costOf(job, usages, calls) })
   } catch (error) {
     if (!endedElsewhere(error)) throw error
     return 'settled_elsewhere'
@@ -97,20 +116,21 @@ async function refund(deps: RecoveryDeps, job: HeldJob, errorCode: string, usage
 }
 
 export async function settleHeldJob(deps: RecoveryDeps, job: HeldJob): Promise<RecoveryOutcome> {
-  const ids = recoverableIds(job.attempts)
+  const calls = recoverableCalls(job.id, job.attempts)
   const note = job.note
   // Nothing to look up (should not happen: hold requires both): end it the way it would have.
-  if (!note || ids.length === 0) return refund(deps, job, note?.error_code ?? 'PROVIDER_ERROR', [])
-  let found: Awaited<ReturnType<LookUp>>
+  if (!note || calls.length === 0) return refund(deps, job, note?.error_code ?? 'PROVIDER_ERROR', [], calls)
+  let found: Found
   try {
-    found = await deps.lookUp(job, ids)
+    found = await deps.lookUp(job, calls.map((call) => call.clientId))
   } catch (error) {
     // The log could not be read: nothing is settled; next minute, or the stale sweep, ends it.
     logger.warn('ark recovery lookup failed', { jobId: job.id, error: error instanceof Error ? error.message : 'unknown' })
     return 'lookup_failed'
   }
-  if (found.image) return deliver(deps, job, note, found.image, found.usages)
-  if (deps.now() >= job.recoveryUntil) return refund(deps, job, note.error_code, found.usages)
+  if (found.image) return deliver(deps, job, note, found, calls)
+  // Ark refused every call (nothing was made), or the window is over: refund now.
+  if (found.refused || deps.now() >= job.recoveryUntil) return refund(deps, job, note.error_code, found.usages, calls)
   return 'left'
 }
 
@@ -119,7 +139,8 @@ export async function runHeldRecovery(deps: RecoveryDeps): Promise<Record<Recove
   const rows = await callRpc(deps.db, 'claim_held_generation_jobs', { p_limit: RECOVERY_BATCH, p_lease: RECOVERY_LEASE },
     z.array(z.record(z.string(), z.unknown())))
   const tally: Record<RecoveryOutcome, number> = { recovered: 0, refunded: 0, left: 0, settled_elsewhere: 0, lookup_failed: 0 }
-  const outcomes = await Promise.allSettled(rows.map((row) => settleHeldJob(deps, heldJob(row))))
+  // Parsed inside each job's own promise: one unreadable row fails that job only.
+  const outcomes = await Promise.allSettled(rows.map(async (row) => settleHeldJob(deps, heldJob(row))))
   outcomes.forEach((outcome, index) => {
     if (outcome.status === 'fulfilled') {
       tally[outcome.value]++

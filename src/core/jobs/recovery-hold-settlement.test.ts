@@ -25,7 +25,7 @@ const lostAnswer: GenerationProvider['generate'] = async (input) => {
 function fixture(generate: GenerationProvider['generate'], hold?: SettleLedger<string>['hold']) {
   const fail = vi.fn<(code: string, cost: JobCost) => Promise<boolean>>(async () => true)
   const ledger: SettleLedger<string> = {
-    id: 'job', source: 'web', alerts: false, store: async () => [], confirm: async () => 'succeeded', fail, ...(hold ? { hold } : {}),
+    id: '01234567-89ab-4000-8000-000000000001', source: 'web', alerts: false, store: async () => [], confirm: async () => 'succeeded', fail, ...(hold ? { hold } : {}),
   }
   const deps = { provider: { id: 'ark/seedream', generate }, providerTimeoutMs: 1_000, rateLimitRetryWaitsMs: [],
     transientRetry: { tries: 0, minLeftMs: 0, jitterMs: [0, 0] } } as unknown as SettleDeps
@@ -68,7 +68,7 @@ describe('holding a possibly billed failure for recovery', () => {
   it('never holds a failure after the image arrived (storing or confirming it)', async () => {
     const hold = vi.fn(async () => 'running')
     const fail = vi.fn(async () => true)
-    const ledger: SettleLedger<string> = { id: 'job', source: 'web', alerts: false, hold, fail,
+    const ledger: SettleLedger<string> = { id: '01234567-89ab-4000-8000-000000000001', source: 'web', alerts: false, hold, fail,
       store: async () => { throw new Error('r2 down') }, confirm: async () => 'succeeded' }
     const generate: GenerationProvider['generate'] = async (input) => {
       input.noteAttempt?.({ n: 1, started_at: Date.now(), reason: 'ok', status: 200, client_request_id: 'sv-0123456789ab-1' })
