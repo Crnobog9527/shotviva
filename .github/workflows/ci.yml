@@ -36,23 +36,28 @@ env:
 jobs:
   # Edited runs have their own concurrency group. Only a known body-only edit may do nothing.
   edit:
-    name: Classify PR edit
+    # GitHub queues this check before a hosted runner is available. The first step
+    # creates a newer pending gate before this job can finish successfully.
+    name: ${{ github.event.action == 'edited' && (github.event.changes.title != null || github.event.changes.base != null) && 'CI gate' || 'Classify PR edit' }}
     if: github.event_name == 'pull_request' && github.event.action == 'edited'
     runs-on: ubuntu-latest
     permissions:
       checks: write
     outputs:
       body_only: ${{ steps.edit.outputs.body_only }}
+      pending_gate_id: ${{ steps.pending.outputs.id }}
     steps:
-      - name: Mark CI gate pending for the edited title or base
+      - id: pending
+        name: Mark CI gate pending for the edited title or base
         if: github.event.changes.title != null || github.event.changes.base != null
         env:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/check-runs" --silent \
+          id=$(gh api "repos/$GITHUB_REPOSITORY/check-runs" --jq .id \
             -f name='CI gate' -f head_sha="$PR_HEAD" -f status=in_progress \
-            -f details_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            -f details_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
       - id: edit
         run: |
           value=$(jq -r '(.changes | type == "object" and keys == ["body"])' "$GITHUB_EVENT_PATH")
@@ -609,6 +614,7 @@ jobs:
     name: ${{ needs.edit.outputs.body_only == 'true' && 'Ignored PR body edit' || (needs.checks.outputs.metadata == 'superseded' && 'Superseded CI verdict' || 'CI gate') }}
     needs: [edit, checks, build, db, lighthouse-base, lighthouse, stale, append, expand]
     permissions:
+      checks: write
       contents: read
       pull-requests: read
     if: always() && needs.edit.outputs.body_only != 'true'
@@ -667,6 +673,18 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
             jq -e --arg head "$PR_HEAD" --arg title "$PR_TITLE" --arg base "$PR_BASE" \
               '.head.sha == $head and .title == $title and .base.ref == $base' > /dev/null
+      # The API check can be in a different suite. Finish only this run's own
+      # placeholder after the live guard verdict; a superseded edit stays pending.
+      - name: Complete the pending edit check with the verified verdict
+        if: >-
+          !cancelled() && needs.edit.outputs.pending_gate_id != '' && needs.checks.outputs.metadata == 'current'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_ID: ${{ needs.edit.outputs.pending_gate_id }}
+          VERDICT: ${{ job.status }}
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" --silent \
+            -f status=completed -f conclusion="$VERDICT"
 
   # T88: commits the schema.sql the db job regenerated to the PR branch, once both required jobs
   # and the gate have finished, and posts their results on the new commit
