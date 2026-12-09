@@ -191,10 +191,35 @@ function paymentReceived(alert: PaymentReceivedAlert, who: string): Rendered {
   return { line, path: '/admin/orders' }
 }
 
+// 「542260e3-…/doubao-seedream-5-5-261028」 → 「doubao-seedream-5-5-261028（线路 542260e3）」.
+function lineName(provider: string): string {
+  const slash = provider.indexOf('/')
+  if (slash < 0) return provider
+  return `${provider.slice(slash + 1)}（线路 ${provider.slice(0, Math.min(slash, 8))}）`
+}
+
+function spikeMix(mix: NonNullable<GenerationSpikeAlert['mix']>): string {
+  const reason = mix.reason.startsWith('network_')
+    ? `网络连接失败 ${mix.reason.slice('network_'.length)}`
+    : SPIKE_REASONS[mix.reason] ?? mix.reason
+  const line = mix.provider ? `，最多的线路：${lineName(mix.provider)} ${mix.providerCount} 张` : ''
+  return `最多的原因：${reason} ${mix.reasonCount} 张${line}。`
+}
+
+// Short forms of the attempt reasons (src/core/jobs/provider-attempt.ts) and older error codes.
+const SPIKE_REASONS: Record<string, string> = {
+  truncated_body: '图回传中途断开', empty_body: '返回内容为空', non_json: '返回内容不是正常结果', empty_data: '返回了成功但没有图',
+  gateway_timeout: '网关或模型超时', rate_limited: '模型限流', http_4xx: '请求被拒（4xx）', http_5xx: '模型或中转出错（5xx）',
+  provider_error: '模型返回错误码', unusable_image: '图无法解码', deadline_no_headers: '等到时限模型还没开始回传',
+  deadline_in_body: '等到时限图还没传完', deadline: '超过时限',
+  PROVIDER_TIMEOUT: '超时', PROVIDER_FAILED: '模型出错', OUTPUT_WRITE_FAILED: '保存结果失败', CONFIRM_FAILED: '结算失败',
+}
+
 function generationSpike(alert: GenerationSpikeAlert): Rendered {
   const rate = Math.round((alert.failed / alert.total) * 100)
+  const mix = alert.mix ? spikeMix(alert.mix) : ''
   return {
-    line: `【出图失败偏多】过去 ${alert.windowMinutes} 分钟有 ${alert.failed} 张图没生成出来（共 ${alert.total} 张，失败 ${rate}%），失败的积分会自动退回，可能是出图服务出了问题。`,
+    line: `【出图失败偏多】过去 ${alert.windowMinutes} 分钟有 ${alert.failed} 张图没生成出来（共 ${alert.total} 张，失败 ${rate}%），失败的积分会自动退回，可能是出图服务出了问题。${mix}`,
     path: '/admin/jobs?status=failed',
   }
 }

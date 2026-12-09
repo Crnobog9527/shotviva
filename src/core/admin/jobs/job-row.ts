@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { jobRef, modelFromTag } from '@/core/jobs'
 
+import { attemptLine, parseAttempts, reasonLabel } from './attempts'
 import { compensationColumn, compensationSchema, type JobCompensation } from './compensation'
 import { receiptDetail } from './receipt-detail'
 import { TOGGLE_COLUMNS, toggleColumnsSchema, toJobToggles, type JobToggle } from './job-toggles-row'
@@ -12,7 +13,7 @@ import { TOGGLE_COLUMNS, toggleColumnsSchema, toJobToggles, type JobToggle } fro
 // from a pre-T33 job (neither). The compensation is the job's job_compensations row (2047).
 
 const BASE_COLUMNS =
-  `id, created_at, finished_at, user_id, template_id, status, source, provider, credit_pool, credits_cost, error_code, org_id, resolution:inputs->>resolution, cost_usd, provider_usage, deleted_at, ${TOGGLE_COLUMNS}`
+  `id, created_at, finished_at, user_id, template_id, status, source, provider, credit_pool, credits_cost, error_code, org_id, resolution:inputs->>resolution, cost_usd, provider_usage, provider_attempts, deleted_at, ${TOGGLE_COLUMNS}`
 
 // inner: only compensated jobs (the 已补偿 filter); otherwise every job with its row or null.
 export const jobColumns = (inner = false) => `${BASE_COLUMNS}, ${compensationColumn(inner)}`
@@ -33,6 +34,8 @@ export const jobRowSchema = z.object({
   resolution: z.string().nullable(),
   cost_usd: z.coerce.number().nullable(),
   provider_usage: z.record(z.string(), z.unknown()).nullable(),
+  // Absent before 2068; validated by parseAttempts, never trusted as is.
+  provider_attempts: z.unknown().optional(),
   // Absent before T41's migration.
   deleted_at: z.string().nullable().optional(),
   compensation: compensationSchema,
@@ -54,6 +57,10 @@ export type AdminJob = {
   creditPool: 'free' | 'paid'
   creditsCost: number
   errorCode: string | null
+  // From provider_attempts (2068): the last attempt's reason in plain words, and one line per
+  // attempt (status, timings, bytes, request id). null / [] for older jobs.
+  failureReason: string | null
+  attemptLines: string[]
   // 企业作品 (1941): org_id set, which an edit of an org work inherits whoever paid (1970).
   orgWork: boolean
   // The org's credits paid for it (its reserve drew on the org): never compensated to the member.
@@ -67,6 +74,15 @@ export type AdminJob = {
   // Template toggles as chosen (T89), each with when the user accepted its confirm dialog.
   toggles: JobToggle[]
   compensation: JobCompensation | null
+}
+
+function attemptFields(row: z.infer<typeof jobRowSchema>): Pick<AdminJob, 'failureReason' | 'attemptLines'> {
+  const attempts = parseAttempts(row.provider_attempts)
+  const last = attempts?.at(-1)
+  return {
+    failureReason: row.status === 'failed' && last && last.reason !== 'ok' ? reasonLabel(last) : null,
+    attemptLines: attempts?.map(attemptLine) ?? [],
+  }
 }
 
 export function toJob(row: z.infer<typeof jobRowSchema>): AdminJob {
@@ -85,6 +101,7 @@ export function toJob(row: z.infer<typeof jobRowSchema>): AdminJob {
     creditPool: row.credit_pool,
     creditsCost: row.credits_cost,
     errorCode: row.error_code,
+    ...attemptFields(row),
     orgWork: row.org_id !== null,
     orgPaid: false,
     costUsd: row.cost_usd,

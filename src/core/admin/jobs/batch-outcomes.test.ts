@@ -17,6 +17,8 @@ const job = (id: string, over: Partial<AdminJob> = {}): AdminJob => ({
   creditPool: 'paid',
   creditsCost: 20,
   errorCode: null,
+  failureReason: null,
+  attemptLines: [],
   orgWork: false,
   orgPaid: false,
   costUsd: null,

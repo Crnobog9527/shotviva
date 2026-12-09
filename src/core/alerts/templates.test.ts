@@ -91,6 +91,15 @@ describe('renderAlert: operations', () => {
     )
   })
 
+  it('generation failure spike names the main reason and line', () => {
+    const mix = { reason: 'truncated_body', reasonCount: 6, provider: '542260e3-299a-4b3d-b1fd-52f6bac1ff3e/doubao-seedream-5-5-261028', providerCount: 7 }
+    expect(text({ kind: 'generation_spike', failed: 7, total: 20, windowMinutes: 60, mix })).toContain(
+      '最多的原因：图回传中途断开 6 张，最多的线路：doubao-seedream-5-5-261028（线路 542260e3） 7 张。',
+    )
+    expect(text({ kind: 'generation_spike', failed: 7, total: 20, windowMinutes: 60, mix: { ...mix, reason: 'network_ECONNRESET', provider: null } }))
+      .toContain('最多的原因：网络连接失败 ECONNRESET 6 张。')
+  })
+
   it('tickets: new and follow-up, refund requests tagged', () => {
     const ticket = { kind: 'ticket', ticketId: TICKET, userId: USER, pending: null } as const
     expect(text({ ...ticket, reply: false, ticketType: 'refund' })).toBe(

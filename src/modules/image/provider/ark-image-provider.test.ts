@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 
 import { jobCostUsd, ProviderError, type ProviderInput } from '@/core/jobs'
+import type { ProviderAttempt } from '@/core/jobs/provider-attempt'
 import { providerUsage } from '@/core/jobs/provider-usage'
 import { ARK_MAX_PIXELS, ARK_MIN_PIXELS } from '@/core/providers/ark'
 
@@ -204,5 +205,146 @@ describe('connection failures are retried', () => {
   it('knows which codes mean the connection was never made', () => {
     for (const code of ['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']) expect(isConnectFailure(code)).toBe(true)
     for (const code of ['ECONNRESET', 'UND_ERR_SOCKET', 'EHOSTUNREACH', 'ENETUNREACH', 'TypeError', 'unknown']) expect(isConnectFailure(code)).toBe(false)
+  })
+})
+
+// A body handed out in pieces; `breakAfter` chunks then the connection drops (undici's
+// "terminated" with a socket cause), like a relay or a border link cutting a multi-MB answer.
+function streamed(chunks: string[], init: { status?: number; headers?: Record<string, string>; breakAfter?: number } = {}) {
+  let sent = 0
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (init.breakAfter !== undefined && sent === init.breakAfter) {
+        controller.error(new TypeError('terminated', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) }))
+        return
+      }
+      const next = chunks[sent++]
+      if (next === undefined) controller.close()
+      else controller.enqueue(new TextEncoder().encode(next))
+    },
+  })
+  return new Response(body, { status: init.status ?? 200, headers: init.headers })
+}
+
+async function attemptsOf(response: Response | (() => Promise<Response>), signal?: AbortSignal) {
+  const attempts: ProviderAttempt[] = []
+  const fetcher = vi.fn<typeof fetch>(async () => (typeof response === 'function' ? response() : response))
+  const error = await createArkImageProvider({ ...config, fetch: fetcher }, [])
+    .generate(input({ noteAttempt: (attempt) => attempts.push(attempt), ...(signal ? { signal } : {}) }))
+    .catch((e: unknown) => e)
+  return { error, attempts }
+}
+
+
+describe('each attempt says why it failed (2026-12-09)', () => {
+  it('records a success: status, bytes, timings, request id, billed', async () => {
+    const text = JSON.stringify(await ok())
+    const { error, attempts } = await attemptsOf(streamed([text], { headers: {
+      'content-type': 'application/json', 'content-length': String(Buffer.byteLength(text)), 'x-request-id': 'req-123', 'x-client-request-id': 'relay_9',
+    } }))
+    expect(error).not.toBeInstanceOf(Error)
+    expect(attempts).toHaveLength(1)
+    expect(attempts[0]).toMatchObject({ n: 1, reason: 'ok', status: 200, json: true, data: 1, billed: true,
+      bytes: Buffer.byteLength(text), content_length: Buffer.byteLength(text), content_type: 'application/json', request_id: 'req-123,relay_9' })
+    expect(attempts[0]!.keys).toEqual(['model', 'created', 'data', 'usage'])
+    expect(attempts[0]!.headers_ms).toBeGreaterThanOrEqual(0)
+    expect(attempts[0]!.body_ms).toBeGreaterThanOrEqual(0)
+  })
+
+  it('truncated_body: the connection drops mid-body', async () => {
+    const { error, attempts } = await attemptsOf(streamed(['{"data":[{"b64_json":"iVBOR', 'w0KGgo'], { headers: { 'content-length': '9000000' }, breakAfter: 2 }))
+    expect(error).toMatchObject({ kind: 'failed', message: 'ark truncated_body (HTTP 200, 33 of 9000000 bytes, UND_ERR_SOCKET)' })
+    expect(attempts[0]).toMatchObject({ reason: 'truncated_body', network: 'UND_ERR_SOCKET', bytes: 33, content_length: 9_000_000 })
+  })
+
+  it('truncated_body: fewer bytes than Content-Length, ended cleanly', async () => {
+    const { error, attempts } = await attemptsOf(streamed(['{"data":[{"b64'], { headers: { 'content-length': '500' } }))
+    expect(error).toMatchObject({ kind: 'failed', message: 'ark truncated_body (HTTP 200, 14 of 500 bytes)' })
+    expect(attempts[0]).toMatchObject({ reason: 'truncated_body', json: false, parse_error: 'SyntaxError' })
+  })
+
+  it('empty_body: 200 with nothing', async () => {
+    const { error, attempts } = await attemptsOf(streamed([]))
+    expect(error).toMatchObject({ kind: 'failed', message: 'ark empty_body (HTTP 200, 0 bytes)' })
+    expect(attempts[0]).toMatchObject({ reason: 'empty_body', bytes: 0 })
+  })
+
+  it('non_json: 200 with a gateway page, the page itself never in the error', async () => {
+    const { error, attempts } = await attemptsOf(streamed(['<html>private gateway page</html>'], { headers: { 'content-type': 'text/html' } }))
+    expect(error).toMatchObject({ kind: 'failed', message: 'ark non_json (HTTP 200, 33 bytes)' })
+    expect(attempts[0]).toMatchObject({ reason: 'non_json', content_type: 'text/html', json: false, parse_error: 'SyntaxError' })
+    expect(JSON.stringify(attempts)).not.toContain('private')
+  })
+
+  it('empty_data: JSON without an image or a code, keys listed', async () => {
+    const { error, attempts } = await attemptsOf(Response.json({ model, created: 1, data: [] }))
+    expect((error as Error).message).toMatch(/^ark returned no image \(empty_data, data=0/)
+    expect(attempts[0]).toMatchObject({ reason: 'empty_data', json: true, data: 0, keys: ['model', 'created', 'data'] })
+  })
+
+  it('takes an image even when another item in data[] carries an error', async () => {
+    const { error, attempts } = await attemptsOf(Response.json({ data: [{ error: { code: 'OutputImageSensitiveContentDetected' } }, { b64_json: await png() }] }))
+    expect([error instanceof Error, attempts[0]!.reason, attempts[0]!.error_code]).toEqual([false, 'ok', undefined])
+  })
+
+  it('content_rejected from a per-image error inside data[]', async () => {
+    const { error, attempts } = await attemptsOf(Response.json({ data: [{ error: { code: 'OutputImageSensitiveContentDetected', message: 'x' } }], usage: { generated_images: 0 } }))
+    expect(error).toMatchObject({ kind: 'content_rejected' })
+    expect(attempts[0]).toMatchObject({ reason: 'content_rejected', error_code: 'OutputImageSensitiveContentDetected' })
+  })
+
+})
+
+describe('attempt reasons: statuses, decoding, network and the deadline', () => {
+  it.each([
+    [429, { error: { code: 'ModelAccountIpmRateLimitExceeded' } }, 'rate_limited', 'rate_limited'],
+    [504, '<html>gateway</html>', 'gateway_timeout', 'timeout'],
+    [408, { error: { code: 'RequestTimeout' } }, 'gateway_timeout', 'timeout'],
+    [502, { error: { code: 'RelayUpstream_ECONNRESET' } }, 'http_5xx', 'failed'],
+    [400, { error: { code: 'InvalidParameter' } }, 'http_4xx', 'failed'],
+    [200, { error: { code: 'SomethingOdd' } }, 'provider_error', 'failed'],
+  ] as const)('HTTP %i → %s', async (status, body, reason, kind) => {
+    const response = typeof body === 'string' ? new Response(body, { status }) : Response.json(body, { status })
+    const { error, attempts } = await attemptsOf(response)
+    expect(error).toMatchObject({ kind })
+    expect(attempts[0]).toMatchObject({ reason, status })
+  })
+
+  it('unusable_image', async () => {
+    const { attempts } = await attemptsOf(Response.json({ data: [{ b64_json: Buffer.from('nope').toString('base64') }], usage: { generated_images: 1 } }))
+    expect(attempts[0]).toMatchObject({ reason: 'unusable_image', billed: true })
+  })
+
+  it('network_<code>: a connection that failed, each retry its own attempt', async () => {
+    const attempts: ProviderAttempt[] = []
+    const connect = new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'UND_ERR_CONNECT_TIMEOUT' }) })
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(connect).mockResolvedValueOnce(Response.json(await ok()))
+    await createArkImageProvider({ ...config, fetch: fetcher }, [0]).generate(input({ noteAttempt: (attempt) => attempts.push(attempt) }))
+    expect(attempts.map((attempt) => [attempt.n, attempt.reason, attempt.network])).toEqual([[1, 'network', 'UND_ERR_CONNECT_TIMEOUT'], [2, 'ok', undefined]])
+  })
+
+  it('deadline_in_body: the deadline stops a body still arriving, bytes so far kept', async () => {
+    const controller = new AbortController()
+    const response = () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(stream) {
+          stream.enqueue(new TextEncoder().encode('{"data":'))
+          controller.signal.addEventListener('abort', () => stream.error(new DOMException('aborted', 'AbortError')))
+        },
+      })
+      setTimeout(() => controller.abort(), 5)
+      return Promise.resolve(new Response(body, { status: 200 }))
+    }
+    const { error, attempts } = await attemptsOf(response, controller.signal)
+    expect(error).toMatchObject({ kind: 'timeout' })
+    expect(attempts[0]).toMatchObject({ reason: 'deadline_in_body', bytes: 8, status: 200 })
+  })
+
+  it('deadline_no_headers: aborted before any response', async () => {
+    const controller = new AbortController()
+    const { error, attempts } = await attemptsOf(() => { controller.abort(); return Promise.reject(new DOMException('aborted', 'AbortError')) }, controller.signal)
+    expect(error).toMatchObject({ kind: 'timeout' })
+    expect(attempts[0]).toMatchObject({ reason: 'deadline_no_headers' })
+    expect(attempts[0]!.headers_ms).toBeUndefined()
   })
 })
