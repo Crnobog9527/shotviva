@@ -14,6 +14,9 @@ export type ProviderInput = {
   images: ProviderImage[]
   // Style-only requests have no source photo to determine the original output ratio.
   photoCount?: number
+  // Where the first user photo sits in `images` (default 0). A template that sends its cover first
+  // (model_params.style_refs_first) still sizes an 'original' output from the user's photo.
+  sourceIndex?: number
   // A width:height ratio, or 'original' to follow the first image (square without one).
   aspectRatio: string
   // Output tier; the adapter turns tier × ratio into a pixel size (ARCHITECTURE §8.1).

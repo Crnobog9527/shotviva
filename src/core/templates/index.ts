@@ -117,6 +117,7 @@ export {
 export {
   providerParams,
   RESERVED_KEYS,
+  styleRefsFirst,
   toggleConfirmSchema,
   toggleFieldSchema,
   toggleFragments,

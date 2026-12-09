@@ -4,7 +4,7 @@ import type { IdentityJudge, ScreenResult } from '../identity-guard'
 import { AppError } from '../errors'
 import { logger } from '../logger'
 import type { InputImage, ObjectStore } from '../storage'
-import { PROMPT_MAX_LENGTH, providerParams, renderPrompt, toggleFragments, type GenerationInputs, type GenerationTemplate, type Resolution } from '../templates'
+import { PROMPT_MAX_LENGTH, providerParams, renderPrompt, styleRefsFirst, toggleFragments, type GenerationInputs, type GenerationTemplate, type Resolution } from '../templates'
 import { resolveTemplateProvider, type GenerationProvider, type ProviderInput, type TemplateProvider } from './provider'
 import { flowExtraImages, type FoodPlan } from './food-flow'
 import { readStyleImages } from './style-reference-images'
@@ -58,7 +58,7 @@ export async function templateCall(
   const refImages = await readStyleImages(deps.store, prompt.version, refs)
   const call: Omit<ProviderInput, 'signal'> = {
     prompt: text,
-    images: [...photos, ...refImages],
+    ...orderImages(prompt.modelParams, photos, refImages),
     photoCount: photos.length,
     aspectRatio: inputs.aspectRatio,
     resolution: options.resolution,
@@ -66,6 +66,13 @@ export async function templateCall(
     params: providerParams(prompt.modelParams),
   }
   return { provider, call, styleRefKeys: refs.map((ref) => ref.key) }
+}
+
+// Photos first, then the style references; a template may send its cover first (style_refs_first)
+// so the model edits the cover rather than the user's photo. Its prompt names the images in that order.
+function orderImages(modelParams: Record<string, unknown>, photos: readonly InputImage[], refImages: ProviderInput['images']) {
+  if (!styleRefsFirst(modelParams) || !refImages.length || !photos.length) return { images: [...photos, ...refImages] }
+  return { images: [...refImages, ...photos], sourceIndex: refImages.length }
 }
 
 // The screening call's tokens join the job's usage and cost like the edit decision's (T33).

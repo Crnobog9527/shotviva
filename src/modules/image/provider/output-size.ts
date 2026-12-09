@@ -114,6 +114,7 @@ export function outputSize(resolution: Resolution, aspect: string, source?: { wi
   return fixed ? fromTable(fixed) : sizeForRatio(resolution, parseRatio(aspect))
 }
 
-export const sourcePhoto = (input: ProviderInput) => input.photoCount === 0 ? undefined : input.images[0]
+export const sourcePhoto = (input: Pick<ProviderInput, 'photoCount' | 'images' | 'sourceIndex'>) =>
+  input.photoCount === 0 ? undefined : input.images[input.sourceIndex ?? 0]
 
 export const formatSize = ({ width, height }: OutputSize) => `${width}x${height}`

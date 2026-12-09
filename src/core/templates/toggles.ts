@@ -53,15 +53,21 @@ export function toggleFragments(modelParams: Record<string, unknown>): ToggleFra
 
 // What the image provider gets of model_params: everything but the fragments, which only feed
 // renderPrompt, a poster template's private extraction and checking instructions
-// (ARCHITECTURE §5.3), which only the text model reads, and a food template's flow prompts (§5.1c).
+// (ARCHITECTURE §5.3), which only the text model reads, a food template's flow prompts (§5.1c), and
+// the image order switch (styleRefsFirst), which only the call builder reads.
 export function providerParams(modelParams: Record<string, unknown>): Record<string, unknown> {
   const rest = { ...modelParams }
   delete rest.toggles
   delete rest.poster_extract
   delete rest.poster_check
   delete rest.food_flow
+  delete rest.style_refs_first
   return rest
 }
+
+// model_params.style_refs_first: send the template's style references (its cover) before the user's
+// photos, so an edit model takes the cover as the base image. Off unless exactly true.
+export const styleRefsFirst = (modelParams: Record<string, unknown>) => modelParams.style_refs_first === true
 
 const hasPlaceholder = (body: string, key: string) => new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`).test(body)
 

@@ -48,6 +48,27 @@ it('falls back for a saved count limit, retaining photo-first order, placeholder
   expect(styleRefKeys).toEqual(refs.map((ref) => ref.key))
 })
 
+it('sends the cover first when the template asks, still sizing an original output from the photo', async () => {
+  const { deps } = setup()
+  const first = { ...prompt, modelParams: { style_refs_first: true } }
+  const { call } = await templateCall(deps, { template, prompt: first }, { ...inputs, aspectRatio: 'original' }, [photo], request)
+  expect(call.images.map((im) => im.bytes[0])).toEqual([21, 31, 11])
+  expect(call.photoCount).toBe(1)
+  expect(call.sourceIndex).toBe(2)
+  expect(call.images[call.sourceIndex!]).toBe(photo)
+  expect(call.params).toEqual({})
+})
+
+it('keeps photo-first order without photos or when the switch is not exactly true', async () => {
+  const { deps } = setup()
+  const loose = await templateCall(deps, { template, prompt: { ...prompt, modelParams: { style_refs_first: 'yes' } } }, inputs, [photo], request)
+  expect(loose.call.images.map((im) => im.bytes[0])).toEqual([11, 21, 31])
+  expect(loose.call.sourceIndex).toBeUndefined()
+  const none = await templateCall(deps, { template, prompt: { ...prompt, modelParams: { style_refs_first: true } } }, inputs, [], request)
+  expect(none.call.images.map((im) => im.bytes[0])).toEqual([21, 31])
+  expect(none.call.sourceIndex).toBeUndefined()
+})
+
 it('quotes the same fallback that submission uses, without reading private reference bytes at preflight', async () => {
   const { deps, get } = setup()
   const saved = { template: { ...template, creditsCost: { '1k': 36, '2k': 92, '4k': 141 } }, prompt }

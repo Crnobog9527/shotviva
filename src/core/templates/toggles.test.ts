@@ -46,6 +46,7 @@ describe('model_params.toggles (T89)', () => {
     expect(toggleFragments({})).toEqual({})
     expect(providerParams(params)).toEqual({ input_fidelity: 'high' })
     expect(providerParams({ ...params, poster_extract: { instructions: 'x' } })).toEqual({ input_fidelity: 'high' })
+    expect(providerParams({ ...params, style_refs_first: true })).toEqual({ input_fidelity: 'high' })
   })
 
   it('refuses a save whose toggle has no placeholder or misses a fragment', () => {
