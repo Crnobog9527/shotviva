@@ -1,4 +1,4 @@
-import type { FeeReconcileIssue, PaymentFeeReconcileAlert } from './alert-kinds'
+import type { ArkReconcileAlert, FeeReconcileIssue, PaymentFeeReconcileAlert } from './alert-kinds'
 
 // F4 (ARCHITECTURE §6.2 订单手续费 · 对账): the Owner's copy for one reconciliation run's findings.
 
@@ -40,5 +40,16 @@ export function paymentFeeReconcile(alert: PaymentFeeReconcileAlert): { line: st
   return {
     line: `【手续费对账】${parts.join('，')}。例如：${shown}${more}。付款不受影响；佣金先按预估费用，确认期满后再等最多 14 天。请到后台联盟页核对。`,
     path: '/admin/affiliates',
+  }
+}
+
+// Seedream recovery E: the Owner's copy for a day where Ark billed more images than we recorded.
+export function arkReconcile(a: ArkReconcileAlert): { line: string; path: string } {
+  const lost = a.gaps.reduce((n, gap) => n + gap.ark - gap.ours, 0)
+  const hours = a.gaps.slice(0, 6).map((gap) => `${String(gap.hour).padStart(2, '0')} 点 火山 ${gap.ark} / 我们 ${gap.ours}`).join('；')
+  return {
+    line: `【火山出图对账】${a.day} 火山按正式站 Key 计费 ${a.ark} 张，我们的任务只记到 ${a.ours} 张，差 ${lost} 张（${hours}${a.gaps.length > 6 ? ' 等' : ''}）。`
+      + '可能是图生成了但没回到我们手里，请到出图记录按时段查「可能已计费」的任务。',
+    path: '/admin/jobs',
   }
 }

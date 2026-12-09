@@ -174,6 +174,8 @@ export type FeeReconcileIssue = {
   actualCents: number | null
   days: number | null
 }
+export type ArkReconcileAlert = { kind: 'ark_reconcile'; day: string; ark: number; ours: number; gaps: { hour: number; ark: number; ours: number }[] }
+
 export type PaymentFeeReconcileAlert = { kind: 'payment_fee_reconcile'; fingerprint: string; issues: FeeReconcileIssue[] }
 
 export type OwnerAlert =
@@ -197,6 +199,8 @@ export type OwnerAlert =
   | PaymentFeeReconcileAlert
   // T108 (ARCHITECTURE §9 第 8 条): a visitor reported a work shown in the public gallery.
   | { kind: 'work_reported'; jobId: string; reason: string }
+  // Seedream recovery E: Ark billed more images than our jobs recorded on a Beijing day.
+  | ArkReconcileAlert
 
 export type OwnerAlertKind = OwnerAlert['kind']
 
@@ -236,6 +240,7 @@ const POLICIES: { [K in OwnerAlertKind]: (alert: Extract<OwnerAlert, { kind: K }
   // One message per work per hour however many people report it; the review page has them all.
   // Once per hidden set; a set that lasts is reported again a day later.
   sale_floor_hidden: (a) => ({ key: `sale_floor_hidden:${a.fingerprint}`, cooldownMs: 24 * 60 * MINUTE, requireShared: true, money: false }),
+  ark_reconcile: (a) => ({ key: `ark_reconcile:${a.day}`, money: false }),
   work_reported: (a) => ({ key: `work_reported:${a.jobId}`, cooldownMs: 60 * MINUTE, budget: 'reports', money: false }),
   signup_gift_cap: (a) => ({ key: `signup_gift_cap:${a.day}:${a.level}`, money: false }),
   // Not a payment that failed: commissions wait (F5) rather than lose money. Once per set.
