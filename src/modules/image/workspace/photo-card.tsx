@@ -2,12 +2,13 @@
 
 import { useFormatter, useTranslations } from 'next-intl'
 /* eslint-disable @next/next/no-img-element -- local object URL of the picked photo */
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 
 import { REPLAY_BLOCK_CLASS } from '@/core/analytics/browser'
 import { UPLOAD_ACCEPT } from '@/core/storage/rules'
 
 import { ShortDay } from '../again/short-day'
+import { PhotoCrop } from './photo-crop'
 import { percent } from '../generation/progress'
 import type { UploadState } from './use-upload'
 import type { PickedPhoto } from './use-photo'
@@ -15,9 +16,35 @@ import type { PickedPhoto } from './use-photo'
 // The picked photo (DESIGN "Upload Zone", §4.4): a 4:5 thumbnail with the upload's visible
 // stage, Compressing → Uploading with a bar → Uploaded, and a ghost "Replace photo". A photo kept
 // from an earlier work (Make again, T40) says so, and when that work was made.
-type CardPhoto = PickedPhoto & { keptFrom?: string }
+// "Crop" (Owner 2026-12-09) opens the crop step under the card for a freshly picked photo; the
+// cut-out goes back through onPick like a replacement. `cropHint`: food templates say why.
+type CardPhoto = PickedPhoto & { keptFrom?: string; name?: string }
 
-export function PhotoCard({ photo, upload, onPick, onRemove }: { onRemove?(): void; photo: CardPhoto; upload: UploadState; onPick(file: File): void }) {
+export function PhotoCard({ photo, upload, onPick, onRemove, cropHint = false }: { onRemove?(): void; photo: CardPhoto; upload: UploadState; onPick(file: File): void; cropHint?: boolean }) {
+  const t = useTranslations('app')
+  const [cropping, setCropping] = useState(false)
+  const canCrop = photo.keptFrom === undefined && upload.phase !== 'error'
+  return (
+    <>
+      <PhotoRow photo={photo} upload={upload} onPick={onPick} onRemove={onRemove} onCrop={canCrop && !cropping ? () => setCropping(true) : undefined} />
+      {cropping ? (
+        <PhotoCrop
+          url={photo.url}
+          name={photo.name}
+          onCancel={() => setCropping(false)}
+          onDone={(file) => {
+            setCropping(false)
+            if (file) onPick(file)
+          }}
+        />
+      ) : canCrop && cropHint ? (
+        <p className="mt-2 text-caption leading-[1.4] text-muted-foreground">{t('workspace.crop.hint')}</p>
+      ) : null}
+    </>
+  )
+}
+
+function PhotoRow({ photo, upload, onPick, onRemove, onCrop }: { onRemove?(): void; onCrop?(): void; photo: CardPhoto; upload: UploadState; onPick(file: File): void }) {
   const t = useTranslations('app')
   const format = useFormatter()
   const size = format.number(photo.bytes / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -40,6 +67,7 @@ export function PhotoCard({ photo, upload, onPick, onRemove }: { onRemove?(): vo
           </svg>
           {t(upload.phase === 'error' ? 'workspace.chooseAnother' : 'workspace.replace')}
         </button>
+        {onCrop ? <button type="button" className="press ml-2 min-h-9 text-caption font-semibold" onClick={onCrop}>{t('workspace.crop.open')}</button> : null}
         {onRemove ? <button type="button" className="press ml-2 min-h-9 text-caption" onClick={onRemove}>{t('workspace.tile.remove')}</button> : null}
         <input
           ref={input}
