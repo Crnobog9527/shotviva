@@ -49,6 +49,36 @@ jobs:
 
   # pull_request loads these workflow definitions from the candidate merge ref. The three
   # executables come only from main. CI/workflow changes themselves require independent review.
+  observe-guard:
+    needs: typecheck
+    if: ${{ !cancelled() && needs.typecheck.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Observe the verified guard waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..80}; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --jq '[.jobs[].steps[]? | select(.name=="Hold verified job for the cancellation probe") | .status] | first')
+            if [[ "$state" == in_progress ]]; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+
+  displace-guard:
+    needs: observe-guard
+    if: ${{ !cancelled() && needs.observe-guard.result == 'success' }}
+    concurrency:
+      group: guard-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+      cancel-in-progress: true
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: End the one-run cancellation probe
+        run: echo 'Cancellation probe dispatched.'
+
   stale:
     permissions:
       contents: read
