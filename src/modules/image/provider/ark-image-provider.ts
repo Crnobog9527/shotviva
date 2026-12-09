@@ -228,7 +228,10 @@ async function readText(response: Response, attempt: ProviderAttempt): Promise<{
   } finally {
     attempt.body_ms = Date.now() - attempt.started_at
   }
-  return { text: Buffer.concat(chunks).toString('utf8') }
+  const whole = Buffer.concat(chunks)
+  // The pieces are copied: let them go before the string doubles the memory again.
+  chunks.length = 0
+  return { text: whole.toString('utf8') }
 }
 
 function cutShort(attempt: ProviderAttempt) {
@@ -239,9 +242,12 @@ function sizeNote(attempt: ProviderAttempt) {
   return `HTTP ${attempt.status}, ${attempt.bytes ?? 0}${attempt.content_length !== undefined ? ` of ${attempt.content_length}` : ''} bytes`
 }
 
-// The top-level code, else a per-image one in data[].
+// The top-level code; a per-image code in data[] only when no item carries an image (an image
+// in the answer is taken whatever happened to the others).
 function errorCodeOf(body: ArkResponse): string | undefined {
-  return body.error?.code ?? body.data?.find((entry) => entry.error?.code)?.error?.code
+  if (body.error?.code) return body.error.code
+  if (body.data?.some((entry) => entry.b64_json)) return undefined
+  return body.data?.find((entry) => entry.error?.code)?.error?.code
 }
 
 type Parsed = { ok: true; body: ArkResponse } | { ok: false; error: ProviderError }

@@ -72,6 +72,35 @@ describe('provider attempts are kept with the job (2026-12-09)', () => {
   })
 })
 
+describe('attempts beyond a provider failure (control review)', () => {
+  it('keeps the attempts when the image came back but could not be stored', async () => {
+    const noteAttempts = vi.fn(async () => {})
+    const ledger = { id: 'job', source: 'web', alerts: false, store: async () => { throw new Error('r2 down') }, confirm: async () => null,
+      fail: vi.fn(async () => true), noteAttempts }
+    const generate = async (input: ProviderInput) => {
+      input.noteAttempt?.({ n: 1, started_at: Date.now(), reason: 'ok', status: 200, billed: true })
+      return image
+    }
+    const deps = { provider: { id: 'p', generate }, providerTimeoutMs: 1_000, rateLimitRetryWaitsMs: [] } as unknown as SettleDeps
+    await expect(settleProviderCall(deps, ledger, call)).rejects.toMatchObject({ refunded: true })
+    expect(ledger.fail).toHaveBeenCalledWith('OUTPUT_WRITE_FAILED', expect.anything())
+    expect(noteAttempts).toHaveBeenCalledWith([expect.objectContaining({ reason: 'ok', billed: true })])
+  })
+
+  it('says the deadline ended a job that was waiting out a 429', async () => {
+    const noteAttempts = vi.fn(async () => {})
+    const ledger = { id: 'job', source: 'web', alerts: false, store: async () => [], confirm: async () => null, fail: vi.fn(async () => true), noteAttempts }
+    const generate = async (input: ProviderInput) => {
+      input.noteAttempt?.({ n: 1, started_at: Date.now(), reason: 'rate_limited', status: 429 })
+      throw new ProviderError('rate_limited', '429')
+    }
+    const deps = { provider: { id: 'p', generate }, providerTimeoutMs: 20, rateLimitRetryWaitsMs: [60_000] } as unknown as SettleDeps
+    await expect(settleProviderCall(deps, ledger, call)).rejects.toBeDefined()
+    expect(ledger.fail).toHaveBeenCalledWith('PROVIDER_TIMEOUT', expect.anything())
+    expect(noteAttempts).toHaveBeenCalledWith([expect.objectContaining({ n: 1, reason: 'rate_limited' }), expect.objectContaining({ n: 2, reason: 'deadline' })])
+  })
+})
+
 describe('stored attempts', () => {
   it('closes open attempts by phase and drops what does not validate', () => {
     expect(closeAtDeadline({ n: 1, started_at: 0 }, 50)).toMatchObject({ reason: 'deadline_no_headers' })

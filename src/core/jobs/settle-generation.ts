@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { noteGenerationFailure, noteSaleFloorCheck } from '../alerts'
 import { captureError } from '../analytics'
+import { schedule } from '../alerts/schedule'
 import { logger } from '../logger'
 import { scheduleScreen } from '../moderation'
 import { keepJobInputs, opaquePng, writeWorkCopies, type ObjectStore } from '../storage'
@@ -169,19 +170,29 @@ function attemptLog() {
     // After a provider failure: the attempts, with one built from the error when the adapter
     // reported none.
     failed(error: unknown, timedOut: boolean) {
-      if (list.length === 0) list.push(attemptFromError(error instanceof ProviderError ? error.kind : null, timedOut, startedAt))
+      const last = list.at(-1)
+      // None reported, or the deadline hit between tries (waiting out a 429): the last record says
+      // why the job ended.
+      if (!last || (timedOut && last.reason && !last.reason.startsWith('deadline'))) {
+        list.push({ ...attemptFromError(error instanceof ProviderError ? error.kind : null, timedOut, startedAt), n: list.length + 1 })
+      }
       return toStored(list)
     },
   }
 }
 
-async function noteAttemptsSafely<T>(ledger: SettleLedger<T>, attempts: StoredAttempt[]) {
+// After the response (after()): the attempts are a log-style side write, so the user never waits
+// for them and the job's settlement stays one round trip (control review of #1104). Never throws.
+function noteAttemptsLater<T>(ledger: SettleLedger<T>, attempts: StoredAttempt[]) {
   if (!ledger.noteAttempts || attempts.length === 0) return
-  try {
-    await ledger.noteAttempts(attempts)
-  } catch (error) {
-    logger.warn('provider attempts not recorded', { jobId: ledger.id, error })
-  }
+  const note = ledger.noteAttempts
+  schedule(async () => {
+    try {
+      await note(attempts)
+    } catch (error) {
+      logger.warn('provider attempts not recorded', { jobId: ledger.id, error })
+    }
+  })
 }
 
 async function verifiedUsage(provider: GenerationProvider, usage: ProviderUsage | null) {
@@ -194,6 +205,7 @@ async function verifiedUsage(provider: GenerationProvider, usage: ProviderUsage 
 async function storable(output: ProviderOutput, params: Record<string, unknown>): Promise<ProviderOutput> {
   return keepsAlpha(params) ? output : { ...output, bytes: await opaquePng(output.bytes) }
 }
+
 
 // Steps 2–3 of ARCHITECTURE §4 for a freshly started job: provider → write output → confirm.
 // Any failure, timeout included, is settled through the ledger before the error reaches the
@@ -225,11 +237,13 @@ export async function settleProviderCall<T>(
     const stored = await ledger.store(await storable(output, call.params))
     stage = 'confirm'
     const settled = await ledger.confirm(stored, costOf(deps.provider, usage, decision))
-    await noteAttemptsSafely(ledger, tried)
+    noteAttemptsLater(ledger, tried)
     return settled
   } catch (error) {
     if (stage === 'provider') usage = await verifiedUsage(deps.provider, error instanceof ProviderError ? error.usage ?? usage : usage)
-    const tried = stage === 'provider' ? log.failed(error, controller.signal.aborted) : []
+    // Also after the provider answered (store_output / confirm): the image was made and then lost,
+    // which is exactly what the attempts are for.
+    const tried = stage === 'provider' ? log.failed(error, controller.signal.aborted) : log.stored()
     throw await settleFailure({ deps, ledger, stage, error, cost: costOf(deps.provider, usage, decision), tried,
       context: { ...context, elapsedMs: Date.now() - log.startedAt } })
   }
@@ -254,7 +268,7 @@ async function settleFailure<T>({ ledger, stage, error, cost, tried, context }: 
   const alert = ledger.alerts && !QUIET_FAILURES.has(failure.jobCode)
   if (alert) captureError(error, { alert: 'generation_failed', fields: { jobId: ledger.id, stage, jobCode: failure.jobCode, source: ledger.source, reason } })
   const refunded = await ledger.fail(failure.jobCode, cost)
-  await noteAttemptsSafely(ledger, tried)
+  noteAttemptsLater(ledger, tried)
   // After the refund, so this job counts as failed in the Owner's failure-rate check (T72); the
   // check itself runs after the response (after()), never on this request.
   if (alert) noteGenerationFailure()
