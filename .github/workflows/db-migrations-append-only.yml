@@ -13,7 +13,8 @@ on:
       - 'scripts/check-migrations-append-only.sh'
 
 concurrency:
-  group: db-append-only-${{ github.event.pull_request.number }}
+  # Edits get their own run so neither a body edit nor a title recheck cancels a head check.
+  group: db-append-only-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && github.run_id || 'head' }}
   cancel-in-progress: true
 
 permissions:

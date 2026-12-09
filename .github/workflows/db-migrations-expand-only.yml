@@ -33,7 +33,8 @@ on:
       - 'scripts/check-migrations-destructive.ts'
 
 concurrency:
-  group: db-expand-only-${{ github.event.pull_request.number }}
+  # Edits get their own run so neither a body edit nor a title recheck cancels a head check.
+  group: db-expand-only-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && github.run_id || 'head' }}
   cancel-in-progress: true
 
 permissions:
