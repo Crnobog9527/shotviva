@@ -34,9 +34,20 @@ describe('the public view of a link', () => {
     ])
   })
 
+  it('shows the image CDN display copies when that is on, and keeps the full routes for the link preview', () => {
+    const cdn = 'https://img-eo.shotviva.com'
+    const [first, second] = shareViewOf(share, new Set([share.items[0]!.jobId]), () => 'Photo', cdn).works
+    const job = share.items[0]!.jobId
+    expect([first?.afterSrc, first?.beforeSrc]).toEqual([`${cdn}/api/s/w/${share.id}/${job}/after/w768.webp`, `${cdn}/api/s/w/${share.id}/${job}/before/w768.webp`])
+    expect([first?.afterUrl, first?.beforeUrl]).toEqual([`/api/s/w/${share.id}/${job}/after`, `/api/s/w/${share.id}/${job}/before`])
+    expect(second?.beforeSrc).toBeNull()
+    const off = shareViewOf(share, new Set([job]), () => 'Photo').works[0]
+    expect([off?.afterSrc, off?.beforeSrc]).toEqual([off?.afterUrl, off?.beforeUrl])
+  })
+
   it('has no before at all when the sharer did not opt in', () => {
     const view = shareViewOf({ ...share, showBefore: false }, new Set(), () => 'Photo')
-    expect(view.works.every((work) => work.beforeUrl === null)).toBe(true)
+    expect(view.works.every((work) => work.beforeUrl === null && work.beforeSrc === null)).toBe(true)
   })
 })
 
