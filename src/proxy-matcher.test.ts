@@ -35,6 +35,15 @@ describe('proxy matcher', () => {
     expect(runsOn('/assets/presized/v1/w384/covers/x/after-0123456789abcdef.avif')).toBe(false)
   })
 
+  // A share page's display copy through the image CDN (core/work-share/share-image-host.ts): no
+  // session refresh or cookie may land in a response EdgeOne keeps, and the CDN header would 404 it.
+  it('skips the share display copy route but not the full file route beside it', () => {
+    const base = `/api/s/w/${'a'.repeat(32)}/22222222-2222-4222-8222-222222222222`
+    expect(runsOn(`${base}/after/w768.webp`)).toBe(false)
+    expect(runsOn(`${base}/before/w768.webp`)).toBe(false)
+    expect(runsOn(`${base}/after`)).toBe(true)
+  })
+
   // The Graylum intro animations in public/: a video request must not land on the not-found page.
   it('skips the intro animation videos but not a page that merely mentions them', () => {
     expect(runsOn('/partners/graylum/graylum-hero-6steps.mp4')).toBe(false)

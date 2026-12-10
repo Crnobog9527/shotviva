@@ -66,7 +66,8 @@ export async function sharedImageUrl(deps: Deps, req: ShareImageRequest): Promis
 // after (core/storage/share-copy.ts, cut from the very file sharedImageUrl would serve, so a free
 // work stays marked) or the before preview, which is 768 px already. Signed for 5 minutes like
 // the full file: the CDN fetches it at once, and a CDN that kept the redirect itself (it should
-// follow it) still hands out a URL that outlives its 60-second copy.
+// follow it) still hands out a URL that outlives its 60-second copy. R2 answers it as
+// SHARE_IMAGE_CACHE, so only the CDN's node copy counts towards the revocation bound.
 export async function sharedDisplayUrl(deps: Deps, req: ShareImageRequest): Promise<string> {
   const { key, share, item } = await servedImage(deps, req)
   const shown = req.side === 'after' ? await shareCopy(deps.store, { userId: share.ownerId, jobId: item.jobId, mark: workMarkFor(item), sourceKey: key }) : key

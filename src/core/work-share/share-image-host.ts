@@ -9,14 +9,17 @@ import { publicEnv } from '../public-env'
 // (NEXT_PUBLIC_IMAGE_CDN_URL, img-eo) serving /api/s/w/<share>/<job>/<side>/w768.webp, the 768 px
 // display copy, so a mainland visitor never needs *.r2.cloudflarestorage.com and fetches about a
 // third of the bytes. Both must be set: SHARE_IMAGES_VIA_CDN=on is turned on only after EdgeOne
-// has the rule for that path (a 60-second copy, following the redirect), because its standing
+// has the rule for that path (a 60-second node copy, following the redirect), because its standing
 // rule for /_next/image keeps a copy for a year, which would outlive a revoked link.
 export function shareImageHost(): string | null {
   const cdn = publicEnv.NEXT_PUBLIC_IMAGE_CDN_URL
   return cdn && serverEnv().SHARE_IMAGES_VIA_CDN === 'on' ? cdn : null
 }
 
-// How long anyone may keep a display copy: the CDN rule keeps it 60 seconds and this tells
-// browsers the same, so a revoked link's images stop within a minute of the revocation.
+// The revocation bound: EdgeOne's rule for /api/s/w/* keeps a display copy for this long and no
+// longer (forced node TTL), so a revoked link's images stop within this many seconds of the
+// revocation for any new fetch. Nothing else may add to it: R2 answers the signed GET with
+// SHARE_IMAGE_CACHE, which forbids shared caches and makes browsers revalidate every time (the
+// rule sets browser caching to 不缓存 too), and Vercel keeps nothing (the route is no-store).
 export const SHARE_IMAGE_TTL_SECONDS = 60
-export const SHARE_IMAGE_CACHE = `public, max-age=${SHARE_IMAGE_TTL_SECONDS}`
+export const SHARE_IMAGE_CACHE = 'private, max-age=0'
