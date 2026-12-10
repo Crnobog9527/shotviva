@@ -55,7 +55,7 @@ export const zhAccessibilityPage = defineLegalPage({
       id: 'feedback',
       heading: '反馈问题',
       blocks: [
-        ['请发邮件到 ', emailLink, '。已注册的用户也可以在账户页使用「帮助与反馈」提交。'],
+        ['请发邮件到 ', emailLink, '。已注册的用户也可以在「我的」页面使用「帮助与反馈」提交。'],
         '请尽量写明页面地址、你想完成的操作，以及使用的设备、浏览器和辅助技术。',
         '我们会尽量在 5 个工作日内回复。',
       ],

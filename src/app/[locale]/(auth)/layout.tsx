@@ -9,7 +9,7 @@ import { AnnouncementBanner } from '@/core/announcements'
 import { SiteFooter } from '@/core/content'
 import { currentLocale } from '@/core/i18n/server'
 import { FooterLocales, FooterLocalesFallback, Link, LocaleMenu, NoLinkPrefetch } from '@/core/i18n/ui'
-import { MAIN_ID } from '@/core/ui/skip-link'
+import { SkipLink, SkipTarget } from '@/core/ui/skip-link'
 import { footerLinksIn } from '@/site/content'
 import { site } from '@/site/site.config'
 
@@ -28,6 +28,7 @@ export default async function AuthLayout({ children }: LayoutProps<'/[locale]'>)
   // Public pages load a link on the click only (core/i18n/ui/link-prefetch.tsx: mainland China).
   return (
     <NoLinkPrefetch>
+      <SkipLink />
       <AnnouncementBanner />
       <header className="mk-appbar">
         <div className="mk-w mk-appbar-row">
@@ -48,7 +49,8 @@ export default async function AuthLayout({ children }: LayoutProps<'/[locale]'>)
           </nav>
         </div>
       </header>
-      <main id={MAIN_ID} className="au-main">
+      <main className="au-main">
+        <SkipTarget />
         <div className="au-plate">{children}</div>
       </main>
       <SiteFooter

@@ -3,7 +3,6 @@
 import { useTranslations } from 'next-intl'
 
 import { Link } from '@/core/i18n/ui'
-import { MAIN_ID } from '@/core/ui/skip-link'
 import { site } from '@/site/site.config'
 
 import { useReportPageError, type PageErrorProps } from './page-error-view'
@@ -17,7 +16,7 @@ export default function PageError({ error, reset }: PageErrorProps) {
   const t = useTranslations('pageError')
   useReportPageError(error)
   return (
-    <main id={MAIN_ID} style={{ maxWidth: 560, margin: '0 auto', padding: '64px 16px', fontFamily: 'system-ui, sans-serif', lineHeight: 1.5 }}>
+    <main style={{ maxWidth: 560, margin: '0 auto', padding: '64px 16px', fontFamily: 'system-ui, sans-serif', lineHeight: 1.5 }}>
       <h1 style={{ fontSize: 28, margin: '0 0 12px' }}>
         {t('heading')} {t('headingEm')}
       </h1>

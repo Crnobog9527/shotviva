@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Suspense } from 'react'
 import { NextIntlClientProvider } from 'next-intl'
-import { getMessages, getTranslations } from 'next-intl/server'
+import { getMessages } from 'next-intl/server'
 import { locale as rootLocale } from 'next/root-params'
 
 import { ConsentSlot } from '@/core/analytics/browser'
@@ -17,7 +17,6 @@ import { foodSwitchedOff } from '@/core/templates/food-toggle-keys'
 import { FoodTogglesProvider } from '@/core/templates/offered-toggles'
 import { GeistFonts } from '@/core/ui/geist-fonts'
 import { MiSansStylesheet } from '@/core/ui/misans-stylesheet'
-import { SkipLink } from '@/core/ui/skip-link'
 import { site } from '@/site/site.config'
 
 
@@ -54,11 +53,9 @@ export default async function RootLayout({ children }: LayoutProps<'/[locale]'>)
   const [food, serviceWorker, shell] = await Promise.all([foodSwitches(), serviceWorkerEnabled(), serviceWorkerShellEnabled()])
   // Worked out here, so the switch logic stays off every page's JS (scripts/js-budget.ts).
   const foodOffer = foodSwitchedOff(food)
-  const a11y = await getTranslations('a11y')
   return (
     <html lang={htmlLang(lang)} className="h-full antialiased">
       <body className="flex min-h-full flex-col">
-        <SkipLink label={a11y('skip')} />
         {/* Geist and Instrument Serif faces on one host, with its preconnect (core/ui/geist-fonts.tsx). */}
         <GeistFonts />
         {/* Chinese pages fetch MiSans right after the first paint (misans-stylesheet.tsx); English
