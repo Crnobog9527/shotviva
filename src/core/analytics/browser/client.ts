@@ -10,7 +10,6 @@ import type { BrowserEventName, EventProps } from '../events'
 import { sentryOptions } from '../sentry-options'
 import { clearPosthogStorage, syncPosthog } from './consent-sync'
 import { posthogConfig } from './posthog-config'
-import { pageLeft } from './nav-from'
 import { clearPvuvStorage, isPvuvExcluded, loadPvuv, pvuvEvent, pvuvIdentify, pvuvLoaded } from './pvuv'
 import { afterLoad, loadedSdks, loadSdks, withSdks } from './sdk'
 
@@ -22,7 +21,6 @@ let started = false
 export function initBrowserAnalytics(): void {
   if (started) return
   started = true
-  landedPath = window.location.pathname
   const sentry = sentryOptions()
   const key = publicEnv.NEXT_PUBLIC_POSTHOG_KEY
   const pvuvSite = publicEnv.NEXT_PUBLIC_PVUV_SITE
@@ -120,8 +118,6 @@ let events: Promise<typeof import('../events')> | null = null
 const loadEvents = () => (events ??= import('../events'))
 let navTiming: Promise<typeof import('./nav-timing')> | null = null
 let navTimingReady = false
-// The path the last timed move landed on (nav-timing.ts); null: read the address instead.
-let landedPath: string | null = null
 const loadNavTiming = () =>
   (navTiming ??= import('./nav-timing').then((module) => {
     navTimingReady = true
@@ -217,19 +213,10 @@ export function onRouterTransitionStart(href: string, navigationType: string): v
   // the page it leaves are read now; the module itself is fetched after the page's load (above),
   // so it is not in any page's first-load JavaScript.
   if (pvuvOn()) {
-    const left = pageLeft(navigationType, window.location.pathname, landedPath)
-    landedPath = left.remember
-    const start = {
-      at: performance.now(),
-      from: left.from,
-      late: !navTimingReady,
-      landed: (pathname: string) => void (landedPath = pathname),
-    }
-    void loadNavTiming().then(({ startNavTiming, browserNavEnv }) =>
-      startNavTiming(href, navigationType, (timing) => track('nav_timing', timing), browserNavEnv(), start),
-    )
-  } else {
-    landedPath = null
+    const at = performance.now()
+    const address = window.location.pathname
+    const late = !navTimingReady
+    void loadNavTiming().then((m) => m.timeMove(href, navigationType, at, address, late, (timing) => track('nav_timing', timing)))
   }
   const sdks = loadedSdks()
   sdks?.sentry?.captureRouterTransitionStart(href, navigationType)

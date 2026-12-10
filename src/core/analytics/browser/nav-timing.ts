@@ -9,6 +9,8 @@
 // work id never leaves the browser), whole milliseconds and a bucket. The event is dropped on the
 // pages PVUV must not measure (client.ts track), so a move into the signed-in app is not counted.
 
+import { pageLeft } from './nav-from'
+
 // Content still streaming in (a Suspense boundary filling) counts as part of the move; the page is
 // settled once nothing in it has changed for this long.
 export const QUIET_MS = 500
@@ -158,8 +160,21 @@ export function startNavTiming(href: string, navigationType: string, report: (ti
   stopCurrent = stop
 }
 
+// The path the last timed move landed on, kept for back / forward (nav-from.ts). Seeded with the
+// address when this module loads (after the page's load, or at the first move).
+let remembered: string | null = typeof window === 'undefined' ? null : window.location.pathname
+
+// client.ts's entry: what it read synchronously at the move's start, handed over once this module
+// has loaded (in the order the moves began).
+export function timeMove(href: string, navigationType: string, at: number, address: string, late: boolean, report: (timing: NavTimingReport) => void): void {
+  const left = pageLeft(navigationType, address, remembered)
+  remembered = left.remember
+  startNavTiming(href, navigationType, report, browserNavEnv(), { at, from: left.from, late, landed: (pathname) => void (remembered = pathname) })
+}
+
 // Tests only.
 export function resetNavTimingForTest(): void {
+  remembered = null
   stopCurrent?.()
   stopCurrent = null
 }
