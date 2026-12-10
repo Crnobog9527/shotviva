@@ -20,6 +20,8 @@ type Props = {
   openOn: string | null
   // The category it opens on (slug path); absent: All.
   openPath?: readonly string[]
+  // The control that opened it. Passed in: iOS does not focus a button on a tap.
+  opener?: HTMLElement | null
   catalogue: HomeCatalogue | null
   failed: boolean
   onRetry(): void
@@ -90,10 +92,10 @@ const EMPTY: readonly CatalogueTemplate[] = []
 // vaul leaves it on the opener, which the open drawer marks aria-hidden: the drawer itself takes
 // it (not the search field, which would raise the phone's keyboard). The dialog focuses its first
 // control as usual. On close it goes back to the opener, unless something else has taken it.
-function usePickerFocus() {
+function usePickerFocus(trigger: HTMLElement | null | undefined) {
   const opener = useRef<HTMLElement | null>(null)
   const remember = () => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    opener.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
   }
   return {
     opener,
@@ -114,7 +116,7 @@ function usePickerFocus() {
 // and, on the right, search, category chips and the list (series as one row each, Owner
 // 2026-11-13); on phones a bottom drawer. One primary, "Pick ‹name›"; choosing it sets the
 // generator's template, nothing else (DESIGN §6.9 item 2: no confirm step).
-export function TemplatePicker({ openOn, openPath, catalogue, failed, onRetry, onClose, onPick, sampleOf, thumbOf }: Props) {
+export function TemplatePicker({ openOn, openPath, opener, catalogue, failed, onRetry, onClose, onPick, sampleOf, thumbOf }: Props) {
   const desktop = useMediaQuery('(min-width: 768px)')
   const t = useTranslations('home.generator')
   const close = useTranslations('app.sheet')('close')
@@ -124,7 +126,7 @@ export function TemplatePicker({ openOn, openPath, catalogue, failed, onRetry, o
   const ready = catalogue !== null
   const view = useMemo(() => openOn && ready ? browseView(browse, templates, zh) : null, [openOn, ready, browse, templates, zh])
   const { template: chosen, choose } = useChosen(openOn, templates)
-  const focus = usePickerFocus()
+  const focus = usePickerFocus(opener)
   if (openOn === null || (ready && chosen === null)) return null
   const onOpenChange = (open: boolean) => (open ? undefined : onClose())
   const pick = (template: CatalogueTemplate) => onPick(template, focus.opener.current)

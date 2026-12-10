@@ -100,13 +100,13 @@ export function takePanelQuery(place: Place, history: Address, open: (request: P
 
 // A bundle card's last chip (data-browse-category="<slug path>", empty for every template) opens
 // the browse list on that category, sampling the card's first template.
-export function useBrowseClicks(browse: (from: string, path: readonly string[]) => void) {
+export function useBrowseClicks(browse: (from: string, path: readonly string[], opener: HTMLElement) => void) {
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const chip = event.target instanceof Element ? event.target.closest('[data-browse-category]') : null
       const from = chip?.getAttribute('data-browse-from')
-      if (!chip || !from) return
-      browse(from, browsePath(chip.getAttribute('data-browse-category')))
+      if (!(chip instanceof HTMLElement) || !from) return
+      browse(from, browsePath(chip.getAttribute('data-browse-category')), chip)
     }
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)

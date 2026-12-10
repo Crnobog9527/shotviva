@@ -23,7 +23,8 @@ type Props = {
   onPickPhoto(): void
   // A photo picked with the primary (its own file input): it opens the template panel with it.
   onPhotoPicked(file: File): void
-  onOpenPicker(): void
+  // `opener`: the control pressed, for focus to come back to.
+  onOpenPicker(opener: HTMLElement): void
   onSignUp(): void
 }
 
@@ -47,13 +48,13 @@ const autoFrame = (state: HomeGeneratorState, initial: InitialCovers) => (state.
 
 // The button's accessible name is its visible word; the template's name is read as its
 // description (WCAG 2.5.3, review of #523).
-function PanelHead({ template, onOpenPicker }: { template: CatalogueTemplate | null; onOpenPicker(): void }) {
+function PanelHead({ template, onOpenPicker }: { template: CatalogueTemplate | null; onOpenPicker(opener: HTMLElement): void }) {
   const t = useTranslations('home.generator')
   const nameId = useId()
   return (
     <div className="mk-panel-head">
       <span className="mk-panel-name" id={nameId}>{template ? template.name : t('noTemplates')}</span>
-      <button type="button" className="mk-panel-change" onClick={onOpenPicker} disabled={!template} aria-haspopup="dialog" aria-describedby={nameId}>
+      <button type="button" className="mk-panel-change" onClick={(event) => onOpenPicker(event.currentTarget)} disabled={!template} aria-haspopup="dialog" aria-describedby={nameId}>
         {t('change')}
       </button>
     </div>
@@ -81,7 +82,7 @@ export const HomePanel = forwardRef<HTMLElement, Props>(function HomePanel({ sta
       {/* The template's picture is a way to the browse list too, as Change is (Owner 2026-11-25). */}
       {/* The button is the grid item now, so it takes the stage area itself (.mk-stage-wrap's grid-area
           no longer applies inside it); without it the picture fell into the right column (2026-11-26). */}
-      <button type="button" className="block w-full min-w-0 cursor-pointer text-left" style={{ gridArea: 'stage' }} onClick={onOpenPicker} disabled={!template} aria-haspopup="dialog" aria-label={t('change')}>
+      <button type="button" className="block w-full min-w-0 cursor-pointer text-left" style={{ gridArea: 'stage' }} onClick={(event) => onOpenPicker(event.currentTarget)} disabled={!template} aria-haspopup="dialog" aria-label={t('change')}>
         <PanelStage name={template?.name ?? ''} after={after} initial={initial} inset={inset} frameRatio={autoFrame(state, initialCovers)} />
       </button>
       {template?.photoInput !== 'none' ? <PanelUpload url={photo.url} onPick={onPickPhoto} /> : null}

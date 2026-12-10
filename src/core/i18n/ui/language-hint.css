@@ -106,38 +106,57 @@
   }
 }
 
-/* Phones: a toast centred at the bottom, clear of the header and the row of pages, without a
-   caret; out of the flow, so nothing moves when it appears. It sits above the home page's floating
-   button while that shows (modules/image home-dock: a 56px button 12px off the bottom). */
-.lh-bubble[data-toast] {
-  position: fixed;
-  top: auto;
-  right: 12px;
-  bottom: calc(var(--sab) + 12px);
-  left: 12px;
-  width: max-content;
-  margin-inline: auto;
-  transform-origin: 50% 100%;
-  transition: bottom 0.45s var(--ease);
-}
-
-html:has(.mk-dock-show) .lh-bubble[data-toast] {
-  bottom: calc(var(--sab) + 76px);
-}
-
-.lh-bubble[data-toast]::before {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .lh-bubble[data-toast] {
-    animation-name: lh-toast-in;
+/* Phones, on a page with the row of pages under the top bar (.mk-mnav): a toast centred at the
+   bottom instead, without a caret, where it covers no navigation; it stays where it is in the DOM
+   (after the globe), and being out of the flow moves nothing when it appears. It sits above the
+   home page's floating button (modules/image home-dock: 56px, 12px off the bottom), waits while
+   the cookie bar or the new-version bar has that place, steps aside while a field is being typed
+   in (a phone keyboard lifts fixed boxes onto it), and the footer makes room for it. Pages
+   without the row (sign in, sign up) keep the bubble under the globe. */
+@media (max-width: 767px) {
+  html:has(.mk-mnav) .lh-bubble {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: calc(var(--sab) + 12px);
+    left: 12px;
+    width: max-content;
+    margin-inline: auto;
+    transform-origin: 50% 100%;
+    transition: bottom 0.45s var(--ease);
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .lh-bubble[data-toast] {
-    transition: none;
+  html:has(.mk-mnav) .lh-bubble::before {
+    display: none;
+  }
+
+  html:has(.mk-mnav):has(.mk-dock-show) .lh-bubble {
+    bottom: calc(var(--sab) + 76px);
+  }
+
+  html:has(.mk-mnav) .lh-bubble[data-held],
+  html:has(.mk-mnav):has([data-update-bar]) .lh-bubble {
+    display: none;
+  }
+
+  html:has(.mk-mnav):has(:is(textarea, input:not([type='checkbox'], [type='radio'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='range'])):focus) .lh-bubble {
+    visibility: hidden;
+  }
+
+  html:has(.mk-mnav):has(.lh-bubble:not([data-held])) .mk-footer {
+    padding-bottom: calc(var(--sab) + 80px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(.mk-mnav) .lh-bubble {
+      animation-name: lh-toast-in;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html:has(.mk-mnav) .lh-bubble {
+      transition: none;
+    }
   }
 }
 

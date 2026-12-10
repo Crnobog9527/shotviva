@@ -68,7 +68,7 @@ function railOf(templates: readonly CatalogueTemplate[], chosen: CatalogueTempla
   return (chosen ? [chosen, ...rest] : rest).slice(0, HOME_RAIL_SIZE)
 }
 
-export function PanelRail({ state, thumbOf, onOpenPicker }: { state: HomeGeneratorState; thumbOf(template: CatalogueTemplate): string | null; onOpenPicker(): void }) {
+export function PanelRail({ state, thumbOf, onOpenPicker }: { state: HomeGeneratorState; thumbOf(template: CatalogueTemplate): string | null; onOpenPicker(opener: HTMLElement): void }) {
   const t = useTranslations('home.generator')
   return (
     <div className="mk-rail" role="group" aria-label={t('template')}>
@@ -81,7 +81,7 @@ export function PanelRail({ state, thumbOf, onOpenPicker }: { state: HomeGenerat
           </button>
         )
       })}
-      <button type="button" className="mk-rail-all" onClick={onOpenPicker} aria-haspopup="dialog">
+      <button type="button" className="mk-rail-all" onClick={(event) => onOpenPicker(event.currentTarget)} aria-haspopup="dialog">
         {t('allTemplates')}
       </button>
     </div>
