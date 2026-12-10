@@ -97,6 +97,21 @@ describe('startNavTiming', () => {
     expect(reports).toEqual([{ route: '/ai-restaurant-menu', from_route: '/', nav_type: 'push', ms: MAX_MS, bucket: 'ge8000', timed_out: true }])
   })
 
+})
+
+describe('startNavTiming: late load and ignored moves', () => {
+  it('times from the start its caller read, before this module had loaded', () => {
+    const { env, state, advance, mutate } = fakeEnv('/zh/pricing')
+    const reports: NavTimingReport[] = []
+    state.now = 400
+    // The click was at 0 on /zh; the module loaded at 400, after the new address was showing.
+    startNavTiming('/zh/pricing', 'push', (r) => reports.push(r), env, { at: 0, from: '/zh' })
+    advance(600)
+    mutate()
+    advance(1200)
+    expect(reports.map((r) => [r.from_route, r.route, r.ms])).toEqual([['/', '/pricing', 600]])
+  })
+
   it('ignores a query or hash change on the same page and unknown kinds of move', () => {
     const { env, state } = fakeEnv('/zh')
     startNavTiming('/zh?open=abc', 'push', () => {}, env)

@@ -83,10 +83,18 @@ let stopCurrent: (() => void) | null = null
 // Called from Next's onRouterTransitionStart. A move to the same path (a query or hash change) is
 // not a new page; a second move before the first settled replaces it (only the last is sent);
 // a tab that goes to the background stops it (its timers no longer run on time).
-export function startNavTiming(href: string, navigationType: string, report: (timing: NavTimingReport) => void, env: NavEnv): void {
+// `started`: when the move began and the page it left, read by the caller at that moment (this
+// module may load a little later); taken from env when absent.
+export function startNavTiming(
+  href: string,
+  navigationType: string,
+  report: (timing: NavTimingReport) => void,
+  env: NavEnv,
+  started?: { at: number; from: string },
+): void {
   stopCurrent?.()
   stopCurrent = null
-  const from = env.pathname()
+  const from = started?.from ?? env.pathname()
   let target: string
   try {
     target = new URL(href, 'https://site.invalid' + from).pathname
@@ -94,9 +102,10 @@ export function startNavTiming(href: string, navigationType: string, report: (ti
     return
   }
   if (target === from || !(NAV_TYPES as readonly string[]).includes(navigationType)) return
-  const start = env.now()
+  const start = started?.at ?? env.now()
   let committedAt: number | null = null
-  let lastChange = start
+  // From when this module is watching: a move it started late for is not ended by the quiet before.
+  let lastChange = env.now()
   const stopObserving = env.observe(() => {
     lastChange = env.now()
   })

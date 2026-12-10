@@ -10,7 +10,6 @@ import type { BrowserEventName, EventProps } from '../events'
 import { sentryOptions } from '../sentry-options'
 import { clearPosthogStorage, syncPosthog } from './consent-sync'
 import { posthogConfig } from './posthog-config'
-import { browserNavEnv, startNavTiming } from './nav-timing'
 import { clearPvuvStorage, isPvuvExcluded, loadPvuv, pvuvEvent, pvuvIdentify, pvuvLoaded } from './pvuv'
 import { afterLoad, loadedSdks, loadSdks, withSdks } from './sdk'
 
@@ -28,7 +27,10 @@ export function initBrowserAnalytics(): void {
   if (!sentry.enabled && !key && !pvuvSite) return
   afterLoad(() => {
     // PVUV.ai: its own script tag, only where cookies are allowed (watchPvuvConsent for the rest).
-    if (pvuvSite && cookiesAllowed(readConsent())) loadPvuv(pvuvSite)
+    if (pvuvSite && cookiesAllowed(readConsent())) {
+      loadPvuv(pvuvSite)
+      void loadNavTiming()
+    }
     void loadSdks({
       sentry: sentry.enabled
         ? async () => {
@@ -114,6 +116,8 @@ const enabled = () => posthogOn() || pvuvOn()
 // Lighthouse, 2026-11-11). One shared import, so events keep the order they were tracked in.
 let events: Promise<typeof import('../events')> | null = null
 const loadEvents = () => (events ??= import('../events'))
+let navTiming: Promise<typeof import('./nav-timing')> | null = null
+const loadNavTiming = () => (navTiming ??= import('./nav-timing'))
 
 // Browser events of the §16.2 dictionary only; money and credit events are server-side.
 // Checked before anything is sent; sent once PostHog is in (sdk.ts queues the first seconds).
@@ -200,8 +204,15 @@ export function resetIdentity(): void {
 // (tracing is off, sentry-options.ts), so navigations are not queued.
 // PostHog's replay is held off before /admin and /checkout are shown and let go after them.
 export function onRouterTransitionStart(href: string, navigationType: string): void {
-  // The move's duration for PVUV (nav-timing.ts); measured only when it can be sent.
-  if (pvuvOn()) startNavTiming(href, navigationType, (timing) => track('nav_timing', timing), browserNavEnv())
+  // The move's duration for PVUV (nav-timing.ts); measured only when it can be sent. The start and
+  // the page it leaves are read now; the module itself is fetched after the page's load (above),
+  // so it is not in any page's first-load JavaScript.
+  if (pvuvOn()) {
+    const start = { at: performance.now(), from: window.location.pathname }
+    void loadNavTiming().then(({ startNavTiming, browserNavEnv }) =>
+      startNavTiming(href, navigationType, (timing) => track('nav_timing', timing), browserNavEnv(), start),
+    )
+  }
   const sdks = loadedSdks()
   sdks?.sentry?.captureRouterTransitionStart(href, navigationType)
   if (sdks?.posthog) syncPosthog(sdks.posthog, readConsent(), href)
