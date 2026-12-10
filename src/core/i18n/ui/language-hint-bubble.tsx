@@ -8,6 +8,7 @@ import { useConsent } from '../../analytics/consent-ui/use-consent'
 import { publicEnv } from '../../public-env'
 import { rememberLocale } from '../locale-cookie'
 import { keepQuery } from './keep-query'
+import './language-hint-bubble.css'
 
 // The bottom strip of a screen, where the phone toast sits (language-hint.css: 44px, 12px off the
 // home-indicator inset), with room to spare.
