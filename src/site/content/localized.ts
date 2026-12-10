@@ -5,7 +5,7 @@ import type { Locale } from '@/core/i18n'
 
 import { homePage, makeHomePage } from './home'
 import { FreeImagesLabel, offerFacts, type OfferFacts } from './offer'
-import { contactLink, footerLinks } from './legal'
+import { accessibilityPage, contactLink, footerLinks } from './legal'
 import { aiRestaurantMenu, makeAiRestaurantMenu } from './pages/ai-restaurant-menu'
 import { commercialPhotography, makeCommercialPhotography } from './pages/commercial-photography'
 import { hospitalityPhotography, makeHospitalityPhotography } from './pages/hospitality-photography'
@@ -13,6 +13,7 @@ import { imageToImageGenerator, makeImageToImageGenerator } from './pages/image-
 import { makeTransparentBackground, transparentBackground } from './pages/transparent-background'
 import { makePricingPage, pricingPage, type PricingContent } from './pricing'
 import { templateRequestsPage } from './template-requests'
+import { zhAccessibilityPage } from './zh/accessibility'
 import { zhHomePage, makeZhHomePage } from './zh/home'
 import { zhAiRestaurantMenu, makeZhAiRestaurantMenu } from './zh/pages/ai-restaurant-menu'
 import { zhCommercialPhotography, makeZhCommercialPhotography } from './zh/pages/commercial-photography'
@@ -49,6 +50,7 @@ const ZH_LEGAL_LABELS: Record<string, string> = {
   '/privacy': '隐私政策',
   '/refund-policy': '退款政策',
   '/acceptable-use': '使用规范',
+  '/accessibility': zhAccessibilityPage.label,
   [contactLink.href]: '联系我们',
 }
 
@@ -86,6 +88,9 @@ export function findContentPageIn(slug: string, locale: Locale, products?: reado
   const entry = INNER[locale].find(([page]) => page.slug === slug)
   return products ? entry?.[1](offerFacts(products)) : entry?.[0]
 }
+
+// /accessibility (Owner 2026-12-10), both languages.
+export const accessibilityPageIn = (locale: Locale) => (locale === 'zh' ? zhAccessibilityPage : accessibilityPage)
 
 export function footerLinksIn(locale: Locale): readonly FooterLink[] {
   if (locale === 'en') return footerLinks

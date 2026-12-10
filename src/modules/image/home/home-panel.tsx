@@ -81,9 +81,12 @@ export const HomePanel = forwardRef<HTMLElement, Props>(function HomePanel({ sta
       {/* The template's picture is a way to the browse list too, as Change is (Owner 2026-11-25). */}
       {/* The button is the grid item now, so it takes the stage area itself (.mk-stage-wrap's grid-area
           no longer applies inside it); without it the picture fell into the right column (2026-11-26). */}
-      <button type="button" className="block w-full min-w-0 cursor-pointer text-left" style={{ gridArea: 'stage' }} onClick={onOpenPicker} disabled={!template} aria-haspopup="dialog" aria-label={t('change')}>
+      {/* The button lies over the picture instead of wrapping it, so its name is not at odds with
+          the tags drawn on the picture (WCAG 2.5.3) and the pictures keep their alt text. */}
+      <div className="relative min-w-0" style={{ gridArea: 'stage' }}>
         <PanelStage name={template?.name ?? ''} after={after} initial={initial} inset={inset} frameRatio={autoFrame(state, initialCovers)} />
-      </button>
+        <button type="button" className="absolute inset-0 cursor-pointer rounded-control" onClick={onOpenPicker} disabled={!template} aria-haspopup="dialog" aria-label={t('change')} />
+      </div>
       {template?.photoInput !== 'none' ? <PanelUpload url={photo.url} onPick={onPickPhoto} /> : null}
       {photo.error ? <p role="alert" className="mk-panel-error">{app(`errors.${photo.error}`)}</p> : null}
       <PanelRail state={state} thumbOf={thumbOf} onOpenPicker={onOpenPicker} />

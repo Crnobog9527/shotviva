@@ -9,6 +9,7 @@ import { AnnouncementBanner } from '@/core/announcements'
 import { SiteFooter } from '@/core/content'
 import { currentLocale } from '@/core/i18n/server'
 import { FooterLocales, FooterLocalesFallback, Link, LocaleMenu, NoLinkPrefetch } from '@/core/i18n/ui'
+import { MAIN_ID } from '@/core/ui/skip-link'
 import { footerLinksIn } from '@/site/content'
 import { site } from '@/site/site.config'
 
@@ -47,7 +48,7 @@ export default async function AuthLayout({ children }: LayoutProps<'/[locale]'>)
           </nav>
         </div>
       </header>
-      <main className="au-main">
+      <main id={MAIN_ID} className="au-main">
         <div className="au-plate">{children}</div>
       </main>
       <SiteFooter

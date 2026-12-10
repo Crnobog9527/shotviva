@@ -12,6 +12,7 @@ export default async function AppNotFound() {
   const t = await getTranslations('notFound')
   return (
     <EmptyState
+      pageTitle
       icon="missing"
       title={t('title')}
       body={t('body')}

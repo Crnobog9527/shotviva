@@ -23,6 +23,7 @@ import { appShellMetadata } from '@/core/seo'
 import { SupportTabBadge } from '@/core/support'
 import { LivingBackground } from '@/core/ui/living-background'
 import { isWishlistEnabled, WishlistTabBadge } from '@/core/wishlist'
+import { MAIN_ID } from '@/core/ui/skip-link'
 import { GenerationOwner, GenerationRunner, HideWhileGenerating, PhotosTabBadge } from '@/modules/image/app-shell'
 import { displayProducts } from '@/site/billing/display-products'
 import { site } from '@/site/site.config'
@@ -158,7 +159,7 @@ export default function AppLayout({ children }: LayoutProps<'/[locale]'>) {
             <Suspense fallback={<TabBarSlot />}>
               <Tabs items={tabs} />
             </Suspense>
-            <main className="flex flex-1 flex-col">
+            <main id={MAIN_ID} className="flex flex-1 flex-col">
               {/* "Your wish came true", for an account with unread notices (ARCHITECTURE §15.4): at the
                   top of the page, in flow, so a notice that stays until closed never covers a control. */}
               <WishNoticeSlot />

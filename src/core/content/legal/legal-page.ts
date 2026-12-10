@@ -40,10 +40,11 @@ export function defineLegalPage<const T extends LegalPage>(page: T): T {
   return page
 }
 
-// "6 November 2026", as legal.html. The pages are English only (ARCHITECTURE §17). Pinned to UTC
-// so the build machine's time zone never shifts the day.
-export function formatLegalDate(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+// "6 November 2026", as legal.html (the four legal pages are English only, ARCHITECTURE §17), or
+// 「2026年12月10日」 on the Chinese accessibility statement. Pinned to UTC so the build machine's
+// time zone never shifts the day.
+export function formatLegalDate(iso: string, locale: 'en' | 'zh' = 'en'): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale === 'zh' ? 'zh-CN' : 'en-GB', {
     timeZone: 'UTC',
     year: 'numeric',
     month: 'long',

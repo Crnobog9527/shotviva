@@ -21,6 +21,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
   const email = site.brand.contactEmail
   return (
     <EmptyState
+      pageTitle
       tone="error"
       icon="error"
       title={t('title')}
