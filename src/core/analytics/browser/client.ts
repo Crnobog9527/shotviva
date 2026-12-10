@@ -10,6 +10,7 @@ import type { BrowserEventName, EventProps } from '../events'
 import { sentryOptions } from '../sentry-options'
 import { clearPosthogStorage, syncPosthog } from './consent-sync'
 import { posthogConfig } from './posthog-config'
+import { browserNavEnv, startNavTiming } from './nav-timing'
 import { clearPvuvStorage, isPvuvExcluded, loadPvuv, pvuvEvent, pvuvIdentify, pvuvLoaded } from './pvuv'
 import { afterLoad, loadedSdks, loadSdks, withSdks } from './sdk'
 
@@ -199,6 +200,8 @@ export function resetIdentity(): void {
 // (tracing is off, sentry-options.ts), so navigations are not queued.
 // PostHog's replay is held off before /admin and /checkout are shown and let go after them.
 export function onRouterTransitionStart(href: string, navigationType: string): void {
+  // The move's duration for PVUV (nav-timing.ts); measured only when it can be sent.
+  if (pvuvOn()) startNavTiming(href, navigationType, (timing) => track('nav_timing', timing), browserNavEnv())
   const sdks = loadedSdks()
   sdks?.sentry?.captureRouterTransitionStart(href, navigationType)
   if (sdks?.posthog) syncPosthog(sdks.posthog, readConsent(), href)
