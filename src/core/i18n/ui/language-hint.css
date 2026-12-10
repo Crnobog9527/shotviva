@@ -110,8 +110,8 @@
    bottom instead, without a caret, where it covers no navigation; it stays where it is in the DOM
    (after the globe), and being out of the flow moves nothing when it appears. It sits above the
    home page's floating button (modules/image home-dock: 56px, 12px off the bottom), waits while
-   the cookie bar or the new-version bar has that place, steps aside while a field is being typed
-   in (a phone keyboard lifts fixed boxes onto it), and the footer makes room for it. Pages
+   the cookie bar or the new-version bar has that place, steps aside for the panel's primary and
+   while a field is being typed in (a phone keyboard lifts fixed boxes onto it), and the footer makes room for it. Pages
    without the row (sign in, sign up) keep the bubble under the globe. */
 @media (max-width: 767px) {
   html:has(.mk-mnav) .lh-bubble {
@@ -139,12 +139,20 @@
     display: none;
   }
 
+  /* The home panel's primary is where the toast would be (modules/image use-low-cta). */
+  html[data-cta-low]:has(.mk-mnav) .lh-bubble,
   html:has(.mk-mnav):has(:is(textarea, input:not([type='checkbox'], [type='radio'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='range'])):focus) .lh-bubble {
     visibility: hidden;
   }
 
   html:has(.mk-mnav):has(.lh-bubble:not([data-held])) .mk-footer {
     padding-bottom: calc(var(--sab) + 80px);
+  }
+
+  /* With the floating button up the toast sits higher still. The button steps aside once the
+     footer is on screen, so this covers the moment before it does. */
+  html:has(.mk-mnav):has(.mk-dock-show):has(.lh-bubble:not([data-held])) .mk-footer {
+    padding-bottom: calc(var(--sab) + 132px);
   }
 
   @media (prefers-reduced-motion: no-preference) {
