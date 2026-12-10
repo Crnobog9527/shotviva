@@ -11,9 +11,12 @@ export function useOpener() {
       const target = event.target as Element
       // A portalled dialog's clicks bubble here through React, not through the DOM.
       if (!event.currentTarget.contains(target)) return
-      // A drag compare card is tapped on its photo: its own button stands for it.
-      const control = target.closest('button') ?? target.closest('[data-card]')?.querySelector<HTMLElement>('button[aria-haspopup]')
-      if (control) opener.current = control
+      // Only controls that say they open something (aria-haspopup): a chip or a heart must not be
+      // where a dialog opened by its address (?poster=) sends focus. A drag compare card is
+      // tapped on its photo, so its own button stands for it.
+      const hit = target.closest<HTMLElement>('button, [data-card]')
+      const control = hit?.tagName === 'BUTTON' ? hit : hit?.querySelector<HTMLElement>('button[aria-haspopup]')
+      if (control?.hasAttribute('aria-haspopup')) opener.current = control
     },
     // null when something else has taken focus meanwhile (a dialog opened as this one closed).
     returnFocus: () => (document.activeElement === document.body ? opener.current : null),

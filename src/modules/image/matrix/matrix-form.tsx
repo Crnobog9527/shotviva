@@ -70,8 +70,9 @@ function TemplatesBlock({ draft, templates, browse, tier }: { draft: MatrixDraft
   const opener = useOpener()
   const rows = useRef<HTMLDivElement>(null)
   const giveFocusBack = (event: Event) => {
+    // null: focus is already somewhere else, or no button opened it. Leave focus alone.
     const opened = opener.returnFocus()
-    const target = opened?.isConnected ? opened : rows.current?.querySelector('button')
+    const target = opened && (opened.isConnected ? opened : rows.current?.querySelector('button'))
     if (!target) return
     event.preventDefault()
     target.focus({ preventScroll: true })
