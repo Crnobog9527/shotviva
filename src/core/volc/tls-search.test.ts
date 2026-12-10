@@ -57,3 +57,42 @@ describe('Ark call log records from TLS', () => {
     await expect(searchArkLog(search, ID, { from: 1, to: 2 }, deps(fetcher))).rejects.toThrow(/^TLS SearchLogs HTTP 403$/)
   })
 })
+
+// The shape of a real record (console, 2026-12-10), with placeholder values.
+const logged = (extra: unknown) => ({
+  account_id: 1000000000, api_key: '', api_type: 'image_generation', 'Ark-Caller': '', client_ip: '192.0.2.1',
+  endpoint_id: 'ep-m-test', extra, level: 'info', message: '__tls_data_delivery__', model_name: 'doubao-seedream-5-5-261028',
+  input: '{"model":"doubao-seedream-5-5-261028","prompt":"secret","image":["secret-photo"]}',
+  output: '{"model":"","created":0,"data":[{"url":"https://example.invalid/image.png?sig=x\\u0026n=1","size":"880x1184"}]}',
+})
+const extraOf = (header: string, id: string) => ({
+  headers: { 'x-client-ip': '192.0.2.1', 'x-client-proto': 'https', [header]: id }, status: { status_code: 200 },
+})
+
+describe('Ark’s real record shape', () => {
+  it('matches a real record by the client id in extra.headers', () => {
+    const records = arkLogRecords({ Logs: [logged(JSON.stringify(extraOf('x-client-request-id', ID)))] }, ID)
+    expect(records).toEqual([{
+      clientId: ID, endpointId: 'ep-m-test', modelName: 'doubao-seedream-5-5-261028', statusCode: 200, errorCode: null,
+      output: { model: '', created: 0, data: [{ url: 'https://example.invalid/image.png?sig=x&n=1', size: '880x1184' }] },
+    }])
+    expect(JSON.stringify(records)).not.toContain('secret')
+  })
+
+  it('takes a nested extra and a header name in any case', () => {
+    expect(arkLogRecords({ Logs: [logged(extraOf('X-Client-Request-Id', ID))] }, ID)).toHaveLength(1)
+  })
+
+  it('drops a record whose own id is another one, or that has none', () => {
+    const other = JSON.stringify(extraOf('x-client-request-id', `${ID}0`))
+    const logs = [
+      logged(other),
+      // The header is the record's own id: a top-level field cannot override it.
+      { ...logged(other), 'X-Client-Request-Id': ID },
+      logged(JSON.stringify({ status: { status_code: 200 } })),
+      logged('not json'),
+      logged(undefined),
+    ]
+    expect(arkLogRecords({ Logs: logs }, ID)).toEqual([])
+  })
+})

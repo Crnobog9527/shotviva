@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ArkLogRecord } from '@/core/volc/tls-search'
+import { arkLogRecords, type ArkLogRecord } from '@/core/volc/tls-search'
 
 import { allRefused, billedCalls, recoveredImage } from './ark-log-recovery'
 
@@ -29,6 +29,16 @@ describe('billed calls from Ark’s log', () => {
     expect(billedCalls([record({ output: other })], line, shape)).toEqual([])
     expect(billedCalls([record({ output: other, endpointId: 'doubao-seedream-5-5-251201' })], line, shape)).toHaveLength(1)
     expect(billedCalls([record({ output: other, modelName: 'doubao-seedream-5-5-251201' })], line, shape)).toHaveLength(1)
+  })
+
+  // Real shape (2026-12-10): the logged answer has no usage and an empty model name.
+  it('reads the image from a real log record: no usage, empty model in the answer', () => {
+    const extra = JSON.stringify({ headers: { 'x-client-request-id': 'sv-a1b2c3d4e5f6-1' }, status: { status_code: 200 } })
+    const output = JSON.stringify({ model: '', created: 0, data: [{ url: 'https://x.volces.com/a.png?sig=x', size: '880x1184' }] })
+    const records = arkLogRecords({ Logs: [{ extra, output, model_name: line.model, endpoint_id: 'ep-m-test' }] }, 'sv-a1b2c3d4e5f6-1')
+    expect(billedCalls(records, line, shape)).toMatchObject([
+      { url: 'https://x.volces.com/a.png?sig=x', usage: { generated_images: 1, list_cost_cny: 0.25 } },
+    ])
   })
 
   it('leaves out calls Ark refused or failed: they billed nothing', () => {
