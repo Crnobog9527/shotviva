@@ -122,11 +122,18 @@ export const SCENARIOS: { name: string; run(kit: ScanKit): Promise<void> }[] = [
         await size.focus()
         await page.keyboard.press('ArrowRight')
         await scan('/generate creation dialog, size picked')
-        const submit = sheet.locator('button[type="submit"], button').filter({ hasText: /Generate|Get credits/ }).last()
-        await submit.focus()
-        await page.keyboard.press('Enter')
-        await page.waitForTimeout(500)
-        await scan('/generate creation dialog, empty submit')
+        // With credits and no photo yet, the primary is a disabled label saying what is missing
+        // ("Add your photo to start"); without credits it is Get credits, which opens the paywall.
+        const submit = sheet.locator('button:enabled').filter({ hasText: /Generate|Get credits/ })
+        if (await submit.count()) {
+          await submit.last().focus()
+          await page.keyboard.press('Enter')
+          await page.waitForTimeout(500)
+          await scan('/generate creation dialog, empty submit')
+        } else {
+          await sheet.locator('button:disabled').filter({ hasText: /Add your photo/ }).first().waitFor()
+          await scan('/generate creation dialog, waiting for a photo')
+        }
       })
       // A series opens the series panel (its members and the chosen one's form) from its "See all"
       // on wide screens; phones list the members' own cards instead, which open the creation dialog.

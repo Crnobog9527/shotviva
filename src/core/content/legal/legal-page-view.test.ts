@@ -56,7 +56,7 @@ describe('LegalPageView (legal.html, T45)', () => {
     expect(html).toContain('Last updated <time dateTime="2026-11-05">5 November 2026</time>')
     expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/terms"|<a[^>]*href="\/terms"[^>]*aria-current="page"/)
     expect(html).toContain('href="#credits"')
-    expect(html).toContain('<section id="credits" aria-labelledby="credits-heading" class="n">')
+    expect(html).toContain('<section id="credits" tabindex="-1" aria-labelledby="credits-heading" class="n">')
     expect(html).toContain('<h2 id="credits-heading">Credits</h2>')
     expect(html).toContain('href="/refund-policy"')
     expect(html).toContain('href="mailto:hi@example.com"')
@@ -67,7 +67,7 @@ describe('LegalPageView (legal.html, T45)', () => {
 
   it('leaves a plain section out of the numbering', () => {
     const html = render({ ...page, sections: [...page.sections, { id: 'third-party-notices', heading: 'Third-party notices', plain: true, blocks: ['MiSans'] }] })
-    expect(html).toContain('<section id="third-party-notices" aria-labelledby="third-party-notices-heading">')
+    expect(html).toContain('<section id="third-party-notices" tabindex="-1" aria-labelledby="third-party-notices-heading">')
     expect(html).toContain('<li class="plain"><a href="#third-party-notices">')
   })
 
