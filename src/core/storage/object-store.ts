@@ -3,7 +3,8 @@
 
 export type ObjectHead = { size: number; contentType: string | null }
 
-export type PresignGetOptions = { expiresInSeconds: number; downloadName?: string }
+// cacheControl: the Cache-Control R2 answers the signed GET with (response-cache-control).
+export type PresignGetOptions = { expiresInSeconds: number; downloadName?: string; cacheControl?: string }
 
 export type ObjectStore = {
   presignPut(key: string, contentType: string, expiresInSeconds: number): Promise<string>

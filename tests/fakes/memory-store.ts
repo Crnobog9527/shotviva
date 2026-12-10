@@ -9,8 +9,8 @@ export function createMemoryStore() {
   const failCopy = { next: false }
   const store: ObjectStore = {
     presignPut: async (key, contentType, expires) => `memory://put/${key}?type=${contentType}&expires=${expires}`,
-    presignGet: async (key, { expiresInSeconds, downloadName }) =>
-      `memory://get/${key}?expires=${expiresInSeconds}${downloadName ? `&download=${downloadName}` : ''}`,
+    presignGet: async (key, { expiresInSeconds, downloadName, cacheControl }) =>
+      `memory://get/${key}?expires=${expiresInSeconds}${downloadName ? `&download=${downloadName}` : ''}${cacheControl ? `&cache=${encodeURIComponent(cacheControl)}` : ''}`,
     head: async (key) => {
       const entry = objects.get(key)
       return entry ? { size: entry.body.length, contentType: entry.contentType } : null

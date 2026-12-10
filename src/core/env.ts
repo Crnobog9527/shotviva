@@ -99,6 +99,9 @@ const serverEnvSchema = z.object({
   // Switches the wishlist on for validation outside production (core/wishlist isWishlistEnabled).
   // Ignored when VERCEL_ENV is 'production', so it can never turn the feature on for real users.
   FEATURE_WISHLIST_PREVIEW: z.preprocess(blankAsUnset, z.enum(['on', 'off']).default('off')),
+  // Share pages' images through the image CDN (core/work-share/share-image-host.ts). On only once
+  // EdgeOne has its short-cache rule for /api/s/w/*; needs NEXT_PUBLIC_IMAGE_CDN_URL too.
+  SHARE_IMAGES_VIA_CDN: z.preprocess(blankAsUnset, z.enum(['on', 'off']).default('off')),
   ...waffoEnvShape,
   // Phone sign-in (T63): the SMS adapter and the Send SMS hook secret (core/sms).
   ...smsEnvShape,

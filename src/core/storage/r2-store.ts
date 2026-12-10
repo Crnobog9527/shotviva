@@ -67,13 +67,14 @@ export function createR2Store(client: S3Like, bucket: string, presign: Presign =
   return {
     presignPut: (key, contentType, expiresIn) =>
       presign(client as S3Client, new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType }), { expiresIn }),
-    presignGet: (key, { expiresInSeconds, downloadName }) =>
+    presignGet: (key, { expiresInSeconds, downloadName, cacheControl }) =>
       presign(
         client as S3Client,
         new GetObjectCommand({
           Bucket: bucket,
           Key: key,
           ResponseContentDisposition: downloadName ? `attachment; filename="${downloadName}"` : undefined,
+          ResponseCacheControl: cacheControl,
         }),
         { expiresIn: expiresInSeconds },
       ),
