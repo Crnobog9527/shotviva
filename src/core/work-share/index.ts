@@ -2,7 +2,8 @@ import 'server-only'
 
 // Work collection sharing (ARCHITECTURE §6.2「作品集分享」): server side. The browser half lives in
 // modules/image/work-share.
-export { isShareImageSide, sharedImagePath, sharedImageUrl, worksWithBefore, type ShareImageSide } from './share-images'
+export { isShareImageSide, SHARE_DISPLAY_FILE, sharedDisplayUrl, sharedImagePath, sharedImageUrl, warmDisplayCopies, worksWithBefore, type ShareImageSide } from './share-images'
+export { SHARE_IMAGE_CACHE, SHARE_IMAGE_TTL_SECONDS, shareImageHost } from './share-image-host'
 export {
   createShareSchema,
   isWorkShareId,
