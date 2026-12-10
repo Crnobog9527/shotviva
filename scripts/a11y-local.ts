@@ -20,6 +20,9 @@ export function assertLoopback(value: string | undefined, what: string): URL {
   if (url.protocol !== 'http:' && url.protocol !== 'https:' && url.protocol !== 'postgresql:' && url.protocol !== 'postgres:') {
     throw new NotLocalError(`${what} has an unexpected scheme ${url.protocol}`)
   }
+  // node-postgres takes ?host= / ?hostaddr= (and a socket path) over the URL's own host, so a
+  // query string could point the connection elsewhere. The local stack's URLs carry none.
+  if (url.search) throw new NotLocalError(`${what} must not carry query parameters (${url.search})`)
   return url
 }
 

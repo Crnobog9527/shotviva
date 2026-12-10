@@ -27,6 +27,15 @@ describe('the signed-in scan only reaches this machine', () => {
     expect(() => localStack(origin, local)).toThrow(NotLocalError)
   })
 
+  // node-postgres reads ?host= / ?hostaddr= over the URL's host: a loopback URL with one must not pass.
+  it.each([
+    'postgresql://postgres:postgres@127.0.0.1:54322/postgres?host=db.example.com',
+    'postgresql://postgres:postgres@127.0.0.1:54322/postgres?hostaddr=203.0.113.5',
+    'postgresql://postgres:postgres@localhost:54322/postgres?host=/var/run/postgresql',
+  ])('refuses a database URL that names another host in its query, %s', (dbUrl) => {
+    expect(() => localStack('http://localhost:3000', { ...local, SUPABASE_DB_URL: dbUrl })).toThrow(NotLocalError)
+  })
+
   it('refuses a value that is not a URL', () => {
     expect(() => assertLoopback('127.0.0.1:54321', 'x')).toThrow(NotLocalError)
   })
