@@ -15,3 +15,5 @@ export async function currentLocale(): Promise<Locale> {
 export async function localized(path: string): Promise<string> {
   return localizePath(path, await currentLocale())
 }
+
+export { ClientMessages } from './client-messages-provider'

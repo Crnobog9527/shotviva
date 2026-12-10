@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { ClientMessages } from '@/core/i18n/server'
 import { getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 
@@ -6,6 +7,7 @@ import { requireUser } from '@/core/auth'
 import { UpdatePasswordForm } from '@/core/auth/ui'
 
 import { updatePasswordAction } from '@/app/auth/actions'
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
 
 // Sign-in pages are noindex like the rest of the app (建站规格 R6), in both languages, and carry
 // no hreflang (ARCHITECTURE §17); the root template adds " | Shotviva" to the title.
@@ -21,8 +23,10 @@ async function UpdatePassword() {
 
 export default function UpdatePasswordPage() {
   return (
-    <Suspense>
-      <UpdatePassword />
-    </Suspense>
+    <ClientMessages keys={ROUTE_MESSAGES.auth}>
+      <Suspense>
+        <UpdatePassword />
+      </Suspense>
+    </ClientMessages>
   )
 }

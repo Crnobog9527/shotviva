@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
-import { currentLocale } from '@/core/i18n/server'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { CONNECT_PAGE_PATH } from '@/core/partner'
 
 import {
@@ -17,6 +17,7 @@ import {
 
 import { LoginScreen } from '../auth-screens'
 import { sender } from '../sender'
+import { ROUTE_MESSAGES } from '../../client-message-keys'
 
 // Mainland phone sign-in is offered on the Chinese pages only (ARCHITECTURE §7, T63).
 const phone = { send: phoneSendAction, verify: phoneVerifyAction }
@@ -44,6 +45,8 @@ export default async function LoginPage() {
     handoff,
   }
   return (
-    <LoginScreen {...form} locale={locale} connectPath={CONNECT_PAGE_PATH} />
+    <ClientMessages keys={ROUTE_MESSAGES.auth}>
+      <LoginScreen {...form} locale={locale} connectPath={CONNECT_PAGE_PATH} />
+    </ClientMessages>
   )
 }

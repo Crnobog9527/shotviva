@@ -4,12 +4,13 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 
 import { isShareId, SHARE_PARAM } from '@/core/analytics/share-link'
-import { currentLocale } from '@/core/i18n/server'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { absoluteUrl, notIndexedRobots, pageMetadata } from '@/core/seo'
 import { loadSharedTemplate, SharedTemplateMissing, SharedTemplatePage } from '@/modules/image/share-page'
 import { site } from '@/site/site.config'
 
 import { ShareCtaFallback, ShareCtaSlot, shareCtaText } from './share-cta-slot'
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
 
 // A template's share page (Owner 2026-11-13): open to everyone, always noindex, canonical to
 // itself without ?s=, never in the sitemap. The template comes from the cached catalogue; a
@@ -48,15 +49,17 @@ export default async function SharedTemplateRoute(route: Route) {
   const text = { kicker: t('kicker', { category: template.categoryName }), hint: t('hint'), series: t('series', { name: template.series?.name ?? '', count: template.series?.members.length ?? 0 }) }
   const ctaText = await shareCtaText(locale)
   return (
-    <SharedTemplatePage
-      template={template}
-      text={text}
-      shareId={shareId}
-      cta={
-        <Suspense fallback={<ShareCtaFallback templateId={template.id} shareId={shareId} locale={locale} text={ctaText} />}>
-          <ShareCtaSlot templateId={template.id} shareId={shareId} locale={locale} text={ctaText} />
-        </Suspense>
-      }
-    />
+    <ClientMessages keys={ROUTE_MESSAGES.template}>
+      <SharedTemplatePage
+        template={template}
+        text={text}
+        shareId={shareId}
+        cta={
+          <Suspense fallback={<ShareCtaFallback templateId={template.id} shareId={shareId} locale={locale} text={ctaText} />}>
+            <ShareCtaSlot templateId={template.id} shareId={shareId} locale={locale} text={ctaText} />
+          </Suspense>
+        }
+      />
+    </ClientMessages>
   )
 }

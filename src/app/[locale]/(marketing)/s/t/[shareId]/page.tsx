@@ -4,7 +4,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 
 import { googleAction } from '@/app/auth/actions'
-import { currentLocale } from '@/core/i18n/server'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { absoluteUrl, notIndexedRobots, pageMetadata } from '@/core/seo'
 import { SharedTemplateMissing } from '@/modules/image/share-page'
 import { CollectionViewer, CollectionViewerStatus, loadTemplateCollection, TemplateCollectionPage } from '@/modules/image/template-collection-page'
@@ -14,6 +14,7 @@ import './collection.css'
 
 import { giftOf, signedIn } from '../../../t/[templateId]/share-cta-slot'
 import { collectionText, firstCover } from './collection-text'
+import { ROUTE_MESSAGES } from '../../../../client-message-keys'
 
 // A template collection share page (ARCHITECTURE §5.1g, Owner 2026-11-22): open to anyone with
 // the link, always noindex, never in the sitemap. An unknown or revoked link,
@@ -55,8 +56,10 @@ export default async function TemplateCollectionRoute(route: Route) {
   const t = await getTranslations({ locale, namespace: 'templateShare' })
   if (!collection) return <SharedTemplateMissing title={t('missingTitle')} text={t('missingText')} browse={t('missingBrowse')} />
   return (
-    <CollectionViewer collection={{ id: collection.id, entries: collection.entries.length }} googleAction={googleAction} gift={await giftOf(locale)}>
-      <TemplateCollectionPage collection={collection} text={collectionText(t, collection)} viewer={<Suspense fallback={null}><ViewerSlot /></Suspense>} />
-    </CollectionViewer>
+    <ClientMessages keys={ROUTE_MESSAGES.template}>
+      <CollectionViewer collection={{ id: collection.id, entries: collection.entries.length }} googleAction={googleAction} gift={await giftOf(locale)}>
+        <TemplateCollectionPage collection={collection} text={collectionText(t, collection)} viewer={<Suspense fallback={null}><ViewerSlot /></Suspense>} />
+      </CollectionViewer>
+    </ClientMessages>
   )
 }

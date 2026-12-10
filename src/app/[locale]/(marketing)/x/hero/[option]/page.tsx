@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
+import { ClientMessages } from '@/core/i18n/server'
 import { HERO_DEFAULT_OPTION, HERO_OPTIONS } from '@/site/experiments'
 
+import { ROUTE_MESSAGES } from '../../../../client-message-keys'
 import { HomeContent, homeMetadata } from '../../../home-page'
 
 // The home page with one A/B hero option (ARCHITECTURE §16.5). Prerendered once per option and
@@ -25,5 +27,9 @@ export function generateMetadata(): Promise<Metadata> {
 export default async function HeroOptionPage({ params }: PageProps<'/[locale]/x/hero/[option]'>) {
   const { option } = await params
   if (!OPTIONS.includes(option)) notFound()
-  return <HomeContent heroOption={option} />
+  return (
+    <ClientMessages keys={ROUTE_MESSAGES.generator}>
+      <HomeContent heroOption={option} />
+    </ClientMessages>
+  )
 }

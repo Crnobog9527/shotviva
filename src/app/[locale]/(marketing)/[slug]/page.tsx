@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 
 import { ContentPageView, pageGate, pagePath, type ContentPage } from '@/core/content'
 import { isLocale, localizePath, type Locale } from '@/core/i18n'
-import { currentLocale } from '@/core/i18n/server'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import {
   JsonLdScript,
   breadcrumbListLd,
@@ -24,6 +24,7 @@ import { site } from '@/site/site.config'
 
 import { HomeGeneratorSlot } from '../home-generator-slot'
 import { liveHero } from '../home-hero-live'
+import { ROUTE_MESSAGES } from '../../client-message-keys'
 
 // Every inner SEO page renders through this one route (ARCHITECTURE §12), in each language
 // that has a text for it (site/content/localized.ts; Chinese only for the zh keyword map).
@@ -99,9 +100,11 @@ export default async function ContentRoute({ params }: PageProps<'/[locale]/[slu
     <HomeGeneratorSlot templates={templates} catalogue={{ locale }} defaultId={opening?.id ?? null} homePath={localizePath(path, locale)} freeImages={free} initialCovers={initialCovers} />
   )
   return (
-    <>
-      <JsonLdScript data={ld} />
-      <ContentPageView page={shown} isLinkEnabled={isLinkEnabled} templates={sections} generator={generator} requestLink={wishlistOpen} />
-    </>
+    <ClientMessages keys={ROUTE_MESSAGES.generator}>
+      <>
+        <JsonLdScript data={ld} />
+        <ContentPageView page={shown} isLinkEnabled={isLinkEnabled} templates={sections} generator={generator} requestLink={wishlistOpen} />
+      </>
+    </ClientMessages>
   )
 }
