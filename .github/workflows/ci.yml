@@ -258,6 +258,14 @@ jobs:
           path: ${{ runner.temp }}/next-build.tar.gz
           retention-days: 1
           compression-level: 0
+      # axe-core over the public pages at 1440 and 375: WCAG 2.0/2.1 A and AA, against the server
+      # the SEO step started, with the runner's own Chrome (no browser download). Last, so nothing
+      # a visit writes reaches the fingerprint or the artifact above.
+      - name: Accessibility (axe)
+        if: steps.changes.outputs.code == 'true'
+        env:
+          A11Y_BROWSER_CHANNEL: chrome
+        run: pnpm a11y:check http://localhost:3000
 
   # The required "lint · typecheck · test · build". Runs even when a part failed or the run was
   # cancelled, so it is never skipped (a skipped required check would count as passed). Its

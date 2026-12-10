@@ -68,7 +68,7 @@ function SetBody(props: BodyProps) {
   const forms = useCatalogueForms(set.members)
   const members = set.members.map(forms.fill)
   if (members.some((member) => member.formDeferred && (member.hasDeferredSlots || member.hasDeferredGroups))) {
-    return <PendingCatalogueForm template={members[0]!} open={open} onClose={onClose} failed={forms.failed} retry={forms.retry} />
+    return <PendingCatalogueForm template={members[0]!} open={open} onClose={onClose} returnFocus={props.returnFocus} failed={forms.failed} retry={forms.retry} />
   }
   return <SetForm {...props} forms={forms} set={{ ...set, members }} />
 }

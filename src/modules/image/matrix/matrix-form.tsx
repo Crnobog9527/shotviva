@@ -1,11 +1,12 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import type { MembershipTier } from '@/core/config'
 import { offeredToggles, useFoodOffer } from '@/core/templates/offered-toggles'
 import { cn } from '@/core/ui/cn'
+import { useOpener } from '@/core/ui/use-opener'
 
 import { BatchPhotos } from '../workspace/batch-photos'
 import { BatchDrop } from './batch-drop'
@@ -64,17 +65,30 @@ function TemplatesBlock({ draft, templates, browse, tier }: { draft: MatrixDraft
   const [picking, setPicking] = useState(false)
   const { caps, values, change, chosen } = draft
   const single = caps.templates === 1
+  // The picker closes onto the button that opened it; a pick that removed that button (Add, once
+  // the plan's number is in) leaves the section's first one.
+  const opener = useOpener()
+  const rows = useRef<HTMLDivElement>(null)
+  const giveFocusBack = (event: Event) => {
+    const opened = opener.returnFocus()
+    const target = opened?.isConnected ? opened : rows.current?.querySelector('button')
+    if (!target) return
+    event.preventDefault()
+    target.focus({ preventScroll: true })
+  }
   return (
     <Section id="tpl-h" title={t('templatesTitle')} aside={<Counter count={chosen.length} max={caps.templates} />}>
-      <TemplatesSection
-        chosen={chosen}
-        max={caps.templates}
-        failedId={draft.error?.template_id ?? null}
-        onAdd={() => setPicking(true)}
-        onSwap={single ? () => setPicking(true) : undefined}
-        onRemove={(id) => change((v) => withoutTemplate(v, id))}
-        more={single && chosen.length === 1 ? <MoreLocked tier={tier} tab="templates" /> : null}
-      />
+      <div ref={rows} className="contents" onClickCapture={opener.remember}>
+        <TemplatesSection
+          chosen={chosen}
+          max={caps.templates}
+          failedId={draft.error?.template_id ?? null}
+          onAdd={() => setPicking(true)}
+          onSwap={single ? () => setPicking(true) : undefined}
+          onRemove={(id) => change((v) => withoutTemplate(v, id))}
+          more={single && chosen.length === 1 ? <MoreLocked tier={tier} tab="templates" /> : null}
+        />
+      </div>
       <TemplatePicker
         open={picking}
         onOpenChange={setPicking}
@@ -82,6 +96,7 @@ function TemplatesBlock({ draft, templates, browse, tier }: { draft: MatrixDraft
         browse={browse}
         chosen={values.templateIds}
         max={caps.templates}
+        onCloseAutoFocus={giveFocusBack}
         onToggle={(id) => {
           change((v) => pickTemplate(v, id, caps.templates))
           // With room for one a tap is the choice (or keeps it): the picker closes on it.

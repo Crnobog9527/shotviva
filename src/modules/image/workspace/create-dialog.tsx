@@ -33,7 +33,7 @@ import { useGenerateChoice } from './generate-choice'
 
 export type { CreateContext }
 
-type Props = CreateContext & { template: CatalogueTemplate | null; onClose(): void }
+type Props = CreateContext & { template: CatalogueTemplate | null; onClose(): void; returnFocus?(): HTMLElement | null }
 
 // Tapping a template opens this straight away (DESIGN §6.9 item 2: no "use this template?"
 // step): the template's sample on one side and the creation form on the other, the same form
@@ -48,7 +48,7 @@ export function CreateDialog({ template, onClose, ...context }: Props) {
   return shown ? <CreateBody key={shown.id} template={shown} open={template !== null} onClose={onClose} {...context} /> : null
 }
 
-type BodyProps = CreateContext & { template: CatalogueTemplate; open: boolean; onClose(): void }
+type BodyProps = CreateContext & { template: CatalogueTemplate; open: boolean; onClose(): void; returnFocus?(): HTMLElement | null }
 
 function CreateBody(props: BodyProps) {
   const forms = useCatalogueForms([props.template])
@@ -59,7 +59,7 @@ function CreateBody(props: BodyProps) {
   return <CreateForm {...props} template={template} forms={forms} />
 }
 
-function CreateForm({ template, open, onClose, forms, ...context }: BodyProps & { forms: ReturnType<typeof useCatalogueForms> }) {
+function CreateForm({ template, open, onClose, returnFocus, forms, ...context }: BodyProps & { forms: ReturnType<typeof useCatalogueForms> }) {
   const t = useTranslations('app.template')
   const router = useRouter()
   const draft = useWorkspaceDraft({ template, ...context, single: true })
@@ -86,6 +86,7 @@ function CreateForm({ template, open, onClose, forms, ...context }: BodyProps & 
     <CreateSheet
       open={open}
       onOpenChange={(next) => !next && onClose()}
+      returnFocus={returnFocus}
       title={template.name}
       description={[template.categoryName, template.description].filter(Boolean).join(' · ')}
       hint={t(tall ? 'hintCompare' : 'hintPair')}

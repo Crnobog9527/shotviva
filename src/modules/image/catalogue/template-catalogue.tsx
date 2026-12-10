@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNo
 import { trackCatalogueSeeAll } from '@/core/analytics/browser'
 import { cn } from '@/core/ui/cn'
 import { Reveal } from '@/core/ui/reveal-item'
+import { useOpener } from '@/core/ui/use-opener'
 
 import { useFavorites } from '../favorites/favorites-provider'
 import { savedIn } from '../favorites/favorites-store'
@@ -76,6 +77,8 @@ export function TemplateCatalogue({ payload, create: createProp, endCard }: Prop
   // A poster template's card opens its editor dialog, kept in the address (?poster=<id>, where
   // old /posters/<id> links land too); every other card opens the creation dialog.
   const share = useShareSelectionState()
+  // The card or button that opened a dialog, to give focus back to when it closes.
+  const opener = useOpener()
   const { open, openSeries } = useOpeners(share, view, query, (id) => (isPosterIn(openable, id) ? query.openPoster(id) : setOpenId(id)))
   const featured = featuredVideo(view.entries)
   const favorites = useFavorites()
@@ -109,6 +112,7 @@ export function TemplateCatalogue({ payload, create: createProp, endCard }: Prop
   return (
     <ShareSelectionProvider value={share}>
       <FirstScreenCovers screen={firstScreenOf(search.results !== null, active)}>
+      <div className="contents" onClickCapture={opener.remember}>
         {featured ? (
           <Reveal className="px-(--gutter)">
             <FeatureCard template={featured} onOpen={open} />
@@ -127,6 +131,7 @@ export function TemplateCatalogue({ payload, create: createProp, endCard }: Prop
         <p className="px-(--gutter) pt-4 pb-2 text-caption leading-[1.4] text-muted-foreground">{t('illustrative')}</p>
         <CatalogueDialogs
           create={create}
+          returnFocus={opener.returnFocus}
           series={sheetLoaded ? series : undefined}
           onCloseSeries={query.closeSeries}
           template={openable.find((item) => item.id === openId) ?? null}
@@ -135,6 +140,7 @@ export function TemplateCatalogue({ payload, create: createProp, endCard }: Prop
           batch={{ templates: batchable, browse: batchBrowse }}
         />
         <ShareModeSlot selection={share} />
+      </div>
       </FirstScreenCovers>
     </ShareSelectionProvider>
   )
@@ -142,6 +148,7 @@ export function TemplateCatalogue({ payload, create: createProp, endCard }: Prop
 
 type DialogsProps = {
   create: CreateContext | null
+  returnFocus(): HTMLElement | null
   // undefined until the series panel was first opened (it is fetched on demand).
   series: ReturnType<typeof useOpenSeries> | undefined
   onCloseSeries(): void
@@ -153,13 +160,13 @@ type DialogsProps = {
 
 // The dialogs a card, a series or a poster opens, and Batch create: mounted once the account's
 // create context is here, so a card tapped earlier opens as soon as it lands.
-function CatalogueDialogs({ create, series, onCloseSeries, template, onCloseTemplate, poster, batch }: DialogsProps) {
+function CatalogueDialogs({ create, returnFocus, series, onCloseSeries, template, onCloseTemplate, poster, batch }: DialogsProps) {
   if (!create) return null
   return (
     <>
-      {series !== undefined ? <SeriesCreateDialog series={series} onClose={onCloseSeries} {...create} /> : null}
-      <CreateDialog template={template} onClose={onCloseTemplate} {...create} />
-      <PosterDialogSlot {...poster} create={create} />
+      {series !== undefined ? <SeriesCreateDialog series={series} onClose={onCloseSeries} returnFocus={returnFocus} {...create} /> : null}
+      <CreateDialog template={template} onClose={onCloseTemplate} returnFocus={returnFocus} {...create} />
+      <PosterDialogSlot {...poster} create={create} returnFocus={returnFocus} />
       <BatchDialogSlot {...batch} create={create} />
     </>
   )
