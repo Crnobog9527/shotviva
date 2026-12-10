@@ -145,10 +145,10 @@ export function HomeGenerator({ templates: all, catalogue, defaultId, viewer, ho
         failed={picker.failed}
         onRetry={picker.open}
         onClose={() => setPickerOn(null)}
-        onPick={(picked) => {
+        onPick={(picked, opener) => {
           setPickerOn(null)
           trackTemplateView(picked, 'home_picker')
-          opened.open({ templateId: picked.id, set: null })
+          opened.open({ templateId: picked.id, set: null }, opener)
         }}
         sampleOf={sampleFor}
         thumbOf={thumbFor}

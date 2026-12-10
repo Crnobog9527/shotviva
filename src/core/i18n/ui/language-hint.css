@@ -60,7 +60,7 @@
 }
 
 /* The bubble: the globe menu's popover surface, hung under the globe with a caret on its
-   centre (the 44px hit area's middle is 22px from its right edge). Same place on phones. */
+   centre (the 44px hit area's middle is 22px from its right edge). */
 .lh-bubble {
   position: absolute;
   top: calc(100% + 10px);
@@ -103,6 +103,48 @@
   from {
     opacity: 0;
     transform: translateY(-4px) scale(0.97);
+  }
+}
+
+/* Phones: a toast centred at the bottom, clear of the header and the row of pages, without a
+   caret; out of the flow, so nothing moves when it appears. It sits above the home page's floating
+   button while that shows (modules/image home-dock: a 56px button 12px off the bottom). */
+.lh-bubble[data-toast] {
+  position: fixed;
+  top: auto;
+  right: 12px;
+  bottom: calc(var(--sab) + 12px);
+  left: 12px;
+  width: max-content;
+  margin-inline: auto;
+  transform-origin: 50% 100%;
+  transition: bottom 0.45s var(--ease);
+}
+
+html:has(.mk-dock-show) .lh-bubble[data-toast] {
+  bottom: calc(var(--sab) + 76px);
+}
+
+.lh-bubble[data-toast]::before {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lh-bubble[data-toast] {
+    animation-name: lh-toast-in;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lh-bubble[data-toast] {
+    transition: none;
+  }
+}
+
+@keyframes lh-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
   }
 }
 

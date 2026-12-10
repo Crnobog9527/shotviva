@@ -3,7 +3,7 @@
 import { XIcon } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/core/ui/drawer'
 import { useMediaQuery } from '@/core/ui/use-media-query'
@@ -24,7 +24,8 @@ type Props = {
   failed: boolean
   onRetry(): void
   onClose(): void
-  onPick(template: CatalogueTemplate): void
+  // `opener`: what had focus when the picker opened, for what a pick opens to return it to.
+  onPick(template: CatalogueTemplate, opener: HTMLElement | null): void
   sampleOf(template: CatalogueTemplate): TemplateSample | null
   thumbOf(template: CatalogueTemplate): string | null
 }
@@ -46,7 +47,8 @@ function useChosen(openOn: string | null, templates: readonly CatalogueTemplate[
   return { template: templates.find((template) => template.id === chosenId) ?? null, choose: setChosenId }
 }
 
-type BodyProps = { header: ReactNode; chosen: CatalogueTemplate; choose(id: string): void } & Pick<Props, 'onPick' | 'sampleOf' | 'thumbOf' | 'openPath'> & {
+type BodyProps = { header: ReactNode; chosen: CatalogueTemplate; choose(id: string): void } & Pick<Props, 'sampleOf' | 'thumbOf' | 'openPath'> & {
+  onPick(template: CatalogueTemplate): void
   view: ReturnType<typeof browseView>
 }
 
@@ -84,6 +86,30 @@ function PickerPending({ header, failed, onRetry }: Pick<Props, 'failed' | 'onRe
 
 const EMPTY: readonly CatalogueTemplate[] = []
 
+// Neither shape has a Dialog trigger and both unmount on close, so focus is looked after here.
+// vaul leaves it on the opener, which the open drawer marks aria-hidden: the drawer itself takes
+// it (not the search field, which would raise the phone's keyboard). The dialog focuses its first
+// control as usual. On close it goes back to the opener, unless something else has taken it.
+function usePickerFocus() {
+  const opener = useRef<HTMLElement | null>(null)
+  const remember = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
+  return {
+    opener,
+    onDialogOpen: remember,
+    onDrawerOpen(event: Event) {
+      remember()
+      event.preventDefault()
+      if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    },
+    onClose(event: Event) {
+      event.preventDefault()
+      if (document.activeElement === document.body && opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+    },
+  }
+}
+
 // The template picker (v3-b comp `.picker`): from 768 a centred 1040px dialog, sample on the left
 // and, on the right, search, category chips and the list (series as one row each, Owner
 // 2026-11-13); on phones a bottom drawer. One primary, "Pick ‹name›"; choosing it sets the
@@ -98,17 +124,19 @@ export function TemplatePicker({ openOn, openPath, catalogue, failed, onRetry, o
   const ready = catalogue !== null
   const view = useMemo(() => openOn && ready ? browseView(browse, templates, zh) : null, [openOn, ready, browse, templates, zh])
   const { template: chosen, choose } = useChosen(openOn, templates)
+  const focus = usePickerFocus()
   if (openOn === null || (ready && chosen === null)) return null
   const onOpenChange = (open: boolean) => (open ? undefined : onClose())
+  const pick = (template: CatalogueTemplate) => onPick(template, focus.opener.current)
   const body = (header: ReactNode) => view && chosen
-    ? <PickerBody header={header} chosen={chosen} choose={choose} view={view} onPick={onPick} sampleOf={sampleOf} thumbOf={thumbOf} openPath={openPath} />
+    ? <PickerBody header={header} chosen={chosen} choose={choose} view={view} onPick={pick} sampleOf={sampleOf} thumbOf={thumbOf} openPath={openPath} />
     : <PickerPending header={header} failed={failed} onRetry={onRetry} />
   if (desktop) {
     return (
       <DialogPrimitive.Root open onOpenChange={onOpenChange}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-90 bg-[var(--scrim)] backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="mk-picker shadow-sheet fixed top-1/2 left-1/2 z-100 w-[min(1040px,calc(100%-48px))] -translate-1/2 rounded-panel bg-popover outline-none">
+          <DialogPrimitive.Content onOpenAutoFocus={focus.onDialogOpen} onCloseAutoFocus={focus.onClose} className="mk-picker shadow-sheet fixed top-1/2 left-1/2 z-100 w-[min(1040px,calc(100%-48px))] -translate-1/2 rounded-panel bg-popover outline-none">
             {body(
               <>
                 <DialogPrimitive.Title className="mk-pk-title">{t('pickerTitle')}</DialogPrimitive.Title>
@@ -125,7 +153,7 @@ export function TemplatePicker({ openOn, openPath, catalogue, failed, onRetry, o
   }
   return (
     <Drawer open onOpenChange={onOpenChange}>
-      <DrawerContent className="mk-picker">
+      <DrawerContent className="mk-picker" onOpenAutoFocus={focus.onDrawerOpen} onCloseAutoFocus={focus.onClose}>
         <div className="mk-pk-scroll">
           {body(
             <>

@@ -3,6 +3,9 @@
 import { X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import { useMediaQuery } from '../../ui/use-media-query'
 
 import { hasChosenLocale, prefersChinese, rememberLocale } from '../locale-cookie'
 import { matchesPaths } from '../paths'
@@ -45,13 +48,15 @@ export function useLanguageHint(translatedPaths: readonly string[]) {
   }
 }
 
-// The bubble under the globe (DESIGN §6.9 item 4). Written in Chinese on the English page, since
+// The bubble under the globe (DESIGN §6.9 item 4); on phones a toast at the bottom of the screen,
+// where it covers no navigation (the row of pages sits right under the globe). Written in Chinese on the English page, since
 // it speaks to a Chinese reader; a polite status, so a screen reader hears it without the focus
 // moving. 「切换」 is a real link to the Chinese twin that stores the choice first.
 export function LanguageHintBubble({ href, onDismiss }: { href: string; onDismiss: () => void }) {
   const t = useTranslations('locale.hint')
-  return (
-    <div role="status" lang="zh-Hans" className="lh-bubble font-cjk-system">
+  const phone = useMediaQuery('(max-width: 767px)')
+  const bubble = (
+    <div role="status" lang="zh-Hans" className="lh-bubble font-cjk-system" data-toast={phone ? '' : undefined}>
       <span>{t('text')}</span>
       <a
         href={href}
@@ -69,4 +74,6 @@ export function LanguageHintBubble({ href, onDismiss }: { href: string; onDismis
       </button>
     </div>
   )
+  // Moved to <body>: the top bar's backdrop-filter would hold a fixed child inside the bar.
+  return phone ? createPortal(bubble, document.body) : bubble
 }
