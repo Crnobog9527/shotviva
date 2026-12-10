@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { deleteOwnJob } from '@/core/jobs'
 import { inputPreviewKeyFor } from '@/core/storage'
-import { createWorkShare, listWorkShares, readWorkShare, revokeWorkShare, sharedImageUrl, worksWithBefore } from '@/core/work-share'
+import { createWorkShare, listWorkShares, readWorkShare, revokeWorkShare, sharedDisplayUrl, sharedImageUrl, worksWithBefore } from '@/core/work-share'
 
 import { jpeg } from '../fakes/images'
 import { createMemoryStore } from '../fakes/memory-store'
@@ -273,12 +273,18 @@ describe('the images of a link', () => {
     await deleteOwnJob(service, { userId: owner, jobId: removed })
 
     expect(await worksWithBefore(r2.store, (await readWorkShare(service, id))!)).toEqual(new Set([kept]))
-    for (const [jobId, side] of [[outsider, 'after'], [removed, 'after'], [removed, 'before'], [noOriginal, 'before']] as const) {
-      await expect(sharedImageUrl(deps, { shareId: id, jobId, side })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    // The share page's display copies (the image CDN's path) answer exactly as the full files.
+    for (const serve of [sharedImageUrl, sharedDisplayUrl]) {
+      for (const [jobId, side] of [[outsider, 'after'], [removed, 'after'], [removed, 'before'], [noOriginal, 'before']] as const) {
+        await expect(serve(deps, { shareId: id, jobId, side })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      await expect(serve(deps, { shareId: id, jobId: noOriginal, side: 'after' })).resolves.toContain(noOriginal)
     }
-    await expect(sharedImageUrl(deps, { shareId: id, jobId: noOriginal, side: 'after' })).resolves.toContain(noOriginal)
+    expect(await r2.store.head(`outputs/${other}/${outsider}-share.webp`)).toBeNull()
 
     await revokeWorkShare(service, owner, id)
-    await expect(sharedImageUrl(deps, { shareId: id, jobId: kept, side: 'after' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    for (const serve of [sharedImageUrl, sharedDisplayUrl]) {
+      for (const side of ['after', 'before'] as const) await expect(serve(deps, { shareId: id, jobId: kept, side })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }
   })
 })

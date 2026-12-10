@@ -18,6 +18,11 @@ import type { CopyKind, UploadContentType, WorkMark } from './rules'
 //   outputs/{user_id}/{job_id}-protected-p1.jpg
 //                                     a free work's protected full copy, for links that must live
 //                                     longer than a download (the partner API's 7-day URL)
+//   outputs/{user_id}/{job_id}-share.webp | -share-p2c.webp | -share-p2s.webp
+//                                     the 768px WebP a share page shows (ARCHITECTURE §6.2
+//                                     「作品集分享」): cut from the copy the share link serves (the
+//                                     clean result, or a free work's protected copy), made on
+//                                     first use and kept and deleted with the work
 //   outputs/{user_id}/{job_id}-in-{n}.{ext}
 //                                     the job's own uploads (n from 1), copied at settle and
 //                                     kept with the result for Make again (§8.3, T40)
@@ -143,6 +148,17 @@ export function protectedCopyKeyFor(userId: string, jobId: string, mark: WorkMar
 // Both marks' protected copies, for deleting the work.
 export function protectedCopyKeysFor(userId: string, jobId: string): string[] {
   return MARKS.map((mark) => protectedCopyKeyFor(userId, jobId, mark))
+}
+
+// The share page's display copy of a work (core/storage/share-copy.ts): one per mark it may be
+// served with, so a free work's never collides with its clean copy once it is unlocked.
+export function shareCopyKeyFor(userId: string, jobId: string, mark: WorkMark | null): string {
+  return mark ? `outputs/${userId}/${jobId}-share-${MARK_TAG[mark]}.webp` : `outputs/${userId}/${jobId}-share.webp`
+}
+
+// Every display copy a work may have, for deleting the work.
+export function shareCopyKeysFor(userId: string, jobId: string): string[] {
+  return [null, ...MARKS].map((mark) => shareCopyKeyFor(userId, jobId, mark))
 }
 
 // The 2026-11-22 protected copy, never served again; deleted with the work.
