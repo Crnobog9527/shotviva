@@ -47,7 +47,7 @@ export const accessibilityPage = defineLegalPage({
             'Payment pages are run by Stripe and Waffo, and sign-in with Google is run by Google. We do not control how accessible those pages are.',
             'Images created with AI, including your own results, do not come with a written description of what they show.',
             'We have not yet tested the whole journey (upload a photo, choose a template, create, download and pay) with screen readers.',
-            'After you close some pop-up panels, keyboard focus may go back to the top of the page instead of where you were.',
+            'After you close some pop-up panels, for example on your account page, keyboard focus may go back to the top of the page instead of where you were.',
           ],
         },
         'If any of these stops you from doing something, contact us and we will try to help you another way.',

@@ -12,10 +12,13 @@ const STRIP_SIZES = '(min-width: 768px) 120px, 140px'
 // loads that template into the first-screen generator above (data-pick-template, as the template
 // cards do), which scrolls into view ready for a photo.
 export function HeroStrip({ strip }: { strip: HeroStripBlock }) {
+  // The phone row scrolls sideways. Its buttons make it reachable by keyboard; a row of plain
+  // figures has to take focus itself (WCAG 2.1.1).
+  const tabIndex = strip.items.some((item) => item.pick) ? undefined : 0
   return (
     <section className="mk-hero-strip" aria-label={strip.heading}>
       <h2 className="mk-hero-strip-h">{strip.heading}</h2>
-      <ul className="mk-hero-strip-list">
+      <ul className="mk-hero-strip-list" tabIndex={tabIndex}>
         {strip.items.map((item, index) => (
           // Two picks can share a template (one on its own, one leading a bundle).
           <li key={`${index}-${item.after.src}`}>

@@ -33,7 +33,7 @@ export function TemplatesSection({ chosen, max, failedId, onAdd, onSwap, onRemov
                   </span>
                 </span>
                 {onSwap ? (
-                  <button type="button" onClick={onSwap} aria-label={t('swapTemplate', { name: template.name })} className="press -mr-1 inline-flex min-h-11 flex-none items-center rounded-full px-2 text-caption font-semibold text-foreground hover:underline hover:underline-offset-3">
+                  <button type="button" aria-haspopup="dialog" onClick={onSwap} aria-label={t('swapTemplate', { name: template.name })} className="press -mr-1 inline-flex min-h-11 flex-none items-center rounded-full px-2 text-caption font-semibold text-foreground hover:underline hover:underline-offset-3">
                     {t('swap')}
                   </button>
                 ) : null}
@@ -48,7 +48,7 @@ export function TemplatesSection({ chosen, max, failedId, onAdd, onSwap, onRemov
         </ul>
       ) : null}
       {chosen.length < max ? (
-        <button type="button" onClick={onAdd} className="press flex min-h-14 w-full items-center justify-center gap-2 rounded-tile bg-wash-faint text-label font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--input)]">
+        <button type="button" aria-haspopup="dialog" onClick={onAdd} className="press flex min-h-14 w-full items-center justify-center gap-2 rounded-tile bg-wash-faint text-label font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--input)]">
           <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px] text-primary" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
             <path d="M12 5v14M5 12h14" />
           </svg>

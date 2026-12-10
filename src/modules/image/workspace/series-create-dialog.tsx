@@ -13,7 +13,7 @@ import { BatchLink, type CreateContext } from './create-dialog'
 import { SetCreateDialog, type SetFrame, type TemplateSet } from './set-create-dialog'
 import type { WorkspaceDraft } from './use-workspace-draft'
 
-type Props = CreateContext & { series: CatalogueSeries | null; onClose(): void }
+type Props = CreateContext & { series: CatalogueSeries | null; onClose(): void; returnFocus?(): HTMLElement | null }
 
 // 用上一期 reads any style of the series (§5.3「每周复用」).
 function WeeklyTools({ template, draft, set }: { template: CatalogueTemplate; draft: WorkspaceDraft; set: TemplateSet }) {
