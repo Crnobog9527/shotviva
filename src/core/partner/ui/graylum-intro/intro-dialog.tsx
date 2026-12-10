@@ -13,14 +13,15 @@ import { GRAYLUM_ICON, INTRO_SCENES } from './intro-shots'
 import { lightboxReducer } from './lightbox-state'
 import { ShotLightbox } from './shot-lightbox'
 
-type Props = { open: boolean; onOpenChange(open: boolean): void; connected: boolean; links: GraylumLinks; disconnect: () => Promise<void> }
+// onCloseAutoFocus: where focus goes when it closes (the card that opened it, WCAG 2.4.3).
+type Props = { open: boolean; onOpenChange(open: boolean): void; connected: boolean; links: GraylumLinks; disconnect: () => Promise<void>; onCloseAutoFocus?(event: Event): void }
 
 // Graylum's introduction, laid out like the Shotviva one inside Graylum: a head that stays put
 // (icon, name, close), the words and animations scrolling between, one link out in a foot that
 // stays put. A centred dialog from 640px; below that a sheet from the bottom edge. The
 // lightbox is mounted inside this dialog's content so it is the layer above it: Esc and a
 // press outside close the lightbox alone.
-export function IntroDialog({ open, onOpenChange, connected, links, disconnect }: Props) {
+export function IntroDialog({ open, onOpenChange, connected, links, disconnect, onCloseAutoFocus }: Props) {
   const t = useTranslations('partner.intro')
   const [viewing, dispatch] = useReducer(lightboxReducer(INTRO_SCENES.length), null)
   // The thumbnail that opened the lightbox: focus goes back to it when the lightbox closes.
@@ -34,6 +35,7 @@ export function IntroDialog({ open, onOpenChange, connected, links, disconnect }
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="scrim-motion fixed inset-0 z-90 bg-[var(--scrim)] backdrop-blur-[2px]" />
         <DialogPrimitive.Content
+          onCloseAutoFocus={onCloseAutoFocus}
           data-graylum-intro=""
           className="dialog-motion shadow-sheet fixed inset-x-0 bottom-0 z-100 flex max-h-[calc(100dvh-var(--sat)-12px)] flex-col rounded-t-sheet bg-popover outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[calc(100dvh-64px)] sm:w-[min(720px,calc(100%-64px))] sm:-translate-1/2 sm:rounded-panel"
         >

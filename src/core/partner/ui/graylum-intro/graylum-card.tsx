@@ -4,7 +4,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import dynamic from 'next/dynamic'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { cn } from '../../../ui/cn'
 import type { GraylumLinks } from './intro-links'
@@ -23,9 +23,18 @@ export function GraylumCard({ connected, links, disconnect }: Props) {
   const t = useTranslations('partner')
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
+  // The dialog mounts after its code loads, so Radix's own return found nothing to go back to and
+  // focus fell to <body> (WCAG 2.4.3): it goes back to this card.
+  const card = useRef<HTMLButtonElement>(null)
+  const returnFocus = (event: Event) => {
+    if (!card.current) return
+    event.preventDefault()
+    card.current.focus({ preventScroll: true })
+  }
   return (
     <>
       <button
+        ref={card}
         type="button"
         aria-haspopup="dialog"
         onClick={() => {
@@ -50,7 +59,7 @@ export function GraylumCard({ connected, links, disconnect }: Props) {
         </span>
         <ChevronRight aria-hidden strokeWidth={1.75} className="size-[18px] text-primary" />
       </button>
-      {mounted && <IntroDialog open={open} onOpenChange={setOpen} connected={connected} links={links} disconnect={disconnect} />}
+      {mounted && <IntroDialog open={open} onOpenChange={setOpen} connected={connected} links={links} disconnect={disconnect} onCloseAutoFocus={returnFocus} />}
     </>
   )
 }

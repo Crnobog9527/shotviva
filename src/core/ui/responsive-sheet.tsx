@@ -3,7 +3,7 @@
 import { XIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Dialog as DialogPrimitive } from "radix-ui"
-import type { ReactNode } from "react"
+import { useLayoutEffect, useRef, type ReactNode } from "react"
 
 import { cn } from "@/core/ui/cn"
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/core/ui/drawer"
@@ -33,8 +33,9 @@ type Props = {
 
 // shadcn's Responsive Dialog pattern (DESIGN §8.4): one component that is a bottom Drawer
 // below md and a centred Dialog from md up. Both return focus to the opener on close.
-export function ResponsiveSheet({ open, onOpenChange, title, description, children, wide = false, tall = false, aside, footer, locked, nested, onCloseAutoFocus }: Props) {
+export function ResponsiveSheet({ open, onOpenChange, title, description, children, wide = false, tall = false, aside, footer, locked, nested, onCloseAutoFocus: callerCloseFocus }: Props) {
   const desktop = useMediaQuery("(min-width: 768px)")
+  const onCloseAutoFocus = useReturnFocus(open, callerCloseFocus)
   const change = guardClose(onOpenChange, locked)
   const layers = nested ? { overlay: "z-110", content: "z-120" } : { overlay: "z-90", content: "z-100" }
   if (desktop) {
@@ -77,6 +78,30 @@ export function ResponsiveSheet({ open, onOpenChange, title, description, childr
       </DrawerContent>
     </Drawer>
   )
+}
+
+// These sheets open from state, not a Dialog trigger, and Radix's own return lost focus to <body>
+// in some (the paywall over the creation dialog, Account's sheets on desktop; WCAG 2.4.3). The
+// control that had focus as the sheet opened gets it back, when it is still on the page; a
+// caller's own onCloseAutoFocus that prevents the default decides instead. Opened with nothing
+// focused (an address like ?help=new on load), Radix's default stands.
+function useReturnFocus(open: boolean, callerCloseFocus: ((event: Event) => void) | undefined) {
+  const opener = useRef<HTMLElement | null>(null)
+  // Before Radix moves focus into the sheet (its FocusScope does that in a passive effect).
+  useLayoutEffect(() => {
+    if (!open) return
+    const active = document.activeElement
+    opener.current = active instanceof HTMLElement && active !== document.body ? active : null
+  }, [open])
+  return (event: Event) => {
+    callerCloseFocus?.(event)
+    if (event.defaultPrevented) return
+    const target = opener.current
+    opener.current = null
+    if (!target?.isConnected) return
+    event.preventDefault()
+    target.focus({ preventScroll: true })
+  }
 }
 
 // While locked, every way of closing (Escape, the scrim, the drag) is ignored.

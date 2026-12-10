@@ -17,6 +17,7 @@ import { MatrixEntry } from '../matrix/matrix-entry'
 import { BatchProgressView } from './batch-progress-view'
 import { FormAction } from './form-action'
 import { GeneratingView } from './generating-view'
+import { JobAnnouncer } from './job-announcer'
 import { FailureView, SuccessView } from './settled-views'
 import { useWorkspaceDraft, type DraftInput } from './use-workspace-draft'
 import { WorkspaceForm } from './workspace-form'
@@ -66,10 +67,15 @@ export function ImageWorkspace({ shareText, editable, shareLink, ...given }: Wor
     setWorkspaceJobs(template.id, [])
   }
 
+  // A batch reads its own progress out (BatchProgressView); one photo through JobAnnouncer, which
+  // stays mounted while the views below swap.
   if (jobIds.length > 1) return <BatchProgressView ids={jobIds} limit={concurrency.limit} onRetry={retry} onMakeMore={() => backToForm(true)} />
-  if (single && (single.status === 'queued' || single.status === 'running')) return <GeneratingView job={single} />
-  if (single) return <SingleJobView job={single} shareText={shareText} editable={editable} shareLink={shareLink} onRetry={() => retry(single.id)} onBack={backToForm} />
+  const announce = <JobAnnouncer job={single} />
+  if (single && (single.status === 'queued' || single.status === 'running')) return <>{announce}<GeneratingView job={single} /></>
+  if (single) return <>{announce}<SingleJobView job={single} shareText={shareText} editable={editable} shareLink={shareLink} onRetry={() => retry(single.id)} onBack={backToForm} /></>
   return (
+    <>
+    {announce}
     <div className="lg:grid lg:grid-cols-[minmax(380px,440px)_minmax(0,1fr)] lg:items-start lg:gap-x-12 lg:px-(--gutter)">
       <div ref={reveal} className="min-w-0 px-(--gutter) lg:px-0">
         <WorkspaceForm
@@ -101,6 +107,7 @@ export function ImageWorkspace({ shareText, editable, shareLink, ...given }: Wor
       </div>
       <WorkspaceStage template={template} photo={draft.photos.photos[0] ?? null} />
     </div>
+    </>
   )
 }
 

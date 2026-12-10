@@ -267,6 +267,76 @@ jobs:
           A11Y_BROWSER_CHANNEL: chrome
         run: pnpm a11y:check http://localhost:3000
 
+  # axe over the signed-in app at 1440 and 375 (scripts/a11y-app.ts): Create with the creation
+  # dialog, the paywall and the payment method sheet, Photos, Account and every sheet it opens,
+  # Help & feedback after an empty submit, and pricing. Its own build of this
+  # commit talks to the job's own local Supabase; a throwaway account signs in through the site's
+  # /auth/confirm email link, as `pnpm qa:login` does on the test site. The keys are the local
+  # stack's defaults from `supabase status`, never a secret, and the scan refuses any address that
+  # is not on this runner (scripts/a11y-local.ts). Nothing reaches Waffo, Stripe or an image
+  # provider. A part of "lint · typecheck · test · build" (scripts/ci/checks-verify.mjs).
+  a11y:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true'
+    name: accessibility (signed in)
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.code == 'true'
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - if: steps.changes.outputs.code == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm install --frozen-lockfile
+      # The DB shards' services, so the image cache is shared with them.
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/supabase-start
+        with:
+          exclude: studio,imgproxy,edge-runtime,analytics,vector,inbucket,functions,realtime,storage
+      - name: Point the build at the local stack
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SUPABASE_DB_URL=$DB_URL"
+          } >> "$GITHUB_ENV"
+      # Before the build: the catalogue the build prerenders must have the scan's templates.
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm a11y:seed
+      # Read only: main's build cache speeds this build up; this job never saves one.
+      - if: steps.changes.outputs.code == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .next/cache
+          key: next-cache-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-cache-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      # Its fetch cache keeps catalogue reads across builds; this build reads the seeded stack.
+      - if: steps.changes.outputs.code == 'true'
+        run: |
+          rm -rf .next/cache/fetch-cache
+          pnpm build
+      - name: Accessibility, signed in (axe)
+        if: steps.changes.outputs.code == 'true'
+        env:
+          A11Y_BROWSER_CHANNEL: chrome
+        run: |
+          pnpm start > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/robots.txt && break; sleep 1; done
+          pnpm a11y:check http://localhost:3000 --signed-in || { tail -50 /tmp/next-start.log; exit 1; }
+
   # The required "lint · typecheck · test · build". Runs even when a part failed or the run was
   # cancelled, so it is never skipped (a skipped required check would count as passed). Its
   # outputs are the build's, for Lighthouse's decision in the gate.
@@ -274,7 +344,7 @@ jobs:
     name: ${{ needs.edit.outputs.body_only == 'true' && 'Ignored PR body edit (code)' || 'lint · typecheck · test · build' }}
     # This existing join samples metadata after all the parallel work. A late superseded run
     # gets its own name instead of replacing the required CI gate for a newer PR title or base.
-    needs: [edit, lint, typecheck, unit, build, db, lighthouse-base, lighthouse, stale, append, expand]
+    needs: [edit, lint, typecheck, unit, build, a11y, db, lighthouse-base, lighthouse, stale, append, expand]
     permissions:
       contents: read
       pull-requests: read

@@ -31,6 +31,8 @@ export const accessibilityPage = defineLegalPage({
         {
           list: [
             'Checking pages with automated accessibility tools and fixing the problems they find.',
+            'Running those checks on signed-in pages too (creating, your account, your creations and buying credits) at desktop and phone sizes, and walking the create and buy steps with a keyboard.',
+            'Announcing upload errors and the progress of a creation to screen readers.',
             'Making the site usable with a keyboard, with a visible focus outline and a link that skips to the main content.',
             'Giving images on our pages a text alternative.',
             'Turning off decorative animation when your device asks for reduced motion.',
@@ -47,7 +49,7 @@ export const accessibilityPage = defineLegalPage({
             'Payment pages are run by Stripe and Waffo, and sign-in with Google is run by Google. We do not control how accessible those pages are.',
             'Images created with AI, including your own results, do not come with a written description of what they show.',
             'We have not yet tested the whole journey (upload a photo, choose a template, create, download and pay) with screen readers.',
-            'After you close some pop-up panels, for example on your account page, keyboard focus may go back to the top of the page instead of where you were.',
+            'The wishlist is not yet part of our automated checks.',
           ],
         },
         'If any of these stops you from doing something, contact us and we will try to help you another way.',

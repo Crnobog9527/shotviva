@@ -37,6 +37,7 @@
     "seo:weekly": "tsx scripts/seo-weekly.ts",
     "check:app-shell": "tsx scripts/app-shell-check.ts",
     "a11y:check": "tsx scripts/a11y-check.ts",
+    "a11y:seed": "tsx scripts/a11y-seed.ts",
     "seo:ssr": "tsx --require ./scripts/ci/ignore-css.cjs scripts/ssr-seo-audit.ts",
     "js:budget": "tsx scripts/js-budget.ts",
     "html:budget": "tsx scripts/html-budget.ts",

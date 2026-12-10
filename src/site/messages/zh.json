@@ -1594,6 +1594,7 @@
       "new": {
         "typeLabel": "问题类型",
         "bodyLabel": "内容",
+        "required": "（必填）",
         "placeholder": "说说发生了什么，或者你希望我们做什么。",
         "counter": "{count}/{max}",
         "paymentLabel": "哪一笔付款？",
@@ -1608,6 +1609,8 @@
         "submit": "发送",
         "submitting": "发送中…",
         "errors": {
+          "typeMissing": "请选择问题类型。",
+          "bodyMissing": "请填写内容。",
           "RATE_LIMITED": "24 小时内你已经提交了 5 个工单，请稍后再试。",
           "INVALID_INPUT": "请选择类型，并写下不超过 2,000 字的内容。申请退款需要选择对应的付款记录。",
           "NOT_FOUND": "你的账号中没有这笔付款或这张作品。",

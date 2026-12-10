@@ -39,7 +39,9 @@ function Contents({ sections, title }: { sections: LegalPage['sections']; title:
 
 function SectionView({ section }: { section: LegalSection }) {
   return (
-    <section id={section.id} aria-labelledby={`${section.id}-heading`} className={section.plain ? undefined : 'n'}>
+    // tabIndex -1: following a contents link moves focus to the section, so a screen reader and the
+    // next Tab carry on from there rather than from the top (no script needed).
+    <section id={section.id} tabIndex={-1} aria-labelledby={`${section.id}-heading`} className={section.plain ? undefined : 'n'}>
       <h2 id={`${section.id}-heading`}>{section.heading}</h2>
       {section.blocks.map((block, i) => (
         <LegalBlockView key={i} block={block} />
