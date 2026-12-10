@@ -32,6 +32,19 @@ function json(value: unknown): unknown {
   try { return JSON.parse(value) } catch { return null }
 }
 
+function object(value: unknown): Record<string, unknown> {
+  const parsed = json(value)
+  return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+}
+
+// The id we sent with the call. Ark logs it in `extra.headers`, `extra` being a JSON string (real
+// record read 2026-12-10); the documented top-level field is taken when that header is absent.
+function clientIdOf(log: Record<string, unknown>): unknown {
+  const headers = Object.entries(object(object(log.extra).headers))
+  const header = headers.find(([name]) => name.toLowerCase() === 'x-client-request-id')
+  return header ? header[1] : log['X-Client-Request-Id']
+}
+
 // `extra.status.status_code` may arrive flat (a dotted key) or as nested JSON.
 function statusOf(log: Record<string, unknown>) {
   const extra = json(log.extra) as { status?: { status_code?: unknown; code?: unknown } } | null
@@ -43,11 +56,11 @@ function statusOf(log: Record<string, unknown>) {
   }
 }
 
-// Only records whose own X-Client-Request-Id is exactly the id asked for: the full-text query
+// Only records whose own client request id is exactly the id asked for: the full-text query
 // may also match other text.
 export function arkLogRecords(body: unknown, clientId: string): ArkLogRecord[] {
   return answer.parse(body).Logs
-    .filter((log) => log['X-Client-Request-Id'] === clientId)
+    .filter((log) => clientIdOf(log) === clientId)
     .map((log) => ({
       clientId,
       endpointId: text(log.endpoint_id),
