@@ -7,11 +7,17 @@ import { TICKET_TYPES, type TicketType } from '../rules'
 
 // One plain list, every type styled alike: a refund request is not singled out by colour, icon
 // or position beyond following billing (ARCHITECTURE §10 「站内工单」).
-export function TypePicker({ value, onChange }: { value: TicketType | null; onChange(type: TicketType): void }) {
+// error: the message shown under the list after a send without a type, tied to the group (WCAG 3.3.1).
+type Props = { value: TicketType | null; onChange(type: TicketType): void; error?: string | null }
+
+export function TypePicker({ value, onChange, error = null }: Props) {
   const t = useTranslations('app.support')
   return (
-    <fieldset className="grid gap-2">
-      <legend className="pb-2 text-headline font-semibold">{t('new.typeLabel')}</legend>
+    // A radiogroup so the requirement is announced on the group, not on each option (WCAG 3.3.2).
+    <fieldset role="radiogroup" aria-required="true" aria-invalid={error ? true : undefined} aria-describedby={error ? 'ticket-type-error' : undefined} className="grid gap-2">
+      <legend className="pb-2 text-headline font-semibold">
+        {t('new.typeLabel')} <span className="text-body font-normal text-muted-foreground">{t('new.required')}</span>
+      </legend>
       <div className="hairline-lit grid overflow-hidden rounded-panel bg-card">
         {TICKET_TYPES.map((type) => (
           <label
@@ -25,7 +31,6 @@ export function TypePicker({ value, onChange }: { value: TicketType | null; onCh
               type="radio"
               name="type"
               value={type}
-              required
               checked={value === type}
               onChange={() => onChange(type)}
               className="size-5 accent-[var(--primary)]"
@@ -34,6 +39,11 @@ export function TypePicker({ value, onChange }: { value: TicketType | null; onCh
           </label>
         ))}
       </div>
+      {error && (
+        <p id="ticket-type-error" className="text-caption leading-[1.4] text-destructive">
+          {error}
+        </p>
+      )}
     </fieldset>
   )
 }

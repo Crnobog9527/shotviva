@@ -45,6 +45,8 @@
   .mk-legal-text { margin-top: 32px; max-width: 68ch; font-size: 17px; line-height: 1.65; counter-reset: mk-sec; }
   .mk-legal-intro { color: var(--bone-dim); }
   .mk-legal-text section { margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--hairline); scroll-margin-top: 80px; }
+  /* Sections take focus from the contents links (tabindex -1) only so a screen reader carries on there; no outline round the whole section. */
+  .mk-legal-text section:focus { outline: none; }
   .mk-legal-text section.n { counter-increment: mk-sec; }
   .mk-legal-text h2 { display: flex; align-items: baseline; gap: 14px; font: 400 28px/1.15 var(--font-display); letter-spacing: -0.02em; }
   .mk-legal-text section.n h2::before { content: counter(mk-sec); flex: none; min-width: 20px; font: 400 14px/1 var(--font-mono); color: var(--muted-foreground); }

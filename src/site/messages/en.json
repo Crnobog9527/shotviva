@@ -1594,6 +1594,7 @@
       "new": {
         "typeLabel": "What is it about?",
         "bodyLabel": "Message",
+        "required": "(required)",
         "placeholder": "Tell us what happened, or what you'd like to see.",
         "counter": "{count}/{max}",
         "paymentLabel": "Which payment?",
@@ -1608,6 +1609,8 @@
         "submit": "Send",
         "submitting": "Sending…",
         "errors": {
+          "typeMissing": "Choose what it is about.",
+          "bodyMissing": "Write a message.",
           "RATE_LIMITED": "You've sent 5 tickets in the last 24 hours. Please try again later.",
           "INVALID_INPUT": "Choose a type and write a message of up to 2,000 characters. A refund request needs a payment.",
           "NOT_FOUND": "That payment or work isn't on your account.",

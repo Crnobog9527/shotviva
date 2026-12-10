@@ -62,7 +62,8 @@ export function PostForm({ photoTile, uploadRules }: Props) {
         <DescriptionField value={description} onChange={setDescription} />
       </div>
       <ActionBar className="md:mx-auto md:max-w-[560px] md:px-0">
-        {post.error && <ActionNotice>{t(`errors.${post.error}`)}</ActionNotice>}
+        {/* Read out when it appears (WCAG 4.1.3), as the creation form's errors are. */}
+        {post.error && <ActionNotice><span role="alert">{t(`errors.${post.error}`)}</span></ActionNotice>}
         <button type="button" disabled={!ready || post.sending} onClick={() => post.send(description.trim(), uploadedKeys(slots))}
           className={buttonVariants({ variant: 'cta', size: 'cta', className: ready ? undefined : 'opacity-50' })}>
           {t(post.sending ? 'submitting' : 'submit')}
