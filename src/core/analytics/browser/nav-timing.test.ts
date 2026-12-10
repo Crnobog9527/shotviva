@@ -193,4 +193,17 @@ describe('startNavTiming: back / forward and redirects', () => {
     expect(reports).toEqual([])
     expect(state.tick).toBeNull()
   })
+
+  it('passes on where a move landed when the tab goes to the background', () => {
+    const { env, state, advance } = fakeEnv('/zh')
+    const reports: NavTimingReport[] = []
+    const landed: string[] = []
+    startNavTiming('/zh/pricing', 'push', (r) => reports.push(r), env, { landed: (p) => landed.push(p) })
+    state.path = '/zh/pricing'
+    state.hidden = true
+    advance(100)
+    expect(reports).toEqual([])
+    expect(landed).toEqual(['/zh/pricing'])
+    expect(state.tick).toBeNull()
+  })
 })

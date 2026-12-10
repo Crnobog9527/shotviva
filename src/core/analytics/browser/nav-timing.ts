@@ -129,7 +129,7 @@ export function startNavTiming(href: string, navigationType: string, report: (ti
   })
   const tick = () => {
     const now = env.now()
-    if (env.hidden()) return stop()
+    if (env.hidden()) return stopHidden()
     if (committedAt === null && env.pathname() !== from) {
       committedAt = now
       started.landed?.(env.pathname())
@@ -140,6 +140,11 @@ export function startNavTiming(href: string, navigationType: string, report: (ti
     if (committedAt !== null && now - lastChange >= QUIET_MS) finish((lastChange > start ? lastChange : committedAt) - start, false)
   }
   const stopTicking = env.every(CHECK_EVERY_MS, tick)
+  // Not timed any more, but where it has landed so far is still the next move's `from`.
+  function stopHidden() {
+    if (env.pathname() !== from) started.landed?.(env.pathname())
+    stop()
+  }
   function stop() {
     stopObserving()
     stopTicking()

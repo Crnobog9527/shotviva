@@ -10,6 +10,7 @@ import type { BrowserEventName, EventProps } from '../events'
 import { sentryOptions } from '../sentry-options'
 import { clearPosthogStorage, syncPosthog } from './consent-sync'
 import { posthogConfig } from './posthog-config'
+import { pageLeft } from './nav-from'
 import { clearPvuvStorage, isPvuvExcluded, loadPvuv, pvuvEvent, pvuvIdentify, pvuvLoaded } from './pvuv'
 import { afterLoad, loadedSdks, loadSdks, withSdks } from './sdk'
 
@@ -216,10 +217,11 @@ export function onRouterTransitionStart(href: string, navigationType: string): v
   // the page it leaves are read now; the module itself is fetched after the page's load (above),
   // so it is not in any page's first-load JavaScript.
   if (pvuvOn()) {
-    // For back / forward the address has already changed: the page left is the last one landed on.
+    const left = pageLeft(navigationType, window.location.pathname, landedPath)
+    landedPath = left.remember
     const start = {
       at: performance.now(),
-      from: landedPath ?? window.location.pathname,
+      from: left.from,
       late: !navTimingReady,
       landed: (pathname: string) => void (landedPath = pathname),
     }
