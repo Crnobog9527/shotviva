@@ -139,8 +139,8 @@
     display: none;
   }
 
-  /* The home panel's primary is where the toast would be (modules/image use-low-cta). */
-  html[data-cta-low]:has(.mk-mnav) .lh-bubble,
+  /* A page's primary is where the toast would be (language-hint-bubble.tsx). */
+  html:has(.mk-mnav) .lh-bubble[data-low],
   html:has(.mk-mnav):has(:is(textarea, input:not([type='checkbox'], [type='radio'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='range'])):focus) .lh-bubble {
     visibility: hidden;
   }

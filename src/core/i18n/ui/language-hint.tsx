@@ -1,15 +1,11 @@
 'use client'
 
-import { X } from 'lucide-react'
-import { useLocale, useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
-
-import { useConsentAsking } from '../../analytics/consent-ui/use-consent'
+import { useLocale } from 'next-intl'
+import { lazy, Suspense, useEffect, useState } from 'react'
 
 import { hasChosenLocale, prefersChinese, rememberLocale } from '../locale-cookie'
 import { matchesPaths } from '../paths'
 import { usePathname } from '../navigation'
-import { keepQuery } from './keep-query'
 import './language-hint.css'
 
 export type HintInput = {
@@ -47,31 +43,14 @@ export function useLanguageHint(translatedPaths: readonly string[]) {
   }
 }
 
-// The bubble under the globe (DESIGN §6.9 item 4); on a phone page with the row of pages right
-// under the globe it is a toast at the bottom of the screen (language-hint.css), held back while
-// the cookie bar, which sits there, is asking. Written in Chinese on the English page, since
-// it speaks to a Chinese reader; a polite status, so a screen reader hears it without the focus
-// moving. 「切换」 is a real link to the Chinese twin that stores the choice first.
-export function LanguageHintBubble({ href, onDismiss }: { href: string; onDismiss: () => void }) {
-  const t = useTranslations('locale.hint')
-  const asking = useConsentAsking()
+// The bubble itself (language-hint-bubble.tsx), loaded on demand: most visitors never see it, and
+// no page's first-load JS carries it.
+const Bubble = lazy(() => import('./language-hint-bubble'))
+
+export function LanguageHintBubble(props: { href: string; onDismiss: () => void }) {
   return (
-    <div role="status" lang="zh-Hans" className="lh-bubble font-cjk-system" data-held={asking ? '' : undefined}>
-      <span>{t('text')}</span>
-      <a
-        href={href}
-        hrefLang="zh-Hans"
-        className="lh-switch"
-        onClick={(event) => {
-          rememberLocale('zh')
-          keepQuery(event.currentTarget)
-        }}
-      >
-        {t('switch')}
-      </a>
-      <button type="button" aria-label={t('dismiss')} title={t('dismiss')} className="lh-close" onClick={onDismiss}>
-        <X aria-hidden className="size-4" strokeWidth={2.2} />
-      </button>
-    </div>
+    <Suspense fallback={null}>
+      <Bubble {...props} />
+    </Suspense>
   )
 }

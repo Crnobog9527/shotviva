@@ -3,10 +3,12 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LanguageHintBubble, shouldHint, type HintInput } from './language-hint'
+import { shouldHint, type HintInput } from './language-hint'
+import LanguageHintBubble from './language-hint-bubble'
 
-const consent = vi.hoisted(() => ({ asking: false }))
-vi.mock('../../analytics/consent-ui/use-consent', () => ({ useConsentAsking: () => consent.asking }))
+const consent = vi.hoisted(() => ({ mode: 'hidden' }))
+vi.mock('../../analytics/consent-ui/use-consent', () => ({ useConsent: () => consent }))
+vi.mock('../../public-env', () => ({ publicEnv: { NEXT_PUBLIC_PVUV_SITE: 'site' } }))
 vi.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }))
 vi.mock('../navigation', () => ({ usePathname: () => '/' }))
 
@@ -38,9 +40,9 @@ describe('hint on a phone', () => {
   const markup = () => renderToStaticMarkup(createElement(LanguageHintBubble, { href: '/zh', onDismiss: () => {} }))
 
   it('is marked held while the cookie bar is asking', () => {
-    consent.asking = false
+    consent.mode = 'hidden'
     expect(markup()).not.toContain('data-held')
-    consent.asking = true
+    consent.mode = 'ask'
     expect(markup()).toContain('data-held')
   })
 

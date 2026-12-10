@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { forwardRef, useId, useRef } from 'react'
+import { forwardRef, useId } from 'react'
 
 import type { CatalogueTemplate } from '../catalogue/catalogue-template'
 import { HomeCtaButton } from './home-cta-button'
@@ -11,7 +11,6 @@ import { PanelStage } from './panel-stage'
 import { MobileSizeMenu, SizeMenu } from './size-menu'
 import type { StageCover } from './use-stage-cover'
 import type { HomeGeneratorState } from './use-home-generator'
-import { useLowCta } from './use-low-cta'
 
 // What the server measured for the template the page opens on (core/templates/cover-ratio.ts).
 export type InitialCovers = { templateId: string; after: StageCover | null; beforeRatio: number | null } | null
@@ -76,8 +75,6 @@ export const HomePanel = forwardRef<HTMLElement, Props>(function HomePanel({ sta
   // "Real phone photo" (Owner 2026-11-21).
   const inset = insetOf(state, initialCovers, { mine: t('yourPhoto'), example: tags('phoneShort') })
   const templateId = template?.id ?? null
-  const ctaBlock = useRef<HTMLDivElement>(null)
-  useLowCta(ctaBlock)
   return (
     // A template without a photo (photoInput 'none') has no upload card: its column closes up.
     <section className={template?.photoInput === 'none' ? 'mk-panel mk-panel-noup' : 'mk-panel'} id="gen" aria-label={t('label')} ref={ref}>
@@ -100,7 +97,7 @@ export const HomePanel = forwardRef<HTMLElement, Props>(function HomePanel({ sta
         </div>
         <PanelNote state={state} />
       </div>
-      <div className="mk-panel-cta" ref={ctaBlock}>
+      <div className="mk-panel-cta">
         <HomeCtaButton cta={state.cta} templateId={templateId} onPhotoPicked={onPhotoPicked} onSignUp={onSignUp} onGenerate={state.generate} />
         {state.poolDialog}
         <PanelFormats state={state} />
