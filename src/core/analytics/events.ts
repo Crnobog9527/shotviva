@@ -7,6 +7,7 @@ import { INQUIRY_USES, MONTHLY_VOLUMES } from '../inquiries/summary-choices'
 import { EDIT_SCOPES } from '../templates/edit-params'
 import { IMAGE_SLOTS_MAX } from '../templates/image-slots'
 import { UPLOAD_SIZE_BUCKETS } from './event-values'
+import { NAV_TIMING_BUCKETS, NAV_TYPES, MAX_MS as NAV_MAX_MS } from './browser/nav-timing'
 import { findPii } from './pii'
 import { resolutionSchema } from '@/core/templates/db-resolution'
 
@@ -17,6 +18,8 @@ import { resolutionSchema } from '@/core/templates/db-resolution'
 // Template ids, categories and error codes are all lowercase/uppercase slugs in the database.
 const slug = z.string().regex(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/).max(64)
 const errorCode = z.string().regex(/^[A-Z][A-Z0-9_]*$/).max(64)
+// A page's route pattern without its language prefix: /pricing, /s/w/[id] (nav_timing).
+const navRoute = z.string().regex(/^\/(?:(?:[a-z]+(?:-[a-z]+)*|\[id\])(?:\/(?:[a-z]+(?:-[a-z]+)*|\[id\]))*)?$/).max(160)
 // A template toggle's key (templates.fields.toggles, T89).
 const toggleKey = z.string().regex(/^[a-z][a-z0-9_]*$/).max(64)
 
@@ -123,6 +126,16 @@ export const eventSchemas = {
   gallery_work_view: z.strictObject({ template_id: slug, category: slug }),
   gallery_reuse: z.strictObject({ template_id: slug, surface: z.enum(GALLERY_REUSE_SURFACES) }),
   work_report: z.strictObject({ reason: z.enum(WORK_REPORT_REASONS) }),
+  // A move between pages inside the site (cn-nav-speed plan G, Owner 2026-12-10): click to the new
+  // page settled. Routes are patterns with ids as [id] (browser/nav-timing.ts routePattern).
+  nav_timing: z.strictObject({
+    route: navRoute,
+    from_route: navRoute,
+    nav_type: z.enum(NAV_TYPES),
+    ms: z.int().min(0).max(NAV_MAX_MS),
+    bucket: z.enum(NAV_TIMING_BUCKETS),
+    timed_out: z.boolean(),
+  }),
   // The pricing page's "For business" Contact us (DESIGN §6.9 item 8, T37).
   contact_sales_click: z.strictObject({ page: z.enum(CONTACT_SALES_PAGES) }),
   // T86: the business inquiry form was stored. The volume band and uses only, never a contact.
@@ -223,6 +236,7 @@ export const BROWSER_EVENTS = [
   'template_share_generate',
   'template_collection_open',
   'template_collection_signup_start',
+  'nav_timing',
 ] as const
 export type ServerEventName = (typeof SERVER_EVENTS)[number]
 export type BrowserEventName = (typeof BROWSER_EVENTS)[number]

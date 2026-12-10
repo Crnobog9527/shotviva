@@ -38,6 +38,7 @@ const valid: { [E in EventName]: unknown } = {
   generate,
   generate_refused: { reason: 'identity_swap', source: 'partner' },
   paywall_view: { trigger: 'insufficient_credits' },
+  nav_timing: { route: '/s/w/[id]', from_route: '/', nav_type: 'push', ms: 1730, bucket: '1000_2000', timed_out: false },
   wechat_guide_view: { product_id: 'pack_s' },
   gallery_view: { page: 2 },
   catalogue_see_all: { category: 'food-drink' },
@@ -81,6 +82,7 @@ const EVENT_NAMES = [
       'generate_refused',
       'invite_reward',
       'invite_share',
+      'nav_timing',
       'paywall_select',
       'paywall_view',
       'purchase',
@@ -186,6 +188,19 @@ describe('app_update_prompt (T90)', () => {
     expect(validateEvent('app_update_prompt', { action: 'refreshed', reason: 'error' }).ok).toBe(true)
     expect(validateEvent('app_update_prompt', { action: 'clicked', reason: 'version' }).ok).toBe(false)
     expect(validateEvent('app_update_prompt', { action: 'shown', reason: 'version', version: 'dpl_1' }).ok).toBe(false)
+  })
+})
+
+describe('nav_timing (cn-nav-speed plan G)', () => {
+  it('takes route patterns only, never a raw path with an id or a query', () => {
+    const base = { from_route: '/', nav_type: 'push', ms: 400, bucket: '300_600', timed_out: false }
+    for (const route of ['/', '/pricing', '/s/t/[id]', '/blog/how-to-photograph-food', '/partners/apply']) {
+      expect(validateEvent('nav_timing', { ...base, route }).ok).toBe(true)
+    }
+    for (const route of ['/s/t/abcdef123456', '/zh/pricing?x=1', 'pricing', '/s/w/3f2a9b', '/a_b', '/A']) {
+      expect(validateEvent('nav_timing', { ...base, route }).ok).toBe(false)
+    }
+    expect(validateEvent('nav_timing', { ...base, route: '/', ms: 15_001 }).ok).toBe(false)
   })
 })
 
