@@ -8,8 +8,18 @@ vi.mock('server-only', () => ({}))
 vi.mock('@/core/env', () => ({ serverEnv: () => env.value }))
 vi.mock('@/core/site-url', () => ({ appOrigin: 'https://site.test' }))
 vi.mock('@/core/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }))
+const shares = vi.hoisted(() => ({ paths: [] as string[], fail: false }))
+vi.mock('@/core/auth', () => ({ createAdminSupabase: () => ({}) }))
+vi.mock('./share-warm', () => ({
+  recentSharePaths: async () => {
+    if (shares.fail) throw new Error('db down')
+    return shares.paths
+  },
+}))
 
-import { ASIA_WARM_PATHS, warmAsiaRoute, warmPages } from './asia-warm'
+import { logger } from '@/core/logger'
+
+import { ASIA_WARM_PATHS, asiaWarmTargets, warmAsiaRoute, warmPages } from './asia-warm'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const req = (token: string) => new Request('https://site.test/api/cron/warm-asia/hkg1', { headers: { authorization: token } })
@@ -18,6 +28,8 @@ const page = (cache: string, edge = 'hkg1', status = 200) =>
 
 beforeEach(() => {
   env.value = { CRON_SECRET: 'local-cron-fixture', VERCEL_ENV: 'production' }
+  shares.paths = []
+  shares.fail = false
   vi.restoreAllMocks()
 })
 
@@ -37,9 +49,40 @@ describe('warmPages', () => {
       expect(init.redirect).toBe('manual')
     }
     expect(results).toEqual([
-      { path: '/zh', status: 200, cache: 'PRERENDER', age: '12', edge: 'hkg1', ms: expect.any(Number) },
-      { path: '/pricing', status: 200, cache: 'PRERENDER', age: '12', edge: 'hkg1', ms: expect.any(Number) },
+      { path: '/zh', rsc: false, status: 200, cache: 'PRERENDER', age: '12', edge: 'hkg1', ms: expect.any(Number) },
+      { path: '/pricing', rsc: false, status: 200, cache: 'PRERENDER', age: '12', edge: 'hkg1', ms: expect.any(Number) },
     ])
+  })
+
+})
+
+describe('warmPages: payloads and share links', () => {
+  it('asks for a page\'s RSC payload the way a click inside the site does, still without a cookie', async () => {
+    const fetcher = vi.fn(async () => page('HIT'))
+    const results = await warmPages('https://site.test', [{ path: '/zh/pricing', rsc: true }, { path: '/', rsc: true }], fetcher)
+    const calls = fetcher.mock.calls as unknown as [string, RequestInit][]
+    expect(calls.map(([url]) => url)).toEqual(['https://site.test/zh/pricing?_rsc=asiawarm', 'https://site.test/?_rsc=asiawarm'])
+    for (const [, init] of calls) {
+      const headers = new Headers(init.headers)
+      expect(headers.get('rsc')).toBe('1')
+      expect(headers.has('cookie')).toBe(false)
+      expect(headers.has('next-router-prefetch')).toBe(false)
+    }
+    expect(results.map((result) => [result.path, result.rsc, result.cache])).toEqual([
+      ['/zh/pricing', true, 'HIT'],
+      ['/', true, 'HIT'],
+    ])
+  })
+
+  it('never reports a share link\'s id', async () => {
+    const fetcher = vi.fn(async () => page('MISS'))
+    const results = await warmPages('https://site.test', [{ path: '/zh/s/w/0123456789abcdef0123456789abcdef', secret: true }, { path: '/s/t/abcdef123456', secret: true }], fetcher)
+    expect((fetcher.mock.calls as unknown as [string][]).map(([url]) => url)).toEqual([
+      'https://site.test/zh/s/w/0123456789abcdef0123456789abcdef',
+      'https://site.test/s/t/abcdef123456',
+    ])
+    expect(results.map((result) => result.path)).toEqual(['/zh/s/w/…', '/s/t/…'])
+    expect(JSON.stringify(results)).not.toMatch(/0123456789abcdef|abcdef123456/)
   })
 
   it('keeps going past a page that fails', async () => {
@@ -69,9 +112,10 @@ describe('warmPages', () => {
   })
 
   it('stays inside the routes\' maxDuration in the worst case', () => {
-    const source = readFileSync(ROOT + 'src/core/cdn/asia-warm.ts', 'utf8')
-    const timeout = Number(source.match(/TIMEOUT_MS = ([\d_]+)/)![1].replace(/_/g, ''))
-    const budget = Number(source.match(/BUDGET_MS = ([\d_]+)/)![1].replace(/_/g, ''))
+    const read = (file: string, name: string) =>
+      Number(readFileSync(ROOT + `src/core/cdn/${file}`, 'utf8').match(new RegExp(`${name} = ([\\d_]+)`))![1].replace(/_/g, ''))
+    const timeout = read('warm-request.ts', 'TIMEOUT_MS')
+    const budget = read('asia-warm.ts', 'BUDGET_MS')
     const maxDuration = Number(readFileSync(ROOT + 'src/app/api/cron/warm-asia/hkg1/route.ts', 'utf8').match(/maxDuration = (\d+)/)![1])
     expect(budget + timeout).toBeLessThan(maxDuration * 1000)
   })
@@ -92,12 +136,24 @@ describe('warmAsiaRoute', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('warms every page on the site\'s own origin and says which edge answered', async () => {
+  it('warms every page and its payload, then the recent share pages, on the site\'s own origin', async () => {
+    shares.paths = ['/s/t/abcdef123456', '/zh/s/t/abcdef123456']
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => page('PRERENDER'))
     const body = await (await warmAsiaRoute(req('Bearer local-cron-fixture'), 'hkg1')).json()
-    expect(spy).toHaveBeenCalledTimes(ASIA_WARM_PATHS.length)
+    const total = ASIA_WARM_PATHS.length * 2 + 2
+    expect(spy).toHaveBeenCalledTimes(total)
     for (const [url] of spy.mock.calls) expect(String(url).startsWith('https://site.test/')).toBe(true)
-    expect(body).toMatchObject({ region: 'hkg1', edges: ['hkg1'], hit: 0, filled: ASIA_WARM_PATHS.length, failed: 0 })
+    expect(body).toMatchObject({ region: 'hkg1', shares: 2, edges: ['hkg1'], hit: 0, filled: total, failed: 0 })
+    expect(JSON.stringify(body)).not.toContain('abcdef123456')
+  })
+
+  it('still warms the public pages when the share lists cannot be read', async () => {
+    shares.fail = true
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => page('HIT'))
+    const body = await (await warmAsiaRoute(req('Bearer local-cron-fixture'), 'hkg1')).json()
+    expect(spy).toHaveBeenCalledTimes(ASIA_WARM_PATHS.length * 2)
+    expect(body).toMatchObject({ shares: 0, failed: 0 })
+    expect(logger.warn).toHaveBeenCalledWith('cdn.asia_warm_shares_failed', expect.anything())
   })
 })
 
@@ -109,7 +165,16 @@ describe('the warm list and its wiring', () => {
   })
 
   it('lists only public pages (no API, app or admin address)', () => {
-    for (const path of ASIA_WARM_PATHS) expect(path).not.toMatch(/^\/(zh\/)?(api|admin|account|generate|photos|checkout|partners|wishlist)\b/)
+    for (const path of ASIA_WARM_PATHS) expect(path).not.toMatch(/^\/(zh\/)?(api|admin|account|generate|photos|checkout|partners\/|wishlist)\b/)
+  })
+
+  it('puts documents first, payloads next and share pages last, so the time budget cuts the least useful', () => {
+    const targets = asiaWarmTargets(['/s/w/x'])
+    const n = ASIA_WARM_PATHS.length
+    expect(targets.slice(0, n).every((target) => !target.rsc && !target.secret)).toBe(true)
+    expect(targets.slice(n, 2 * n).every((target) => target.rsc)).toBe(true)
+    expect(targets.slice(2 * n)).toEqual([{ path: '/s/w/x', secret: true }])
+    expect(ASIA_WARM_PATHS).toContain('/zh/partners')
   })
 
   it('runs each route in its own Asian region on a cron', () => {
