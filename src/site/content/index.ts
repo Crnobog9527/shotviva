@@ -37,6 +37,7 @@ export function isLinkEnabled(href: string): boolean {
 }
 export { acceptableUsePage, footerLinks, legalPages, privacyPage, refundPolicyPage, termsPage, withWechatPay } from './legal'
 export {
+  accessibilityPageIn,
   contentPagesIn,
   findContentPageIn,
   freeImagesIn,

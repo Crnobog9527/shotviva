@@ -34,14 +34,19 @@ export function HeroStrip({ strip }: { strip: HeroStripBlock }) {
 
 function PickPair({ item, pick }: { item: HeroStripItem; pick: string }) {
   const t = useTranslations('marketing.home')
-  const label = item.set ? t('bundleAria', { name: item.caption, template: item.set.showing }) : t('stripPick', { name: item.caption })
+  // The accessible name is the visible caption, then what a press does (WCAG 2.5.3): the pictures
+  // and the badge stay out of it, their alt text still in the HTML.
+  const hint = item.set ? t('showingHint', { template: item.set.showing }) : t('useHint')
   return (
-    <button type="button" className="mk-hero-strip-pick" data-pick-template={pick} aria-label={label}>
-      <span className="mk-hero-strip-frame">
+    // `relative` keeps the sr-only line inside the button: without it the line sits at its static
+    // place past the screen's edge of this sideways row, and widens the whole page on a phone.
+    <button type="button" className="mk-hero-strip-pick relative" data-pick-template={pick}>
+      <span className="mk-hero-strip-frame" aria-hidden>
         <PhotoPair before={item.before} after={item.after} sizes={STRIP_SIZES} />
         {item.set ? <span className="mk-hero-strip-set" aria-hidden>{t('bundleBadge')} · {t('bundleCount', { count: item.set.count })}</span> : null}
       </span>
       <span className="mk-cap">{item.caption}</span>
+      <span className="sr-only">{hint}</span>
     </button>
   )
 }

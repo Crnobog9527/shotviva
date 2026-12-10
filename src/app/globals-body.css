@@ -778,3 +778,9 @@ html:lang(zh-Hans) .member-pass .pass-caps {
   letter-spacing: 0;
   text-transform: none;
 }
+
+/* The skip link (core/ui/skip-link.tsx): one class, so every page's HTML carries a few bytes. */
+@layer components {
+  .skip-link { position: fixed; top: -99px; z-index: 99; padding: 12px; background: var(--card); }
+  .skip-link:focus { top: 8px; }
+}

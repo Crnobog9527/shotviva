@@ -61,7 +61,7 @@ describe('messages handed to the client', () => {
       // the shared work collection (§6.2「作品集分享」) translate on the server too.
       expect(client).not.toHaveProperty('blog')
       expect(client).not.toHaveProperty('workShare')
-      expect(Object.keys(client)).toEqual(Object.keys(all).filter((key) => !['adminEntry', 'affiliate', 'gallery', 'share', 'templateShare', 'blog', 'workShare'].includes(key)))
+      expect(Object.keys(client)).toEqual(Object.keys(all).filter((key) => !['adminEntry', 'affiliate', 'gallery', 'share', 'templateShare', 'blog', 'workShare', 'a11y'].includes(key)))
       expect(JSON.stringify(client)).not.toContain('管理后台')
     }
   })

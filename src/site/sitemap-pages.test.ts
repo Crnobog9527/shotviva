@@ -25,13 +25,14 @@ describe('Shotviva sitemap once indexing opens', () => {
       'https://shotviva.com/privacy',
       'https://shotviva.com/refund-policy',
       'https://shotviva.com/acceptable-use',
+      'https://shotviva.com/accessibility',
     ])
   })
 
   // SEO patch v5 item 1 (Owner 2026-11-12): the two Chinese verticals joined the three T21 pages.
   // The wishlist's public page joined both languages on 2026-11-25 (Owner's SEO plan).
   // The /zh hotel page joined on 2026-12-03 (Owner).
-  it('lists the seven indexable Chinese pages', () => {
+  it('lists the eight indexable Chinese pages', () => {
     expect(zhSitemapUrls(site)).toEqual([
       'https://shotviva.com/zh',
       'https://shotviva.com/zh/image-to-image-generator',
@@ -40,6 +41,7 @@ describe('Shotviva sitemap once indexing opens', () => {
       'https://shotviva.com/zh/hospitality-photography',
       'https://shotviva.com/zh/pricing',
       'https://shotviva.com/zh/template-requests',
+      'https://shotviva.com/zh/accessibility',
     ])
     expect(zhSitemapUrls(site)).not.toContain('https://shotviva.com/zh/transparent-background')
   })
@@ -99,7 +101,7 @@ describe('sitemaps, robots meta, canonical and hreflang agree (SEO patch v5)', (
       expect(date! <= today, url).toBe(true)
     }
     const xml = urlsetXml(pageSitemapUrls(site), PAGE_LASTMOD)
-    expect(xml.match(/<lastmod>/g)).toHaveLength(12)
+    expect(xml.match(/<lastmod>/g)).toHaveLength(13)
     expect(xml).toContain('<url><loc>https://shotviva.com/</loc><lastmod>')
   })
 

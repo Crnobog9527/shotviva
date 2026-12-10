@@ -52,11 +52,18 @@ type Props = {
   // Photos: the first row of cards ghosts through behind the plate, where the photos will be.
   ghost?: boolean
   className?: string
+  // The state is the whole page (the app's 404 and error pages): its title is the page's h1.
+  pageTitle?: boolean
+}
+
+function StateTitle({ page, children }: { page: boolean; children: ReactNode }) {
+  const Title = page ? 'h1' : 'b'
+  return <Title className="text-headline leading-[1.3] font-semibold tracking-[-0.01em] text-balance">{children}</Title>
 }
 
 // One component for every empty and error state in the app (design/comps-v3-b/empty.html):
 // the empty frame, one bold line, a short explanation, one button.
-export function EmptyState({ title, body, action, more, icon = 'none', tone = 'empty', ghost = false, className }: Props) {
+export function EmptyState({ title, body, action, more, icon = 'none', tone = 'empty', ghost = false, className, pageTitle = false }: Props) {
   const plate = (
     <div
       className={cn(
@@ -66,7 +73,7 @@ export function EmptyState({ title, body, action, more, icon = 'none', tone = 'e
       )}
     >
       <Frame icon={icon} error={tone === 'error'} />
-      <b className="text-headline leading-[1.3] font-semibold tracking-[-0.01em] text-balance">{title}</b>
+      <StateTitle page={pageTitle}>{title}</StateTitle>
       <p className="mt-1.5 max-w-[34ch] text-[15px] leading-normal text-pretty text-muted-foreground">{body}</p>
       {action ? <div className="mt-5">{action}</div> : null}
       {more ? <div className="mt-2.5 text-[15px] text-bone-dim">{more}</div> : null}

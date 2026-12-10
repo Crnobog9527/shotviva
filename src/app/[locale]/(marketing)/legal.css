@@ -3,7 +3,8 @@
 /* The four legal pages (T45): design/comps-v3-b/legal.html, ported class for class with an
    `mk-legal` prefix. A 68ch reading measure at 17px, serif section titles with mono counters, a
    contents list that is a folded card on phones and a sticky column from 1024px. Tokens from
-   globals.css only. English only (ARCHITECTURE §17). */
+   globals.css only. The legal pages are English only (ARCHITECTURE §17); /accessibility shares
+   these rules in both languages. */
 
 @layer components {
   .mk-legal { padding: 32px var(--gutter) 64px; }

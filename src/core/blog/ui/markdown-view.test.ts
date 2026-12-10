@@ -42,3 +42,12 @@ describe('BlocksView', () => {
     expect(html('# Title in the body')).not.toContain('<h1')
   })
 })
+
+describe('table regions', () => {
+  it('names each by its columns and numbers repeats', () => {
+    const table = '| Tool | **Price** |\n| - | - |\n| A | $1 |'
+    const out = html(`${table}\n\ntext\n\n${table}`)
+    expect(out).toContain('role="region" aria-label="Tool · Price"')
+    expect(out).toContain('role="region" aria-label="Tool · Price (2)"')
+  })
+})

@@ -15,7 +15,6 @@
       "photoReadyHint": "Your photo replaces the example",
       "stageAlt": "{name}: an example of the finished photo",
       "changeTemplate": "Template: {name}. Change template",
-      "changeSize": "Size: {name}. Change size",
       "notePlaceholder": "Anything to change?",
       "uploadPhoto": "Upload photo",
       "dockGenerate": "Generate",
@@ -758,7 +757,6 @@
     },
     "series": {
       "count": "{count, plural, one {# template} other {# templates}}",
-      "cardAria": "{name}, a series of {count, plural, one {# template} other {# templates}}. Pick one",
       "coverAlt": "{name} series example",
       "members": "{name} · {count, plural, one {# template} other {# templates}}",
       "badge": "Series",
@@ -780,7 +778,6 @@
       "phone": "Phone",
       "ai": "AI",
       "example": "Real example",
-      "featureAria": "{name}, video template, {category}. Make one",
       "featureMeta": "{category} · video",
       "compareAria": "Compare the real phone photo and the AI result",
       "phonePhotoAlt": "Real phone photo",
@@ -2641,9 +2638,9 @@
       "bundleCount": "{count} picked",
       "bundleAllIn": "All {count} {category} templates →",
       "bundleAll": "All {count} templates →",
-      "stripPick": "{name}. Use this template",
+      "useHint": "Use this template",
       "heroScenesLabel": "Phone photos and results from a few templates",
-      "bundleAria": "{name}, showing {template}. Use this template",
+      "showingHint": "Showing {template}",
       "seriesOpen": "Open the series",
       "freeTag": "Free · public",
       "paidTag": "Paid · private",
@@ -3171,5 +3168,8 @@
     "ctaText": "Upload one phone photo and get a polished result in about 30 seconds.",
     "cta": "Try Shotviva free",
     "ctaSignedIn": "Create a photo"
+  },
+  "a11y": {
+    "skip": "Skip to content"
   }
 }

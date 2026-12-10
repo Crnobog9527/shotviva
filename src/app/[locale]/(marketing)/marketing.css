@@ -697,6 +697,8 @@
   .mk-plan-price small { margin-left: 2px; font: 400 14px/1 var(--font-sans); color: var(--bone-dim); }
   .mk-plans-more { margin-top: 12px; font-size: 15px; }
   .mk-plans-more a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+  /* 24px targets for two inline links (WCAG 2.5.8), their lines left as they were */
+  .mk-intro a, .mk-plans-more a { padding-block: 3px; }
   .mk-plans li a:focus-visible, .mk-plans-more a:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 
   /* FAQ: <details>, the answers in the HTML (建站规格 G11) */

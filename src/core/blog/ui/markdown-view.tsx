@@ -50,10 +50,31 @@ function ListView({ ordered, items }: { ordered: boolean; items: readonly ListIt
   )
 }
 
-function TableView({ block }: { block: Extract<Block, { t: 'table' }> }) {
+const plainText = (nodes: readonly Inline[]): string =>
+  nodes.map((node) => (node.t === 'text' || node.t === 'code' ? node.v : node.t === 'image' ? node.alt : plainText(node.c))).join('')
+
+type Table = Extract<Block, { t: 'table' }>
+
+// Each table's scroll region is named after its columns, so two of them in one post are told
+// apart; tables with the same columns are numbered.
+function tableNames(blocks: readonly Block[]): Map<Block, string> {
+  const names = new Map<Block, string>()
+  const seen = new Map<string, number>()
+  for (const block of blocks) {
+    if (block.t !== 'table') continue
+    const cells = block.head.some((cell) => plainText(cell).trim()) ? block.head : block.rows.map((row) => row[0] ?? [])
+    const name = cells.map((cell) => plainText(cell).trim()).filter(Boolean).join(' · ') || 'Table'
+    const count = (seen.get(name) ?? 0) + 1
+    seen.set(name, count)
+    names.set(block, count > 1 ? `${name} (${count})` : name)
+  }
+  return names
+}
+
+function TableView({ block, name }: { block: Table; name: string }) {
   const style = (col: number) => (block.align[col] ? { textAlign: block.align[col] as 'left' | 'center' | 'right' } : undefined)
   return (
-    <div className="mk-blog-table" tabIndex={0} role="region" aria-label="Table">
+    <div className="mk-blog-table" tabIndex={0} role="region" aria-label={name}>
       <table>
         <thead>
           <tr>
@@ -87,7 +108,7 @@ function ParagraphView({ nodes }: { nodes: readonly Inline[] }) {
   return <figure><InlineView nodes={nodes} />{image.alt ? <figcaption>{image.alt}</figcaption> : null}</figure>
 }
 
-function BlockView({ block }: { block: Block }) {
+function BlockView({ block, tableName }: { block: Block; tableName?: string }) {
   switch (block.t) {
     case 'heading':
       return <HeadingView block={block} />
@@ -102,10 +123,11 @@ function BlockView({ block }: { block: Block }) {
     case 'hr':
       return <hr />
     case 'table':
-      return <TableView block={block} />
+      return <TableView block={block} name={tableName ?? 'Table'} />
   }
 }
 
 export function BlocksView({ blocks }: { blocks: readonly Block[] }) {
-  return blocks.map((block, i) => <BlockView key={i} block={block} />)
+  const names = tableNames(blocks)
+  return blocks.map((block, i) => <BlockView key={i} block={block} tableName={names.get(block)} />)
 }

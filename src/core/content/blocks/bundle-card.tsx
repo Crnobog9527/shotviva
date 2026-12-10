@@ -2,7 +2,7 @@ import { useTranslations } from 'next-intl'
 
 import type { TemplateCard } from '../page-content'
 import { SeriesPairs } from './series-card'
-import { BUNDLE_FIRST_ATTR, BUNDLE_LABEL_ATTR } from './series-layers'
+import { BUNDLE_FIRST_ATTR, BUNDLE_HINT_ATTR, BUNDLE_LABEL_ATTR } from './series-layers'
 import type { TemplateLookup } from './template-grid'
 
 type Props = { card: TemplateCard; media: TemplateLookup; sizes: string }
@@ -17,13 +17,14 @@ export function BundleCard({ card, media, sizes }: Props) {
   const bundle = card.bundle
   const first = bundle?.members[0]
   if (!bundle || !first) return null
-  // The accessible name says which template a press picks; the crossfade keeps it current.
-  const label = (template: string) => t('bundleAria', { name: card.name, template })
+  // The accessible name is the card's visible text, then which template a press picks, which the
+  // crossfade keeps current (series-motion-mount.tsx).
+  const hint = (template: string) => t('showingHint', { template })
   const firstName = bundle.templates.find((template) => template.id === first)?.name ?? ''
   return (
     <div className="mk-bundle" data-pick-set={`bundle:${card.id}`} data-bundle-key={card.id} data-bundle-name={card.name}>
-      <button type="button" className="mk-tpl mk-series" data-pick-template={first} aria-label={label(firstName)}
-        {...{ [BUNDLE_FIRST_ATTR]: first, [BUNDLE_LABEL_ATTR]: label('%s') }}>
+      <button type="button" className="mk-tpl mk-series relative" data-pick-template={first}
+        {...{ [BUNDLE_FIRST_ATTR]: first, [BUNDLE_LABEL_ATTR]: hint('%s') }}>
         <span className="mk-sstack" aria-hidden>
           <span className="mk-sprint mk-sprint-back" aria-hidden />
           <span className="mk-sprint mk-sprint-mid" aria-hidden />
@@ -36,6 +37,7 @@ export function BundleCard({ card, media, sizes }: Props) {
           <b>{card.name}</b>
           <span className="mk-scount">{t('bundleCount', { count: bundle.templates.length })}</span>
         </span>
+        <span className="sr-only" {...{ [BUNDLE_HINT_ATTR]: '' }}>{hint(firstName)}</span>
       </button>
       <ul className="mk-bundle-names">
         {bundle.templates.map((template) => (
