@@ -7,11 +7,13 @@ import { Suspense } from 'react'
 
 import { AnnouncementBanner } from '@/core/announcements'
 import { SiteFooter } from '@/core/content'
-import { currentLocale } from '@/core/i18n/server'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { FooterLocales, FooterLocalesFallback, Link, LocaleMenu, NoLinkPrefetch } from '@/core/i18n/ui'
 import { SkipLink, SkipTarget } from '@/core/ui/skip-link'
 import { footerLinksIn } from '@/site/content'
 import { site } from '@/site/site.config'
+
+import { ROUTE_MESSAGES } from '../client-message-keys'
 
 import '../(marketing)/marketing.css'
 import './auth.css'
@@ -27,41 +29,43 @@ export default async function AuthLayout({ children }: LayoutProps<'/[locale]'>)
   const t = await getTranslations('marketing.nav')
   // Public pages load a link on the click only (core/i18n/ui/link-prefetch.tsx: mainland China).
   return (
-    <NoLinkPrefetch>
-      <SkipLink />
-      <AnnouncementBanner />
-      <header className="mk-appbar">
-        <div className="mk-w mk-appbar-row">
-          <Link href="/" className="mk-brand" aria-label={`${site.brand.name}, ${t('tagline')}`}>
-            <span className="mk-word">
-              {site.brand.name}
-              <i>.</i>
-            </span>
-            <span className="mk-brand-tag">{t('tagline')}</span>
-          </Link>
-          <nav aria-label={t('label')} className="mk-nav">
-            <Link href="/pricing" className="au-nl">
-              {t('pricing')}
+    <ClientMessages keys={ROUTE_MESSAGES.chrome}>
+      <NoLinkPrefetch>
+        <SkipLink />
+        <AnnouncementBanner />
+        <header className="mk-appbar">
+          <div className="mk-w mk-appbar-row">
+            <Link href="/" className="mk-brand" aria-label={`${site.brand.name}, ${t('tagline')}`}>
+              <span className="mk-word">
+                {site.brand.name}
+                <i>.</i>
+              </span>
+              <span className="mk-brand-tag">{t('tagline')}</span>
             </Link>
-            <Suspense fallback={<span className="size-11" />}>
-              <LocaleMenu translatedPaths={zhPaths} />
+            <nav aria-label={t('label')} className="mk-nav">
+              <Link href="/pricing" className="au-nl">
+                {t('pricing')}
+              </Link>
+              <Suspense fallback={<span className="size-11" />}>
+                <LocaleMenu translatedPaths={zhPaths} />
+              </Suspense>
+            </nav>
+          </div>
+        </header>
+        <main className="au-main">
+          <SkipTarget />
+          <div className="au-plate">{children}</div>
+        </main>
+        <SiteFooter
+          brand={site.brand}
+          links={footerLinksIn(locale)}
+          languageSwitch={
+            <Suspense fallback={<FooterLocalesFallback />}>
+              <FooterLocales translatedPaths={zhPaths} />
             </Suspense>
-          </nav>
-        </div>
-      </header>
-      <main className="au-main">
-        <SkipTarget />
-        <div className="au-plate">{children}</div>
-      </main>
-      <SiteFooter
-        brand={site.brand}
-        links={footerLinksIn(locale)}
-        languageSwitch={
-          <Suspense fallback={<FooterLocalesFallback />}>
-            <FooterLocales translatedPaths={zhPaths} />
-          </Suspense>
-        }
-      />
-    </NoLinkPrefetch>
+          }
+        />
+      </NoLinkPrefetch>
+    </ClientMessages>
   )
 }

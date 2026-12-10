@@ -3,12 +3,14 @@ import { NextIntlClientProvider } from 'next-intl'
 import { setRequestLocale } from 'next-intl/server'
 
 import { AnnouncementBanner } from '@/core/announcements'
+import { pickMessages } from '@/core/i18n'
 import { TranslatedPathsProvider } from '@/core/i18n/ui'
 import { GeistFonts } from '@/core/ui/geist-fonts'
 import { SkipLink, SkipTarget } from '@/core/ui/skip-link'
 import { loadMessages } from '@/site/i18n/messages'
 import { site } from '@/site/site.config'
 
+import { ROUTE_MESSAGES } from './[locale]/client-message-keys'
 import { MarketingFooter, MarketingHeader } from './[locale]/marketing-chrome'
 import { NotFoundContent } from './[locale]/not-found-content'
 import './globals-public.css'
@@ -22,7 +24,8 @@ export default async function GlobalNotFound() {
   // No [locale] segment here: pin the request locale so server components read 'en' without
   // touching request headers (which would stop the page from prerendering).
   setRequestLocale('en')
-  const messages = await loadMessages('en')
+  // Only what the header, footer and 404 panel read (app/[locale]/client-message-keys.ts).
+  const messages = pickMessages(await loadMessages('en'), [...ROUTE_MESSAGES.chrome, ...ROUTE_MESSAGES.notFound])
   return (
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
