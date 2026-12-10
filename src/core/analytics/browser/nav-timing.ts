@@ -80,44 +80,66 @@ export function browserNavEnv(): NavEnv {
 
 let stopCurrent: (() => void) | null = null
 
-// Called from Next's onRouterTransitionStart. A move to the same path (a query or hash change) is
-// not a new page; a second move before the first settled replaces it (only the last is sent);
-// a tab that goes to the background stops it (its timers no longer run on time).
-// `started`: when the move began and the page it left, read by the caller at that moment (this
-// module may load a little later); taken from env when absent.
-export function startNavTiming(
-  href: string,
-  navigationType: string,
-  report: (timing: NavTimingReport) => void,
-  env: NavEnv,
-  started?: { at: number; from: string },
-): void {
+// What the caller read at the moment the move began (this module may load a little later):
+// at: the start time; from: the page being left, as the caller last saw one land (for back /
+// forward the address has already changed when Next reports the move); late: this module was not
+// loaded yet; landed: told the new path once the move has landed, so the caller knows the next
+// move's `from`.
+function targetPath(href: string, from: string): string | null {
+  try {
+    return new URL(href, 'https://site.invalid' + from).pathname
+  } catch {
+    return null
+  }
+}
+
+const isNewPage = (target: string | null, from: string, navigationType: string) =>
+  target !== null && target !== from && (NAV_TYPES as readonly string[]).includes(navigationType)
+
+// Loaded too late: the move had landed before this module could watch it (its time would be the
+// module's download). Not timed; the caller still learns where it landed.
+function landedBeforeWatching(started: NavStart, env: NavEnv, from: string): boolean {
+  if (!started.late || env.pathname() === from) return false
+  started.landed?.(env.pathname())
+  return true
+}
+
+export type NavStart = { at?: number; from?: string; late?: boolean; landed?: (pathname: string) => void }
+
+// Called from Next's onRouterTransitionStart.
+// - A move to the same path (a query or hash change) is not a new page.
+// - The move has landed once the address differs from the page left, wherever it landed: a
+//   redirect (signed out → /login, a language redirect) is timed to the page it reached, and that
+//   page is the route reported.
+// - Not sent: a move that never landed within MAX_MS; a move replaced by a quicker second one
+//   (only the last is sent); a move in a tab that went to the background (its timers no longer run
+//   on time); and a move this module loaded too late for, that had already landed when it started
+//   watching (its time would be the module's download).
+export function startNavTiming(href: string, navigationType: string, report: (timing: NavTimingReport) => void, env: NavEnv, started: NavStart = {}): void {
   stopCurrent?.()
   stopCurrent = null
-  const from = started?.from ?? env.pathname()
-  let target: string
-  try {
-    target = new URL(href, 'https://site.invalid' + from).pathname
-  } catch {
-    return
-  }
-  if (target === from || !(NAV_TYPES as readonly string[]).includes(navigationType)) return
-  const start = started?.at ?? env.now()
+  const from = started.from ?? env.pathname()
+  if (!isNewPage(targetPath(href, from), from, navigationType) || landedBeforeWatching(started, env, from)) return
+  const start = started.at ?? env.now()
   let committedAt: number | null = null
   // From when this module is watching: a move it started late for is not ended by the quiet before.
   let lastChange = env.now()
   const stopObserving = env.observe(() => {
     lastChange = env.now()
   })
-  const stopTicking = env.every(CHECK_EVERY_MS, () => {
+  const tick = () => {
     const now = env.now()
     if (env.hidden()) return stop()
-    if (committedAt === null && env.pathname() === target) committedAt = now
-    if (now - start >= MAX_MS) return finish(MAX_MS, true)
+    if (committedAt === null && env.pathname() !== from) {
+      committedAt = now
+      started.landed?.(env.pathname())
+    }
+    if (now - start >= MAX_MS) return committedAt === null ? stop() : finish(MAX_MS, true)
     // The new page's commit changes the document, so the last change is the settled moment; the
     // tick that saw the new address (up to CHECK_EVERY_MS late) only stands in when none was seen.
     if (committedAt !== null && now - lastChange >= QUIET_MS) finish((lastChange > start ? lastChange : committedAt) - start, false)
-  })
+  }
+  const stopTicking = env.every(CHECK_EVERY_MS, tick)
   function stop() {
     stopObserving()
     stopTicking()
@@ -126,7 +148,7 @@ export function startNavTiming(
   function finish(elapsed: number, timedOut: boolean) {
     stop()
     const ms = Math.max(0, Math.round(elapsed))
-    report({ route: routePattern(target), from_route: routePattern(from), nav_type: navigationType as NavType, ms, bucket: navTimingBucket(ms), timed_out: timedOut })
+    report({ route: routePattern(env.pathname()), from_route: routePattern(from), nav_type: navigationType as NavType, ms, bucket: navTimingBucket(ms), timed_out: timedOut })
   }
   stopCurrent = stop
 }

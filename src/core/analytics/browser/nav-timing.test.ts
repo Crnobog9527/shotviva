@@ -112,6 +112,29 @@ describe('startNavTiming: late load and ignored moves', () => {
     expect(reports.map((r) => [r.from_route, r.route, r.ms])).toEqual([['/', '/pricing', 600]])
   })
 
+  it('drops a move the module loaded too late for, that had already landed, and passes on where it landed', () => {
+    const { env, state } = fakeEnv('/zh/pricing')
+    const reports: NavTimingReport[] = []
+    const landed: string[] = []
+    state.now = 400
+    startNavTiming('/zh/pricing', 'push', (r) => reports.push(r), env, { at: 0, from: '/zh', late: true, landed: (p) => landed.push(p) })
+    expect(state.tick).toBeNull()
+    expect(landed).toEqual(['/zh/pricing'])
+    expect(reports).toEqual([])
+  })
+
+  it('still times a late-loaded move that has not landed yet (its start was read on time)', () => {
+    const { env, state, advance, mutate } = fakeEnv('/zh')
+    const reports: NavTimingReport[] = []
+    state.now = 300
+    startNavTiming('/zh/login', 'push', (r) => reports.push(r), env, { at: 0, from: '/zh', late: true })
+    advance(900)
+    state.path = '/zh/login'
+    mutate()
+    advance(1500)
+    expect(reports.map((r) => [r.route, r.ms])).toEqual([['/login', 900]])
+  })
+
   it('ignores a query or hash change on the same page and unknown kinds of move', () => {
     const { env, state } = fakeEnv('/zh')
     startNavTiming('/zh?open=abc', 'push', () => {}, env)
@@ -132,5 +155,42 @@ describe('startNavTiming: late load and ignored moves', () => {
     second.advance(400)
     expect(second.state.tick).toBeNull()
     expect(reports).toEqual([])
+  })
+})
+
+describe('startNavTiming: back / forward and redirects', () => {
+  it('times back / forward, whose address has changed before the move is reported', () => {
+    const { env, advance, mutate } = fakeEnv('/zh')
+    const reports: NavTimingReport[] = []
+    const landed: string[] = []
+    // Back from /zh/pricing to /zh: Next reports it after popstate, the address already /zh.
+    startNavTiming('/zh', 'traverse', (r) => reports.push(r), env, { from: '/zh/pricing', landed: (p) => landed.push(p) })
+    advance(100)
+    expect(landed).toEqual(['/zh'])
+    advance(250)
+    mutate() // the old page's content swapped in at 250
+    advance(900)
+    expect(reports).toEqual([{ route: '/', from_route: '/pricing', nav_type: 'traverse', ms: 250, bucket: 'lt300', timed_out: false }])
+  })
+
+  it('times a redirected move to the page it landed on', () => {
+    const { env, state, advance, mutate } = fakeEnv('/zh')
+    const reports: NavTimingReport[] = []
+    // Signed out: /zh/generate sends the visitor to /zh/login.
+    startNavTiming('/zh/generate', 'push', (r) => reports.push(r), env)
+    advance(1200)
+    state.path = '/zh/login'
+    mutate()
+    advance(1800)
+    expect(reports).toEqual([{ route: '/login', from_route: '/', nav_type: 'push', ms: 1200, bucket: '1000_2000', timed_out: false }])
+  })
+
+  it('sends nothing for a move that never landed', () => {
+    const { env, state, advance } = fakeEnv('/zh')
+    const reports: NavTimingReport[] = []
+    startNavTiming('/zh/pricing', 'push', (r) => reports.push(r), env)
+    advance(MAX_MS + 300)
+    expect(reports).toEqual([])
+    expect(state.tick).toBeNull()
   })
 })

@@ -21,6 +21,7 @@ let started = false
 export function initBrowserAnalytics(): void {
   if (started) return
   started = true
+  landedPath = window.location.pathname
   const sentry = sentryOptions()
   const key = publicEnv.NEXT_PUBLIC_POSTHOG_KEY
   const pvuvSite = publicEnv.NEXT_PUBLIC_PVUV_SITE
@@ -117,7 +118,14 @@ const enabled = () => posthogOn() || pvuvOn()
 let events: Promise<typeof import('../events')> | null = null
 const loadEvents = () => (events ??= import('../events'))
 let navTiming: Promise<typeof import('./nav-timing')> | null = null
-const loadNavTiming = () => (navTiming ??= import('./nav-timing'))
+let navTimingReady = false
+// The path the last timed move landed on (nav-timing.ts); null: read the address instead.
+let landedPath: string | null = null
+const loadNavTiming = () =>
+  (navTiming ??= import('./nav-timing').then((module) => {
+    navTimingReady = true
+    return module
+  }))
 
 // Browser events of the §16.2 dictionary only; money and credit events are server-side.
 // Checked before anything is sent; sent once PostHog is in (sdk.ts queues the first seconds).
@@ -208,10 +216,18 @@ export function onRouterTransitionStart(href: string, navigationType: string): v
   // the page it leaves are read now; the module itself is fetched after the page's load (above),
   // so it is not in any page's first-load JavaScript.
   if (pvuvOn()) {
-    const start = { at: performance.now(), from: window.location.pathname }
+    // For back / forward the address has already changed: the page left is the last one landed on.
+    const start = {
+      at: performance.now(),
+      from: landedPath ?? window.location.pathname,
+      late: !navTimingReady,
+      landed: (pathname: string) => void (landedPath = pathname),
+    }
     void loadNavTiming().then(({ startNavTiming, browserNavEnv }) =>
       startNavTiming(href, navigationType, (timing) => track('nav_timing', timing), browserNavEnv(), start),
     )
+  } else {
+    landedPath = null
   }
   const sdks = loadedSdks()
   sdks?.sentry?.captureRouterTransitionStart(href, navigationType)
