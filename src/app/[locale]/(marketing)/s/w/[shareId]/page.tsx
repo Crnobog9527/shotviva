@@ -44,7 +44,14 @@ export async function generateMetadata(route: Route): Promise<Metadata> {
 export default async function SharedCollectionRoute(route: Route) {
   const { locale, view } = await load(route)
   const t = await getTranslations({ locale, namespace: 'workShare' })
-  if (!view) return <SharedCollectionMissing title={t('missingTitle')} text={t('missingText')} home={t('cta')} />
+  if (!view) {
+    // Inside the page's set too, so route-messages.test.ts's check covers this branch as well.
+    return (
+      <ClientMessages keys={ROUTE_MESSAGES.workShare}>
+        <SharedCollectionMissing title={t('missingTitle')} text={t('missingText')} home={t('cta')} />
+      </ClientMessages>
+    )
+  }
   const items = await shareItems(locale, view)
   const text = {
     kicker: t('kicker', { count: items.length }),

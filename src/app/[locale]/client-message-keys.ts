@@ -28,7 +28,6 @@ export const ROUTE_MESSAGES = {
     'app.form',
     'app.favorites',
     'app.generateDialog',
-    'app.wait',
     'app.sheet',
     'app.sizes',
     'app.units',
@@ -39,7 +38,6 @@ export const ROUTE_MESSAGES = {
     'app.tiers',
     'app.errors',
     'app.accountCodes',
-    'app.photos',
   ],
   pricing: ['paywall', 'app.tiers', 'app.sheet', 'app.errors', 'app.accountCodes'],
   // Sign-in, sign-up and password reset.

@@ -54,7 +54,14 @@ async function ViewerSlot() {
 export default async function TemplateCollectionRoute(route: Route) {
   const { locale, collection } = await load(route)
   const t = await getTranslations({ locale, namespace: 'templateShare' })
-  if (!collection) return <SharedTemplateMissing title={t('missingTitle')} text={t('missingText')} browse={t('missingBrowse')} />
+  if (!collection) {
+    // Inside the page's set too, so route-messages.test.ts's check covers this branch as well.
+    return (
+      <ClientMessages keys={ROUTE_MESSAGES.template}>
+        <SharedTemplateMissing title={t('missingTitle')} text={t('missingText')} browse={t('missingBrowse')} />
+      </ClientMessages>
+    )
+  }
   return (
     <ClientMessages keys={ROUTE_MESSAGES.template}>
       <CollectionViewer collection={{ id: collection.id, entries: collection.entries.length }} googleAction={googleAction} gift={await giftOf(locale)}>

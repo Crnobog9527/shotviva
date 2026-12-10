@@ -84,8 +84,13 @@ function reexportsOf(text: string): Module['reexports'] {
     reexports.push({ spec: match[3]!, names: new Map(pairs.map(([imported, exported]) => [exported ?? imported!, imported!])) })
   }
   for (const match of text.matchAll(/^\s*export\s+\*\s+from\s+['"]([^'"]+)['"]/gm)) reexports.push({ spec: match[1]!, names: '*' })
+  // export * as ns from '…': the whole module, under one name.
+  for (const match of text.matchAll(/^\s*export\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]/gm)) reexports.push({ spec: match[2]!, names: new Map([[match[1]!, '*']]) })
   return reexports
 }
+
+// A 'use client' directive: the first statement, after any comments.
+const isClientModule = (text: string) => /^\s*['"]use client['"]/.test(text)
 
 function parse(file: string): Module {
   const known = modules.get(file)
@@ -94,7 +99,7 @@ function parse(file: string): Module {
   const text = withoutComments(raw)
   const reexports = reexportsOf(text)
   const local = reexports.length === 0 || /^\s*export\s+(default|async|function|const|let|class|enum|\{(?![^}]*\}\s*from))/m.test(text)
-  const parsed: Module = { text, client: /^['"]use client['"]/m.test(raw.slice(0, 200)), imports: importsOf(text), reexports, local }
+  const parsed: Module = { text, client: isClientModule(text), imports: importsOf(text), reexports, local }
   modules.set(file, parsed)
   return parsed
 }
@@ -104,8 +109,8 @@ type Visit = [file: string, wanted: Names, client: boolean]
 // The names a re-export passes on to its source file, under their names there.
 function forwardedNames(names: ReadonlyMap<string, string> | '*', wanted: Names): Names {
   if (names === '*') return wanted
-  if (wanted === '*') return new Set(names.values())
-  return new Set([...wanted].filter((name) => names.has(name)).map((name) => names.get(name)!))
+  const passed = wanted === '*' ? [...names.values()] : [...wanted].filter((name) => names.has(name)).map((name) => names.get(name)!)
+  return passed.includes('*') ? '*' : new Set(passed)
 }
 
 // A barrel's re-exports that carry the wanted names, and whether the file's own code is wanted too.
@@ -163,9 +168,11 @@ function readKeys(files: Map<string, string>): Map<string, string[]> {
       else wholeApp = true
     }
     // Under useTranslations('app') (and helpers handed that `t`) a key path starts with the subtree:
-    // 'workspace.title', `photos.${x}`; a bare 'sizes' counts too when the file reads all of app.
+    // 'workspace.title', `photos.${x}`, wherever the string sits. A bare subtree name counts only as
+    // the key of a call (t('sizes'), t.raw('sizes')) in a file that reads all of app: as a type
+    // (Pick<Props, 'photos'>) or a value in a label map (wait: 'wait') it is not a key into app.
     for (const sub of APP_KEYS) {
-      if (new RegExp(`['"\`]${sub}\\.`).test(text) || (wholeApp && new RegExp(`['"\`]${sub}(['"\`]|\\$\\{)`).test(text))) add(`app.${sub}`, file)
+      if (new RegExp(`['"\`]${sub}\\.`).test(text) || (wholeApp && new RegExp(`\\(\\s*['"\`]${sub}(['"\`]|\\$\\{)`).test(text))) add(`app.${sub}`, file)
     }
   }
   return keys
@@ -250,6 +257,20 @@ describe('client messages per route', () => {
     expect(gaps()).toEqual([])
   }, 60_000)
 
+  // The check credits a segment's whole client code to its set, so everything the segment renders
+  // must be inside it: every JSX return of the default export starts with <ClientMessages>.
+  it('a segment with a set renders every branch inside it', () => {
+    const offenders: string[] = []
+    for (const segment of new Map(chains.flat().map((item) => [item.file, item])).values()) {
+      // A document (the root layout, global-not-found) has its provider inside <body>, around it all.
+      if (segment.provides === '*' || segment.provides.length === 0) continue
+      const text = withoutComments(readFileSync(segment.file, 'utf8'))
+      const body = text.slice(text.indexOf('export default'))
+      for (const match of body.matchAll(/return\s*\(?\s*<([\w.]*)/g)) if (!['ClientMessages', 'NextIntlClientProvider', 'html'].includes(match[1]!)) offenders.push(`${relative(SRC, segment.file)}: <${match[1]}>`)
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('every listed key exists in both languages', () => {
     for (const locale of LOCALES) {
       for (const [set, keys] of Object.entries(ROUTE_MESSAGES)) {
@@ -267,6 +288,7 @@ describe('client messages per route', () => {
     for (const [file, text] of files) {
       for (const match of text.matchAll(/useTranslations\(([^)]*)\)/g)) if (!/^\s*(['"])[A-Za-z0-9_.]+\1\s*$/.test(match[1]!)) offenders.push(`${file}: useTranslations(${match[1]})`)
       if (/\buseMessages\(/.test(text)) offenders.push(`${file}: useMessages`)
+      if (/\buseTranslations\s+as\b/.test(text)) offenders.push(`${file}: useTranslations renamed`)
     }
     expect(offenders).toEqual([])
   })

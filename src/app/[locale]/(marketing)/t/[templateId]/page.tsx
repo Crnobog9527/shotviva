@@ -45,7 +45,14 @@ export async function generateMetadata(route: Route): Promise<Metadata> {
 export default async function SharedTemplateRoute(route: Route) {
   const { locale, template, shareId } = await load(route)
   const t = await getTranslations({ locale, namespace: 'share' })
-  if (!template) return <SharedTemplateMissing title={t('missingTitle')} text={t('missingText')} browse={t('missingBrowse')} />
+  if (!template) {
+    // Inside the page's set too, so route-messages.test.ts's check covers this branch as well.
+    return (
+      <ClientMessages keys={ROUTE_MESSAGES.template}>
+        <SharedTemplateMissing title={t('missingTitle')} text={t('missingText')} browse={t('missingBrowse')} />
+      </ClientMessages>
+    )
+  }
   const text = { kicker: t('kicker', { category: template.categoryName }), hint: t('hint'), series: t('series', { name: template.series?.name ?? '', count: template.series?.members.length ?? 0 }) }
   const ctaText = await shareCtaText(locale)
   return (
