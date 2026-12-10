@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ProviderError, type GenerationProvider, type ProviderInput } from './provider'
 import type { ProviderAttempt, StoredAttempt } from './provider-attempt'
-import { settleProviderCall, type SettleDeps, type SettleLedger } from './settle-generation'
+import { settleGeneration, settleProviderCall, type SettleDeps, type SettleLedger } from './settle-generation'
+import type { Job } from './job-schema'
 import type { JobCost } from './settlement'
 
 // Seedream recovery D: a provider failure Ark may have billed is held (refund deferred) on a ledger
@@ -78,5 +79,18 @@ describe('holding a possibly billed failure for recovery', () => {
     await expect(settleProviderCall(deps, ledger, call)).rejects.toMatchObject({ refunded: true })
     expect(hold).not.toHaveBeenCalled()
     expect(fail).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('what a user’s held job remembers for the look-up', () => {
+  it.each([1, 2])('records the %i image(s) the call sent: the log does not say', async (sent) => {
+    const rpc = vi.fn(async () => ({ data: true, error: null }))
+    const update = () => ({ eq: () => ({ abortSignal: async () => ({ error: null }) }) })
+    const deps = { db: { rpc, from: () => ({ update }) }, provider: { id: 'ark/seedream', generate: lostAnswer }, providerTimeoutMs: 1_000,
+      rateLimitRetryWaitsMs: [], transientRetry: { tries: 0, minLeftMs: 0, jitterMs: [0, 0] } } as unknown as SettleDeps
+    const job = { id: '01234567-89ab-4000-8000-000000000001', source: 'web', createdAt: new Date() } as Job
+    const images = Array.from({ length: sent }, () => call.images[0]!)
+    await settleGeneration(deps, job, { ...call, images }, 'outputs/u/j.png', { recoverable: true })
+    expect(rpc).toHaveBeenCalledWith('hold_generation_job', expect.objectContaining({ p_recovery: expect.objectContaining({ input_images: sent }) }))
   })
 })

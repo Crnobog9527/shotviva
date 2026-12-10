@@ -39,17 +39,18 @@ function answerOf(record: ArkLogRecord, model: string) {
   return sameModel(record, model, typeof answered === 'string' ? answered : undefined) ? parsed.data : null
 }
 
-function loggedCall(record: ArkLogRecord, line: RecoveryLine, requested: OutputSize): LoggedCall | null {
+function loggedCall(record: ArkLogRecord, line: RecoveryLine, requested: OutputSize, sentImages: number): LoggedCall | null {
   const answer = answerOf(record, line.model)
   if (!answer) return null
   const url = answer.data?.find((entry) => entry.url)?.url ?? null
-  const usage = usageOf(answer, 0, line, requested)
+  const usage = usageOf(answer, sentImages, line, requested)
   return url || usage?.generated_images ? { clientId: record.clientId, usage, url } : null
 }
 
-export function billedCalls(records: readonly ArkLogRecord[], line: RecoveryLine, shape: PngShape): LoggedCall[] {
+// sentImages: what the job's call sent, priced as input images when the answer reports no count.
+export function billedCalls(records: readonly ArkLogRecord[], line: RecoveryLine, shape: PngShape, sentImages: number): LoggedCall[] {
   const requested = outputSize(shape.resolution, shape.aspectRatio, shape.source)
-  return records.map((record) => loggedCall(record, line, requested)).filter((call): call is LoggedCall => call !== null)
+  return records.map((record) => loggedCall(record, line, requested, sentImages)).filter((call): call is LoggedCall => call !== null)
 }
 
 // The first call's image, downloaded from Ark's 24-hour link (allowed hosts only, with the same
@@ -105,7 +106,7 @@ export function arkLookUp(
     const png: PngShape = { resolution: shape.resolution, aspectRatio: shape.aspect_ratio, ...(shape.source ? { source: shape.source } : {}) }
     const window = { from: job.createdAt.getTime() - 60_000, to: deps.now().getTime() }
     const records = (await Promise.all(clientIds.map((id) => searchArkLog(search, id, window, { ...deps, signal })))).flat()
-    const calls = billedCalls(records, line, png)
+    const calls = billedCalls(records, line, png, job.note.input_images)
     const image = await recoveredImage(calls, png, { fetch: deps.fetch, signal })
     return { usages: usagesOf(calls), image: image?.bytes ?? null, refused: calls.length === 0 && allRefused(records, clientIds) }
   }

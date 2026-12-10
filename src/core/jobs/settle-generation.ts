@@ -397,6 +397,7 @@ function holdFor(deps: SettleDeps, job: Job, call: Omit<ProviderInput, 'signal'>
   const photo = call.photoCount === 0 ? undefined : call.images[0]
   const note: Omit<RecoveryNote, 'error_code'> = {
     input_keys: [...inputKeys],
+    input_images: call.images.length,
     keep_alpha: keepsAlpha(call.params),
     ...(previewKey ? { preview_key: previewKey } : {}),
     shape: {

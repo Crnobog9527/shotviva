@@ -38,6 +38,9 @@ export const recoveryNote = z.object({
   // The upload the photo page's 原图小图 is made from, written only when the image is recovered
   // (a refunded job has no photo page, and the stale sweep cannot delete files). Absent: none.
   preview_key: z.string().min(1).optional(),
+  // How many images the call sent (uploads and style references), as Ark bills each one and its
+  // log has no usage to say so. 0 on jobs held before this was recorded.
+  input_images: z.number().int().nonnegative().default(0),
   // The tier, ratio and photo size the PNG is made to.
   shape: z.object({
     resolution: z.enum(['1k', '2k', '4k']),
