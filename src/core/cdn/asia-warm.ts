@@ -62,11 +62,11 @@ export const ASIA_WARM_PATHS = [
   '/zh/signup',
   '/login',
   '/signup',
-  // The partner programme's public page (/zh/partners: 11 mainland views in 30 days to
-  // 2026-12-10, answered PRERENDER in 1.27 s from Hong Kong). Not /partners/enterprise: that one
-  // is the signed-in app.
-  '/zh/partners',
-  '/partners',
+  // The partner programme's public join page (/zh/partners: 11 mainland views in 30 days to
+  // 2026-12-10). Not /partners itself: that is the signed-in partner dashboard, which sends a
+  // signed-out visitor here, so warming it would only fill an empty frame.
+  '/zh/partners/join',
+  '/partners/join',
 ] as const
 
 const CONCURRENCY = 4

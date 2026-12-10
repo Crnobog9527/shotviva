@@ -25,8 +25,13 @@ export type WarmResult = {
 
 export type Fetch = (input: string, init: RequestInit) => Promise<Response>
 
-// The value of the `_rsc` query a payload request carries; any value reaches the same cached
-// payload (asia-warm.ts), this one only marks the warm requests in the logs.
+// The value of the `_rsc` query a payload request carries. On production the edge answers every
+// `_rsc` value and router-state header of a path from one cached payload: a cold page warmed with
+// exactly this request (PRERENDER, age 0) answered a real browser click a moment later, whose
+// `_rsc` hash and Next-Router-State-Tree / Next-Url headers differed, as HIT with age 2 (hkg1,
+// 2026-12-10, /zh/blog/how-to-photograph-food; same entry, by its age, on four more pages). Public
+// pages have no link prefetching and partialPrefetching is off, so a click asks for this full
+// payload, never a segment prefetch entry. This value only marks the warm requests in the logs.
 const RSC_QUERY = '_rsc=asiawarm'
 
 function warmRequest(origin: string, target: WarmTarget): [string, RequestInit] {

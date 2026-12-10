@@ -165,7 +165,10 @@ describe('the warm list and its wiring', () => {
   })
 
   it('lists only public pages (no API, app or admin address)', () => {
-    for (const path of ASIA_WARM_PATHS) expect(path).not.toMatch(/^\/(zh\/)?(api|admin|account|generate|photos|checkout|partners\/|wishlist)\b/)
+    // /partners/join is the one public partner page; /partners and everything else under it is
+    // the signed-in partner area.
+    const listed = ASIA_WARM_PATHS.filter((path) => !/^\/(zh\/)?partners\/join$/.test(path))
+    for (const path of listed) expect(path).not.toMatch(/^\/(zh\/)?(api|admin|account|generate|photos|checkout|partners|wishlist)\b/)
   })
 
   it('puts documents first, payloads next and share pages last, so the time budget cuts the least useful', () => {
@@ -174,7 +177,7 @@ describe('the warm list and its wiring', () => {
     expect(targets.slice(0, n).every((target) => !target.rsc && !target.secret)).toBe(true)
     expect(targets.slice(n, 2 * n).every((target) => target.rsc)).toBe(true)
     expect(targets.slice(2 * n)).toEqual([{ path: '/s/w/x', secret: true }])
-    expect(ASIA_WARM_PATHS).toContain('/zh/partners')
+    expect(ASIA_WARM_PATHS).toContain('/zh/partners/join')
   })
 
   it('runs each route in its own Asian region on a cron', () => {
