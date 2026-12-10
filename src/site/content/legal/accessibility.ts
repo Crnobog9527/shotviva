@@ -59,7 +59,7 @@ export const accessibilityPage = defineLegalPage({
       blocks: [
         ['Email us at ', emailLink, '. If you have an account, you can also use Help & feedback on your account page.'],
         'It helps if you tell us the page address, what you were trying to do, and the device, browser and assistive technology you use.',
-        'We aim to reply within 5 working days.',
+        'We aim to reply within 2 working days.',
       ],
     },
   ],
