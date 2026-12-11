@@ -5,7 +5,7 @@ import { emailLink, entity, operatorSentence } from './shared'
 // The accessibility statement (Owner 2026-12-10). Drawn like a legal page but not one of the
 // four: it has a /zh version (site/content/zh/accessibility.ts, keep the two in step). It states
 // the target, never conformance. Change ACCESSIBILITY_UPDATED with either text.
-export const ACCESSIBILITY_UPDATED = '2026-12-10'
+export const ACCESSIBILITY_UPDATED = '2026-12-11'
 
 export const accessibilityPage = defineLegalPage({
   path: '/accessibility',

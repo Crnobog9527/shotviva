@@ -10,10 +10,13 @@ import { signVolcRequest, type VolcCredentials } from './sign'
 const HOST = 'ark.cn-beijing.volcengineapi.com'
 const TIMEOUT_MS = 15_000
 
+// A day with no usage comes back without Data at all (production, 2026-12-11: Result held Fields
+// but no Data key), so a missing or null Data is an empty day, as long as DataCount does not say
+// there were rows.
 const answer = z.object({
   Result: z.object({
-    Fields: z.array(z.object({ Name: z.string() })),
-    Data: z.array(z.array(z.unknown())),
+    Fields: z.array(z.object({ Name: z.string() })).nullish(),
+    Data: z.array(z.array(z.unknown())).nullish(),
     // The doc lists no paging parameters; DataCount is the row count. A mismatch would mean rows
     // we did not get, which must not read as a smaller day.
     DataCount: z.number().int().nonnegative().optional(),
@@ -49,15 +52,44 @@ export function hourOf(value: unknown): number | null {
 // 4xx), and ReqCnt counts those as requests; a call with no image has no output tokens, and an
 // image's are its width × height / 256, so OutputTokens is what was made. Throws when there are
 // rows but none can be read: a changed format must never look like an empty, matching day.
-export function hourlyOutputTokens(body: unknown): ArkHourlyUsage {
+//
+// `models` are our provider rows' model ids. Ark may name a model with or without its version
+// (doubao-seedream-5-5 + ModelVersion 261028, or doubao-seedream-5-5-261028), so the query asks for
+// the ModelName and ModelVersion columns without filtering on them and a row counts when its name,
+// or name-version, is one of ours. Empty `models`: every row counts.
+type Row = unknown[]
+
+// The rows of the answer; none when Data is missing, but never fewer than DataCount says.
+function rowsOf(body: unknown): { rows: Row[]; names: string[] } {
   const { Result } = answer.parse(body)
-  const names = Result.Fields.map((field) => field.Name)
+  const rows = Result.Data ?? []
+  if (Result.DataCount != null && Result.DataCount !== rows.length) throw new Error('GetInferenceUsage answer is partial (DataCount)')
+  return { rows, names: (Result.Fields ?? []).map((field) => field.Name) }
+}
+
+// Whether a row is one of our models (always, when `models` is empty).
+function modelMatcher(names: string[], models: string[]): (row: Row) => boolean {
+  if (!models.length) return () => true
+  const modelAt = names.indexOf('ModelName')
+  const versionAt = names.indexOf('ModelVersion')
+  if (modelAt < 0) throw new Error('GetInferenceUsage answer without ModelName')
+  const ours = new Set(models)
+  return (row) => {
+    const name = String(row[modelAt] ?? '')
+    const version = versionAt < 0 ? '' : String(row[versionAt] ?? '')
+    return ours.has(name) || (version !== '' && ours.has(`${name}-${version}`))
+  }
+}
+
+export function hourlyOutputTokens(body: unknown, models: string[] = []): ArkHourlyUsage {
+  const { rows, names } = rowsOf(body)
+  const hours: ArkHourlyUsage = new Map()
+  if (rows.length === 0) return hours
   const hourAt = names.indexOf('Hour')
   const tokensAt = names.indexOf('OutputTokens')
   if (hourAt < 0 || tokensAt < 0) throw new Error('GetInferenceUsage answer without Hour/OutputTokens')
-  if (Result.DataCount !== undefined && Result.DataCount !== Result.Data.length) throw new Error('GetInferenceUsage answer is partial (DataCount)')
-  const hours: ArkHourlyUsage = new Map()
-  for (const row of Result.Data) {
+  const ours = modelMatcher(names, models)
+  for (const row of rows.filter(ours)) {
     const hour = hourOf(row[hourAt])
     const tokens = Number(row[tokensAt])
     if (hour === null || !Number.isFinite(tokens)) throw new Error('GetInferenceUsage row not readable (Hour/OutputTokens)')
@@ -75,7 +107,9 @@ export async function arkHourlyOutputTokens(
   const filters = [
     { Key: 'ApikeyID', Values: [args.apikeyId] },
     { Key: 'BillingStatus', Values: ['normal'] },
-    ...(args.models.length ? [{ Key: 'ModelName', Values: args.models }] : []),
+    // Values [] adds the column without filtering on it (see hourlyOutputTokens).
+    { Key: 'ModelName', Values: [] },
+    { Key: 'ModelVersion', Values: [] },
   ]
   const body = JSON.stringify({ StartTime: args.day, EndTime: args.day, QueryInterval: 'Hour', Filters: filters })
   const query = { Action: 'GetInferenceUsage', Version: '2024-01-01' }
@@ -87,5 +121,5 @@ export async function arkHourlyOutputTokens(
     method: 'POST', headers, body, signal: AbortSignal.timeout(TIMEOUT_MS), cache: 'no-store',
   })
   if (!response.ok) throw new Error(`GetInferenceUsage HTTP ${response.status}`)
-  return hourlyOutputTokens(await response.json())
+  return hourlyOutputTokens(await response.json(), args.models)
 }
