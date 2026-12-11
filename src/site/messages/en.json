@@ -2561,7 +2561,8 @@
     "copyright": "© {year} {name}",
     "language": "Language",
     "cookieSettings": "Cookie settings",
-    "templateRequests": "Request a template"
+    "templateRequests": "Request a template",
+    "featuredOn": "Featured on"
   },
   "consent": {
     "label": "Cookies",

@@ -40,6 +40,8 @@ const ITEMS: readonly { key: AdminNavKey; group: AdminNavGroupKey; href: `/admin
   { key: 'gallery', group: 'content', href: '/admin/gallery' },
   { key: 'requests', group: 'content', href: '/admin/requests' },
   { key: 'announcements', group: 'content', href: '/admin/announcements' },
+  // "Featured on" directory badges in the marketing footer (ARCHITECTURE §10「页脚徽章」).
+  { key: 'footerBadges', group: 'content', href: '/admin/footer-badges' },
   // The blog's posts (ARCHITECTURE §12.6).
   { key: 'blog', group: 'content', href: '/admin/blog' },
   // T29 (ARCHITECTURE §6.2 新功能抢先用).
