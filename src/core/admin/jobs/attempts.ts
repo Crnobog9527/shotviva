@@ -46,7 +46,8 @@ function transferParts(attempt: StoredAttempt): string[] {
   const parts: string[] = []
   if (attempt.status !== undefined) parts.push(`HTTP ${attempt.status}`)
   if (attempt.headers_ms !== undefined) parts.push(`首包 ${seconds(attempt.headers_ms)}`)
-  if (attempt.body_ms !== undefined) parts.push(`结束 ${seconds(attempt.body_ms)}`)
+  // With a download (Seedream by link) Ark's answer ending is the end of the generation.
+  if (attempt.body_ms !== undefined) parts.push(`${attempt.download_tries ? '生成' : '结束'} ${seconds(attempt.body_ms)}`)
   if (attempt.bytes !== undefined || attempt.content_length !== undefined) {
     parts.push(`收到 ${bytes(attempt.bytes)}${attempt.content_length !== undefined ? ` / ${bytes(attempt.content_length)}` : ''}`)
   }
@@ -55,10 +56,11 @@ function transferParts(attempt: StoredAttempt): string[] {
 
 export function attemptLine(attempt: StoredAttempt): string {
   const parts = [`第 ${attempt.n} 次`, reasonLabel(attempt), ...transferParts(attempt)]
-  if (attempt.download_tries) parts.push(`下载 ${attempt.download_tries} 次 ${bytes(attempt.download_bytes)} 用时 ${seconds(attempt.download_ms)}`)
+  if (attempt.download_tries) parts.push(`下载 ${seconds(attempt.download_ms)}（${attempt.download_tries} 次，${bytes(attempt.download_bytes)}）`)
   if (attempt.error_code) parts.push(`错误码 ${attempt.error_code}`)
   if (attempt.billed) parts.push('模型已计费')
   else if (attempt.maybe_billed) parts.push('可能已计费（以火山调用记录为准）')
   if (attempt.request_id) parts.push(`请求号 ${attempt.request_id}`)
+  if (attempt.client_request_id) parts.push(`我方请求号 ${attempt.client_request_id}`)
   return parts.join(' · ')
 }

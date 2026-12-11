@@ -47,6 +47,19 @@ export const ATTEMPT_REASONS = [
 export type AttemptReason = (typeof ATTEMPT_REASONS)[number]
 
 // What an attempt reports. Field names are snake_case because they are stored as they are.
+// sv-<12 hex of the job id>-<attempt n>: a job and its tries, nothing else.
+export const CLIENT_REQUEST_ID = /^sv-[0-9a-f]{12}-\d{1,3}$/
+
+export function clientRequestPrefix(jobId: string): string | undefined {
+  const hex = jobId.replace(/-/g, '').toLowerCase().slice(0, 12)
+  return /^[0-9a-f]{12}$/.test(hex) ? `sv-${hex}` : undefined
+}
+
+export function clientRequestId(prefix: string | undefined, n: number): string | undefined {
+  const id = prefix ? `${prefix}-${n}` : undefined
+  return id && CLIENT_REQUEST_ID.test(id) ? id : undefined
+}
+
 export type ProviderAttempt = {
   // 1 for the first try.
   n: number
@@ -72,10 +85,13 @@ export type ProviderAttempt = {
   data?: number
   // The provider's and any relay's request ids, for their console's call records.
   request_id?: string
+  // What we sent as X-Client-Request-Id (sv-<job12>-<n>), the key into the vendor's call logs.
+  client_request_id?: string
   // The vendor reported a generated image for this attempt (Ark bills those).
   billed?: boolean
   // Ark's response_format url: the image fetched from its storage after the answer. Tries
-  // (Range-resumed), bytes received and time from the start of the attempt to the end of it.
+  // (Range-resumed), bytes received, and time from the start of the download (after Ark answered)
+  // to its end: the download alone, not the generation (body_ms is when Ark's answer ended).
   download_tries?: number
   download_bytes?: number
   download_ms?: number
@@ -125,6 +141,7 @@ const stored = z.object({
   error_code: z.string().max(120).optional(),
   data: z.number().int().nonnegative().optional(),
   request_id: z.string().max(200).optional(),
+  client_request_id: z.string().regex(CLIENT_REQUEST_ID).optional(),
   billed: z.boolean().optional(),
   download_tries: z.number().int().nonnegative().optional(),
   download_bytes: z.number().int().nonnegative().optional(),

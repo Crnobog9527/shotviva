@@ -3,7 +3,8 @@
 /* The four legal pages (T45): design/comps-v3-b/legal.html, ported class for class with an
    `mk-legal` prefix. A 68ch reading measure at 17px, serif section titles with mono counters, a
    contents list that is a folded card on phones and a sticky column from 1024px. Tokens from
-   globals.css only. English only (ARCHITECTURE §17). */
+   globals.css only. The legal pages are English only (ARCHITECTURE §17); /accessibility shares
+   these rules in both languages. */
 
 @layer components {
   .mk-legal { padding: 32px var(--gutter) 64px; }
@@ -44,6 +45,8 @@
   .mk-legal-text { margin-top: 32px; max-width: 68ch; font-size: 17px; line-height: 1.65; counter-reset: mk-sec; }
   .mk-legal-intro { color: var(--bone-dim); }
   .mk-legal-text section { margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--hairline); scroll-margin-top: 80px; }
+  /* Sections take focus from the contents links (tabindex -1) only so a screen reader carries on there; no outline round the whole section. */
+  .mk-legal-text section:focus { outline: none; }
   .mk-legal-text section.n { counter-increment: mk-sec; }
   .mk-legal-text h2 { display: flex; align-items: baseline; gap: 14px; font: 400 28px/1.15 var(--font-display); letter-spacing: -0.02em; }
   .mk-legal-text section.n h2::before { content: counter(mk-sec); flex: none; min-width: 20px; font: 400 14px/1 var(--font-mono); color: var(--muted-foreground); }

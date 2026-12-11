@@ -9,7 +9,7 @@ import { SignupCodeResult } from '@/core/auth/signup-result'
 import { UpdateSlot } from '@/core/app-update'
 import { ServiceWorkerSlot } from '@/core/offline'
 import { registersServiceWorker } from '@/core/offline/server'
-import { htmlLang, isLocale, publicClientMessages } from '@/core/i18n'
+import { htmlLang, isLocale, pickMessages } from '@/core/i18n'
 import { TranslatedPathsProvider } from '@/core/i18n/ui'
 import { rootMetadata, ShortcutTitleSync } from '@/core/seo'
 import { foodSwitches, serviceWorkerEnabled, serviceWorkerShellEnabled } from '@/core/system-settings'
@@ -18,6 +18,8 @@ import { FoodTogglesProvider } from '@/core/templates/offered-toggles'
 import { GeistFonts } from '@/core/ui/geist-fonts'
 import { MiSansStylesheet } from '@/core/ui/misans-stylesheet'
 import { site } from '@/site/site.config'
+
+import { ROUTE_MESSAGES } from './client-message-keys'
 
 
 // Default robots is noindex; only paths in site.indexing opt in (core/seo/indexing.ts). The web
@@ -45,9 +47,9 @@ export function generateStaticParams() {
 
 export default async function RootLayout({ children }: LayoutProps<'/[locale]'>) {
   const locale = await rootLocale()
-  // What public pages' client components read: not the server-only namespaces (the admin entry's
-  // label, spec #186), nor what only the logged-in app reads, which the (app) layout adds.
-  const messages = publicClientMessages(await getMessages())
+  // Only what this layout's own slots and the root error panel read: each group layout and page
+  // below hands its own client components what they read (client-message-keys.ts).
+  const messages = pickMessages(await getMessages(), ROUTE_MESSAGES.root)
   const lang = isLocale(locale) ? locale : site.locales.default
   // 优化摆盘 and 优化器皿 are each offered only while its site-wide switch is on (cached, own tag).
   const [food, serviceWorker, shell] = await Promise.all([foodSwitches(), serviceWorkerEnabled(), serviceWorkerShellEnabled()])

@@ -27,7 +27,10 @@ export function initBrowserAnalytics(): void {
   if (!sentry.enabled && !key && !pvuvSite) return
   afterLoad(() => {
     // PVUV.ai: its own script tag, only where cookies are allowed (watchPvuvConsent for the rest).
-    if (pvuvSite && cookiesAllowed(readConsent())) loadPvuv(pvuvSite)
+    if (pvuvSite && cookiesAllowed(readConsent())) {
+      loadPvuv(pvuvSite)
+      void loadNavTiming()
+    }
     void loadSdks({
       sentry: sentry.enabled
         ? async () => {
@@ -113,6 +116,13 @@ const enabled = () => posthogOn() || pvuvOn()
 // Lighthouse, 2026-11-11). One shared import, so events keep the order they were tracked in.
 let events: Promise<typeof import('../events')> | null = null
 const loadEvents = () => (events ??= import('../events'))
+let navTiming: Promise<typeof import('./nav-timing')> | null = null
+let navTimingReady = false
+const loadNavTiming = () =>
+  (navTiming ??= import('./nav-timing').then((module) => {
+    navTimingReady = true
+    return module
+  }))
 
 // Browser events of the §16.2 dictionary only; money and credit events are server-side.
 // Checked before anything is sent; sent once PostHog is in (sdk.ts queues the first seconds).
@@ -199,6 +209,15 @@ export function resetIdentity(): void {
 // (tracing is off, sentry-options.ts), so navigations are not queued.
 // PostHog's replay is held off before /admin and /checkout are shown and let go after them.
 export function onRouterTransitionStart(href: string, navigationType: string): void {
+  // The move's duration for PVUV (nav-timing.ts); measured only when it can be sent. The start and
+  // the page it leaves are read now; the module itself is fetched after the page's load (above),
+  // so it is not in any page's first-load JavaScript.
+  if (pvuvOn()) {
+    const at = performance.now()
+    const address = window.location.pathname
+    const late = !navTimingReady
+    void loadNavTiming().then((m) => m.timeMove(href, navigationType, at, address, late, (timing) => track('nav_timing', timing)))
+  }
   const sdks = loadedSdks()
   sdks?.sentry?.captureRouterTransitionStart(href, navigationType)
   if (sdks?.posthog) syncPosthog(sdks.posthog, readConsent(), href)

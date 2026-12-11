@@ -50,6 +50,17 @@ const serverEnvSchema = z.object({
   ...assetsEnvShape,
   // OpenAI image provider (modules/image/provider); the key is required on first use.
   OPENAI_API_KEY: optionalSecret,
+  // Seedream recovery E (daily Ark reconciliation): a read-only IAM sub-user's access key, allowed
+  // only Ark GetInferenceUsage, and the resource id (ApikeyID, not the key) of the production
+  // Ark API key. All unset → the cron does nothing. Never logged.
+  VOLC_ARK_USAGE_ACCESS_KEY_ID: optionalSecret,
+  VOLC_ARK_USAGE_SECRET_ACCESS_KEY: optionalSecret,
+  ARK_RECONCILE_APIKEY_ID: optionalSecret,
+  // Seedream recovery D: a read-only IAM sub-user's key allowed only tls:SearchLogs on Ark's
+  // ark-inference-log topic, and that topic's id. Any unset → failures refund at once as before.
+  VOLC_TLS_ACCESS_KEY_ID: optionalSecret,
+  VOLC_TLS_SECRET_ACCESS_KEY: optionalSecret,
+  ARK_TLS_TOPIC_ID: optionalSecret,
   OPENAI_IMAGE_MODEL: z.preprocess(blankAsUnset, z.string().min(1).default('gpt-image-2.5-sunburst')),
   // Yuan per US dollar for providers that bill in CNY (Volcano Engine Ark, ARCHITECTURE §10.0):
   // their per-image list price is converted with this rate into cost_usd. Default: the PBOC
@@ -88,6 +99,9 @@ const serverEnvSchema = z.object({
   // Switches the wishlist on for validation outside production (core/wishlist isWishlistEnabled).
   // Ignored when VERCEL_ENV is 'production', so it can never turn the feature on for real users.
   FEATURE_WISHLIST_PREVIEW: z.preprocess(blankAsUnset, z.enum(['on', 'off']).default('off')),
+  // Share pages' images through the image CDN (core/work-share/share-image-host.ts). On only once
+  // EdgeOne has its short-cache rule for /api/s/w/*; needs NEXT_PUBLIC_IMAGE_CDN_URL too.
+  SHARE_IMAGES_VIA_CDN: z.preprocess(blankAsUnset, z.enum(['on', 'off']).default('off')),
   ...waffoEnvShape,
   // Phone sign-in (T63): the SMS adapter and the Send SMS hook secret (core/sms).
   ...smsEnvShape,

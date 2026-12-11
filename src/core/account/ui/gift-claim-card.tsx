@@ -66,7 +66,9 @@ function PhoneClaim({ credits, actions }: { credits: number; actions: GiftClaimA
           <span>{t('phoneLabel')}</span>
           <span className="flex items-center gap-2">
             <span className="text-muted-foreground">+86</span>
-            <Input name="phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder={t('phonePlaceholder')} value={phone} onChange={event => setPhone(event.target.value)} readOnly={codeStep} />
+            {/* Mounted by the click on 「Add a phone number」, whose button goes away: focus moves on to
+                the field instead of falling to <body> (WCAG 2.4.3). */}
+            <Input name="phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder={t('phonePlaceholder')} value={phone} onChange={event => setPhone(event.target.value)} readOnly={codeStep} autoFocus />
           </span>
         </label>
         {codeStep ? null : (

@@ -15,7 +15,6 @@
       "photoReadyHint": "Your photo replaces the example",
       "stageAlt": "{name}: an example of the finished photo",
       "changeTemplate": "Template: {name}. Change template",
-      "changeSize": "Size: {name}. Change size",
       "notePlaceholder": "Anything to change?",
       "uploadPhoto": "Upload photo",
       "dockGenerate": "Generate",
@@ -758,7 +757,6 @@
     },
     "series": {
       "count": "{count, plural, one {# template} other {# templates}}",
-      "cardAria": "{name}, a series of {count, plural, one {# template} other {# templates}}. Pick one",
       "coverAlt": "{name} series example",
       "members": "{name} · {count, plural, one {# template} other {# templates}}",
       "badge": "Series",
@@ -780,7 +778,6 @@
       "phone": "Phone",
       "ai": "AI",
       "example": "Real example",
-      "featureAria": "{name}, video template, {category}. Make one",
       "featureMeta": "{category} · video",
       "compareAria": "Compare the real phone photo and the AI result",
       "phonePhotoAlt": "Real phone photo",
@@ -1597,6 +1594,7 @@
       "new": {
         "typeLabel": "What is it about?",
         "bodyLabel": "Message",
+        "required": "(required)",
         "placeholder": "Tell us what happened, or what you'd like to see.",
         "counter": "{count}/{max}",
         "paymentLabel": "Which payment?",
@@ -1611,6 +1609,8 @@
         "submit": "Send",
         "submitting": "Sending…",
         "errors": {
+          "typeMissing": "Choose what it is about.",
+          "bodyMissing": "Write a message.",
           "RATE_LIMITED": "You've sent 5 tickets in the last 24 hours. Please try again later.",
           "INVALID_INPUT": "Choose a type and write a message of up to 2,000 characters. A refund request needs a payment.",
           "NOT_FOUND": "That payment or work isn't on your account.",
@@ -2641,9 +2641,9 @@
       "bundleCount": "{count} picked",
       "bundleAllIn": "All {count} {category} templates →",
       "bundleAll": "All {count} templates →",
-      "stripPick": "{name}. Use this template",
+      "useHint": "Use this template",
       "heroScenesLabel": "Phone photos and results from a few templates",
-      "bundleAria": "{name}, showing {template}. Use this template",
+      "showingHint": "Showing {template}",
       "seriesOpen": "Open the series",
       "freeTag": "Free · public",
       "paidTag": "Paid · private",
@@ -3171,5 +3171,8 @@
     "ctaText": "Upload one phone photo and get a polished result in about 30 seconds.",
     "cta": "Try Shotviva free",
     "ctaSignedIn": "Create a photo"
+  },
+  "a11y": {
+    "skip": "Skip to content"
   }
 }

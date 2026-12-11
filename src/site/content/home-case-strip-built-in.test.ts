@@ -10,7 +10,7 @@ import { heroOptionContent, HERO_OPTIONS } from '../experiments/hero-options'
 import { homeCaseStrip } from './home-case-strip'
 
 const covered = (id: string) => ({ id, name: id, description: null, coverBeforeUrl: `https://a.test/${id}-b.webp`, coverAfterUrl: `https://a.test/${id}-a.webp` })
-const messages = { marketing: { home: { stripPick: 'Use {name}', bundleAria: '{name}, showing {template}', bundleBadge: 'Set', bundleCount: '{count} picked', phone: 'Real phone photo', ai: 'AI' } } }
+const messages = { marketing: { home: { useHint: 'Use this template', showingHint: 'Showing {template}', bundleBadge: 'Set', bundleCount: '{count} picked', phone: 'Real phone photo', ai: 'AI' } } }
 const Provider = NextIntlClientProvider as ComponentType<{ locale: string; messages: typeof messages; children?: ReactNode }>
 
 // Every built-in 「更多真实案例」 pair (Codex, #930 step 5): it names the template its pictures were

@@ -99,6 +99,28 @@ describe('the image by link, downloaded with resume (response_format url)', () =
   })
 })
 
+describe('the download time in the attempt', () => {
+  it('times the download alone, not the generation before it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const image = Buffer.from(await png(), 'base64')
+      const { fetcher } = router([() => {
+        vi.setSystemTime(Date.now() + 4_000)
+        return new Response(image, { headers: { 'content-length': String(image.length) } })
+      }])
+      const slow: typeof fetch = async (url, init) => {
+        if (String(url).endsWith('/images/generations')) vi.setSystemTime(Date.now() + 70_000)
+        return fetcher(url, init)
+      }
+      const { attempts } = await run(slow)
+      expect(attempts[0]?.body_ms).toBeGreaterThanOrEqual(70_000)
+      expect(attempts[0]?.download_ms).toBe(4_000)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('a download that cannot finish', () => {
   it('download_failed after every try, transient, with the billed usage kept', async () => {
     const down = () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'ECONNRESET' }) }) }

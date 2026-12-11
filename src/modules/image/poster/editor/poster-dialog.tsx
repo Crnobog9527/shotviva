@@ -23,7 +23,7 @@ import { StudioBar, StudioForm } from './poster-studio'
 
 // poolChoice: an active org member's org shares (§6.5), which are all they may spend.
 type Context = { balance: Balance; concurrency: number; poolChoice?: PoolChoiceOffer | null }
-type Switcher = { series: PosterSeries | null; onSwitch(id: string): void }
+type Switcher = { series: PosterSeries | null; onSwitch(id: string): void; returnFocus?(): HTMLElement | null }
 type Props = Context & Switcher & { id: string | null; summary: CatalogueTemplate | null; onClose(): void }
 
 // A poster template's editor as a dialog over Create (ARCHITECTURE §5.3; Owner 2026-11-14: no
@@ -48,7 +48,7 @@ type SheetProps = Context & Switcher & { template: StudioTemplate; summary: Cata
 const posterCredits = (poolChoice: PoolChoiceOffer | null, summary: CatalogueTemplate | null) =>
   ({ orgOnly: poolChoice !== null, privateOnly: summary?.privateOnly ?? true })
 
-function PosterSheet({ template, summary, open, series, onSwitch, onClose, balance: held, concurrency, poolChoice = null }: SheetProps) {
+function PosterSheet({ template, summary, open, series, onSwitch, onClose, returnFocus, balance: held, concurrency, poolChoice = null }: SheetProps) {
   const t = useTranslations('app.poster')
   const tApp = useTranslations('app')
   const router = useRouter()
@@ -70,6 +70,7 @@ function PosterSheet({ template, summary, open, series, onSwitch, onClose, balan
     <CreateSheet
       open={open}
       onOpenChange={(next) => !next && onClose()}
+      returnFocus={returnFocus}
       title={template.name}
       description={[summary?.categoryName, summary?.description].filter(Boolean).join(' · ')}
       hint={t('dialogHint')}

@@ -1,10 +1,14 @@
 'use server'
 
+import { after } from 'next/server'
+
 import { createAdminSupabase, requireApiUser } from '@/core/auth'
+import { warmSharePage } from '@/core/cdn/share-warm'
 import { toAppError } from '@/core/errors'
 import { localized } from '@/core/i18n/server'
 import { logger } from '@/core/logger'
-import { createWorkShare } from '@/core/work-share'
+import { r2Store } from '@/core/storage'
+import { createWorkShare, shareImageHost, warmDisplayCopies } from '@/core/work-share'
 import type { CreateShareRequest, CreateShareResult } from '@/modules/image'
 
 // 作品集分享 (ARCHITECTURE §6.2): server actions are public endpoints, so this checks the session
@@ -16,7 +20,12 @@ export async function createWorkShareAction(request: CreateShareRequest): Promis
   try {
     const user = await requireApiUser()
     const id = await createWorkShare(createAdminSupabase(), user.id, request)
-    return { path: await localized(`/s/w/${id}`) }
+    const path = await localized(`/s/w/${id}`)
+    // The first person to open the link finds the page made (core/cdn/share-warm.ts).
+    warmSharePage(path)
+    // …and, when its images go through the image CDN, their small copies made (share-images.ts).
+    if (shareImageHost()) after(() => warmDisplayCopies({ db: createAdminSupabase(), store: r2Store() }, id))
+    return { path }
   } catch (error) {
     const appError = toAppError(error)
     // Someone else's work, a deleted, unfinished or rejected one: the picker is stale or the work

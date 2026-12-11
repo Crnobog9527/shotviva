@@ -77,6 +77,7 @@ export function HomeGenerator({ templates: all, catalogue, defaultId, viewer, ho
   const state = useHomeGenerator({ templates, defaultId, viewer, find: picker.find })
   const [pickerOn, setPickerOn] = useState<string | null>(null)
   const [pickerPath, setPickerPath] = useState<readonly string[]>([])
+  const [pickerOpener, setPickerOpener] = useState<HTMLElement | null>(null)
   // The visitor opened the browse list or the panel: the random opening no longer swaps the card.
   const interactedRef = useRef(false)
   const file = useRef<HTMLInputElement>(null)
@@ -98,9 +99,10 @@ export function HomeGenerator({ templates: all, catalogue, defaultId, viewer, ho
   )
   useHeaderUpload(past ? (canStartWithoutPicking ? 'generate' : 'upload') : null, fromHeader)
   const openCatalogue = picker.open
-  const onPreview = useCallback((id: string, path: readonly string[] = []) => {
+  const onPreview = useCallback((id: string, path: readonly string[] = [], opener: HTMLElement | null = null) => {
     interactedRef.current = true
     setPickerPath(path)
+    setPickerOpener(opener)
     setPickerOn(id)
     openCatalogue()
   }, [openCatalogue])
@@ -114,7 +116,7 @@ export function HomeGenerator({ templates: all, catalogue, defaultId, viewer, ho
   // line for the small card and the panel's sign-up bar.
   const gift = t('gift', { images: freeImages })
   const shared = { state, gift, onPickPhoto: () => file.current?.click(), onPhotoPicked: withPhoto, fileInputId: fileId,
-    onOpenPicker: () => { if (current) onPreview(current) }, onSignUp: () => { if (current) opened.open({ templateId: current, set: null }) } }
+    onOpenPicker: (opener: HTMLElement) => { if (current) onPreview(current, [], opener) }, onSignUp: () => { if (current) opened.open({ templateId: current, set: null }) } }
   // Signed in, the picker's hearts save on the visitor's account; signed out a heart goes to
   // sign-in and comes back here to save it (T83).
   return (
@@ -141,14 +143,15 @@ export function HomeGenerator({ templates: all, catalogue, defaultId, viewer, ho
       <TemplatePicker
         openOn={pickerOn}
         openPath={pickerPath}
+        opener={pickerOpener}
         catalogue={picker.data}
         failed={picker.failed}
         onRetry={picker.open}
         onClose={() => setPickerOn(null)}
-        onPick={(picked) => {
+        onPick={(picked, opener) => {
           setPickerOn(null)
           trackTemplateView(picked, 'home_picker')
-          opened.open({ templateId: picked.id, set: null })
+          opened.open({ templateId: picked.id, set: null }, opener)
         }}
         sampleOf={sampleFor}
         thumbOf={thumbFor}

@@ -156,4 +156,13 @@ describe('listRunningJobIds', () => {
     await db.query("update public.generation_jobs set created_at = now() - interval '7 minutes' where id = $1", [stale.id])
     expect(await listRunningJobIds(serviceSupabase(), userId, new Date())).toEqual([fresh.id])
   })
+
+  it('leaves out a young job held for recovery until its hold ends (isLiveRunning)', async () => {
+    const userId = await createUser(db, { freeCredits: 10 })
+    const held = await reserveJob(service, job(userId))
+    const over = await reserveJob(service, job(userId))
+    await db.query("update public.generation_jobs set recovery_until = now() + interval '5 minutes' where id = $1", [held.id])
+    await db.query("update public.generation_jobs set recovery_until = now() - interval '1 second' where id = $1", [over.id])
+    expect(await listRunningJobIds(serviceSupabase(), userId, new Date())).toEqual([over.id])
+  })
 })

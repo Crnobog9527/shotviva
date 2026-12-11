@@ -24,4 +24,13 @@ describe('checks-verify', () => {
     expect(verify(all({ typecheck: part('success', 'false') })).ok).toBe(false)
     expect(verify(null).ok).toBe(false)
   })
+
+  it('counts the a11y job exactly when the workflow declares it', () => {
+    expect(verify(all({ a11y: part() })).ok).toBe(true)
+    expect(verify(all({ a11y: part('success', 'false') })).ok).toBe(false)
+    for (const result of ['failure', 'cancelled', 'skipped']) expect(verify(all({ a11y: part(result) })).ok, result).toBe(false)
+    expect(verify(all({ a11y: { result: 'success' } })).ok).toBe(false)
+    // A run from a workflow without the job (a PR opened before it was added).
+    expect(verify(all()).rows.map((row) => row.part)).toEqual(['lint', 'typecheck', 'unit', 'build'])
+  })
 })

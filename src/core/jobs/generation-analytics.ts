@@ -61,6 +61,8 @@ export async function settleTracked<T>(
   const started = now()
   try {
     const settled = await settle()
+    // Held for Ark log recovery (still running): neither a success nor a failure yet.
+    if ((settled as { status?: unknown } | null)?.status === 'running') return settled
     track('generate', generateEventProps(job, category, { status: 'succeeded' }, now() - started, options.batchSize), ctx)
     return settled
   } catch (error) {

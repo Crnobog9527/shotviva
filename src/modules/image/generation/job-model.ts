@@ -53,6 +53,33 @@ export type TrackedJob = {
   settledAt?: number
   // Object URL of the picked photo; this tab only, never persisted.
   previewUrl?: string
+  // The server holds it while its image is looked up (recovery D), until then (ms epoch): still
+  // shown as running, but no request of this tab is in flight for it.
+  heldUntil?: number
+}
+
+// Held: running, no provider call, not counted against the concurrency (scheduler).
+export const isHeld = (job: TrackedJob, now: number) => job.status === 'running' && (job.heldUntil ?? 0) > now
+
+// Photos in flight for the concurrency check on Create: the server's list at render plus this
+// tab's own. A job this tab saw settle, or saw held for recovery, may still be in the server's
+// (older) list, so it is taken out: a held job makes no provider call and takes no slot, the same
+// rule as the scheduler and the server's isLiveRunning. No clock needed: a hold is set at
+// settlement and runs at least to minute 8, so once it ends the job is past the 6-minute cut and
+// not live either way.
+export function runningCount(serverIds: readonly string[], jobs: readonly TrackedJob[]): number {
+  const ids = new Set(serverIds)
+  for (const job of jobs) {
+    if (job.status === 'running' && job.heldUntil == null) ids.add(job.id)
+    else ids.delete(job.id)
+  }
+  return ids.size
+}
+
+// A running answer only says whether the server holds it.
+function heldFrom(job: TrackedJob, view: JobView): TrackedJob {
+  const until = view.recovery_until ? Date.parse(view.recovery_until) : NaN
+  return Number.isFinite(until) && until !== job.heldUntil ? { ...job, heldUntil: until } : job
 }
 
 export type ErrorBodyLike = { code?: string; message?: string; refunded?: boolean; required_tier?: MembershipTier; remaining?: number }
@@ -60,7 +87,7 @@ export type ErrorBodyLike = { code?: string; message?: string; refunded?: boolea
 const settled = (now: number) => ({ retryAt: undefined, settledAt: now })
 
 export function applyView(job: TrackedJob, view: JobView, now = Date.now()): TrackedJob {
-  if (view.status === 'running') return job
+  if (view.status === 'running') return heldFrom(job, view)
   if (view.status === 'succeeded') return { ...job, ...settled(now), status: 'succeeded', fileUrl: view.file_url, creditPool: view.credit_pool, mark: view.mark ?? (view.credit_pool === 'free' ? 'corner' : null), visibility: view.visibility, transparent: view.transparent ?? null }
   return { ...job, ...settled(now), status: 'failed', failure: { code: view.error_code ?? 'GENERATION_FAILED', message: '', refunded: true } }
 }
@@ -75,8 +102,9 @@ export function applyError(job: TrackedJob, body: ErrorBodyLike, now = Date.now(
 // What a reload brings back: every unsettled job, and the settled ones a workspace is still
 // showing (`keep`), so a refresh lands on the same developing list or result. A running job
 // older than the function limit died with its function (same 6 minutes as core/jobs
-// RUNNING_STALE_MS); a queued one is dropped after an hour, the photo's moment has passed; a
-// settled one after 30 minutes (it is in Photos anyway).
+// RUNNING_STALE_MS) unless the server holds it for recovery (until heldUntil); a queued one is
+// dropped after an hour, the photo's moment has passed; a settled one after 30 minutes (it is in
+// Photos anyway).
 const RUNNING_STALE_MS = 6 * 60 * 1000
 const QUEUED_STALE_MS = 60 * 60 * 1000
 const SETTLED_KEEP_MS = 30 * 60 * 1000
@@ -89,7 +117,7 @@ export function serialize(jobs: readonly TrackedJob[], keep: ReadonlySet<string>
 }
 
 function fresh(job: TrackedJob, now: number): boolean {
-  if (job.status === 'running') return now - job.startedAt < RUNNING_STALE_MS
+  if (job.status === 'running') return now - job.startedAt < RUNNING_STALE_MS || isHeld(job, now)
   if (job.status === 'queued') return now - job.queuedAt < QUEUED_STALE_MS
   return job.settledAt !== undefined && now - job.settledAt < SETTLED_KEEP_MS
 }
@@ -98,10 +126,11 @@ function fresh(job: TrackedJob, now: number): boolean {
 // and is sent again under the same id: the server answers with the job it already has (no
 // second charge) or starts it if the first request never arrived. One without a body (written
 // before T28) can only be polled.
-function resumed(job: TrackedJob): TrackedJob {
+// A held job is not resent: the server has it and is finishing it; it is polled.
+function resumed(job: TrackedJob, now: number): TrackedJob {
   const queuedAt = job.queuedAt ?? job.startedAt
   const batchSize = job.batchSize ?? 1
-  if (job.status === 'running' && job.body) return { ...job, queuedAt, batchSize, status: 'queued', retryAt: undefined }
+  if (job.status === 'running' && job.body && !isHeld(job, now)) return { ...job, queuedAt, batchSize, status: 'queued', retryAt: undefined }
   return { ...job, queuedAt, batchSize }
 }
 
@@ -112,7 +141,7 @@ export function restore(raw: string | null, now: number): TrackedJob[] {
     if (!Array.isArray(parsed)) return []
     return (parsed as TrackedJob[])
       .filter((job) => job && typeof job.id === 'string' && fresh(job, now))
-      .map(resumed)
+      .map((job) => resumed(job, now))
   } catch {
     return []
   }

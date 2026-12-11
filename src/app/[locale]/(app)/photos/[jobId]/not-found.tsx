@@ -11,6 +11,7 @@ export default function PhotoNotFound() {
   return (
     <AppPage>
       <EmptyState
+        pageTitle
         icon="missing"
         title={t('title')}
         body={t('body')}

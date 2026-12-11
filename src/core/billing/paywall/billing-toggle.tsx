@@ -59,7 +59,9 @@ function SaveBadge({ saving, solid }: { saving: YearlySaving; solid: boolean }) 
     <span
       className={cn(
         "inline-flex h-[22px] items-center gap-1 rounded-full px-[7px] text-caption leading-none font-medium tracking-[-0.01em] transition-colors",
-        solid ? "bg-primary text-primary-foreground" : "bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] text-primary",
+        // Safelight text on its own 16% tint is 4.1:1 at this size (WCAG 1.4.3 asks 4.5): bone text
+        // keeps the tint as the accent.
+        solid ? "bg-primary text-primary-foreground" : "bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] text-foreground",
       )}
     >
       {t.rich("savePct", { pct: saving.upTo, same: String(saving.byTier.every(t => t.pct === saving.pct)), about: String(saving.about), b: (chunks) => <b className="font-mono font-medium">{chunks}</b> })}

@@ -1,3 +1,4 @@
+import { ACCESSIBILITY_UPDATED } from './legal/accessibility'
 import { LAST_UPDATED } from './legal/shared'
 
 // <lastmod> for every sitemap address (SEO patch v5 item 2): the day the page's own content last
@@ -18,6 +19,7 @@ export const PAGE_LASTMOD: Readonly<Record<string, string>> = {
   '/privacy': LAST_UPDATED,
   '/refund-policy': LAST_UPDATED,
   '/acceptable-use': LAST_UPDATED,
+  '/accessibility': ACCESSIBILITY_UPDATED,
   '/zh': '2026-12-03',
   '/zh/image-to-image-generator': '2026-11-24',
   '/zh/commercial-photography': '2026-11-24',
@@ -25,4 +27,5 @@ export const PAGE_LASTMOD: Readonly<Record<string, string>> = {
   '/zh/hospitality-photography': '2026-12-03',
   '/zh/pricing': '2026-11-24',
   '/zh/template-requests': '2026-11-24',
+  '/zh/accessibility': ACCESSIBILITY_UPDATED,
 }

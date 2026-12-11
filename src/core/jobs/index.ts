@@ -36,7 +36,7 @@ export {
   type ProviderPrices,
   type ProviderUsage,
 } from './provider'
-export { RATE_LIMIT, assertWithinRateLimit, countsAgainst, isLiveRunning, rateLimitVerdict, type ReplayOf } from './rate-limit'
+export { RATE_LIMIT, assertWithinRateLimit, countsAgainst, isLiveRunning, isShownRunning, rateLimitVerdict, type ReplayOf } from './rate-limit'
 export { accountLimits } from './account-limits'
 export { decodeOwnJobsCursor, encodeOwnJobsCursor, listMonthWorks, listOwnJobs, listOwnPhotoCategories, listOwnRunning, listRunningJobIds, ownJobsByIds, ownJobsFilterFrom, PHOTOS_PAGE, type MonthWorks, type OwnJobs, type OwnJobsCursor, type OwnJobsFilter, type OwnPhotoCategory } from './own-jobs'
 export { ENV_PROVIDER_SOURCE, modelFromTag, providerTag } from './provider-tag'

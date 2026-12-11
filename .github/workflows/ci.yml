@@ -258,6 +258,84 @@ jobs:
           path: ${{ runner.temp }}/next-build.tar.gz
           retention-days: 1
           compression-level: 0
+      # axe-core over the public pages at 1440 and 375: WCAG 2.0/2.1 A and AA, against the server
+      # the SEO step started, with the runner's own Chrome (no browser download). Last, so nothing
+      # a visit writes reaches the fingerprint or the artifact above.
+      - name: Accessibility (axe)
+        if: steps.changes.outputs.code == 'true'
+        env:
+          A11Y_BROWSER_CHANNEL: chrome
+        run: pnpm a11y:check http://localhost:3000
+
+  # axe over the signed-in app at 1440 and 375 (scripts/a11y-app.ts): Create with the creation
+  # dialog, the paywall and the payment method sheet, Photos, Account and every sheet it opens,
+  # Help & feedback after an empty submit, and pricing. Its own build of this
+  # commit talks to the job's own local Supabase; a throwaway account signs in through the site's
+  # /auth/confirm email link, as `pnpm qa:login` does on the test site. The keys are the local
+  # stack's defaults from `supabase status`, never a secret, and the scan refuses any address that
+  # is not on this runner (scripts/a11y-local.ts). Nothing reaches Waffo, Stripe or an image
+  # provider. A part of "lint · typecheck · test · build" (scripts/ci/checks-verify.mjs).
+  a11y:
+    needs: edit
+    if: >-
+      !cancelled() && needs.edit.outputs.body_only != 'true'
+    name: accessibility (signed in)
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.code == 'true'
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - if: steps.changes.outputs.code == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm install --frozen-lockfile
+      # The DB shards' services, so the image cache is shared with them.
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/supabase-start
+        with:
+          exclude: studio,imgproxy,edge-runtime,analytics,vector,inbucket,functions,realtime,storage
+      - name: Point the build at the local stack
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SUPABASE_DB_URL=$DB_URL"
+          } >> "$GITHUB_ENV"
+      # Before the build: the catalogue the build prerenders must have the scan's templates.
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm a11y:seed
+      # Read only: main's build cache speeds this build up; this job never saves one.
+      - if: steps.changes.outputs.code == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .next/cache
+          key: next-cache-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-cache-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      # Its fetch cache keeps catalogue reads across builds; this build reads the seeded stack.
+      - if: steps.changes.outputs.code == 'true'
+        run: |
+          rm -rf .next/cache/fetch-cache
+          pnpm build
+      - name: Accessibility, signed in (axe)
+        if: steps.changes.outputs.code == 'true'
+        env:
+          A11Y_BROWSER_CHANNEL: chrome
+        run: |
+          pnpm start > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/robots.txt && break; sleep 1; done
+          pnpm a11y:check http://localhost:3000 --signed-in || { tail -50 /tmp/next-start.log; exit 1; }
 
   # The required "lint · typecheck · test · build". Runs even when a part failed or the run was
   # cancelled, so it is never skipped (a skipped required check would count as passed). Its
@@ -266,7 +344,7 @@ jobs:
     name: ${{ needs.edit.outputs.body_only == 'true' && 'Ignored PR body edit (code)' || 'lint · typecheck · test · build' }}
     # This existing join samples metadata after all the parallel work. A late superseded run
     # gets its own name instead of replacing the required CI gate for a newer PR title or base.
-    needs: [edit, lint, typecheck, unit, build, db, lighthouse-base, lighthouse, stale, append, expand]
+    needs: [edit, lint, typecheck, unit, build, a11y, db, lighthouse-base, lighthouse, stale, append, expand]
     permissions:
       contents: read
       pull-requests: read
@@ -610,17 +688,81 @@ jobs:
   # had to run passed, and counts a skipped job as passed when it was not needed (Lighthouse with
   # an unchanged fingerprint, everything on a docs-only change). The baseline is advisory: when it
   # fails, Lighthouse runs and decides.
+  #
+  # A body-only edit runs nothing else, but its run is the newest suite on the head, and GitHub
+  # reads the required check from there: with no "CI gate" in it the PR stays blocked ("expected").
+  # So that run's gate is still named "CI gate" and repeats the verdict of the newest real gate on
+  # this head (the head run, a title or base edit, or a carried schema.sql result), after it
+  # completes. It passes only if that gate passed for the PR's current title and base; anything it
+  # cannot match fails closed. A body edit changes no code, title or base, so the verdict holds.
   gate:
-    name: ${{ needs.edit.outputs.body_only == 'true' && 'Ignored PR body edit' || (needs.checks.outputs.metadata == 'superseded' && 'Superseded CI verdict' || 'CI gate') }}
+    name: ${{ needs.edit.outputs.body_only == 'true' && 'CI gate' || (needs.checks.outputs.metadata == 'superseded' && 'Superseded CI verdict' || 'CI gate') }}
     needs: [edit, checks, build, db, lighthouse-base, lighthouse, stale, append, expand]
     permissions:
+      actions: read
       checks: write
       contents: read
       pull-requests: read
-    if: always() && needs.edit.outputs.body_only != 'true'
+    if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Keep this the first step: other gates tell a repeating gate by this step not being skipped.
+      - name: Repeat the head's CI gate verdict for a body-only edit
+        if: needs.edit.outputs.body_only == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          STEP: Repeat the head's CI gate verdict for a body-only edit
+        run: |
+          set -euo pipefail
+          [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad head"; exit 1; }
+          live() {
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+              jq -e --arg head "$PR_HEAD" --arg title "$PR_TITLE" --arg base "$PR_BASE" \
+                '.head.sha == $head and .title == $title and .base.ref == $base' > /dev/null
+          }
+          # A gate is a repeat when its first step (this one) ran; a placeholder from the API is no job.
+          repeats() {
+            local steps
+            steps=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$1" 2>/dev/null) || return 1
+            jq -e --arg step "$STEP" 'any(.steps[]?; .name == $step and .conclusion != "skipped")' <<<"$steps" > /dev/null
+          }
+          prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"
+          deadline=$((SECONDS + 45 * 60))
+          while :; do
+            live || { echo "::error::The PR's head, title or base changed; that event's own run decides"; exit 1; }
+            source=""
+            while read -r id status conclusion url; do
+              repeats "$id" && continue
+              source="$id $status $conclusion $url"
+              break
+            done < <(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD/check-runs?check_name=CI%20gate&filter=all&per_page=100" |
+              jq -r '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.id) | reverse | .[] |
+                "\(.id) \(.status) \(.conclusion) \(.details_url)"')
+            if [[ -n "$source" ]]; then
+              read -r id status conclusion url <<<"$source"
+              run_id=${url#"$prefix"}; run_id=${run_id%%/*}
+              [[ "$url" == "$prefix"* && "$run_id" =~ ^[0-9]+$ ]] || { echo "::error::CI gate $id has no run of this repository"; exit 1; }
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" |
+                jq -e --arg title "$PR_TITLE" --arg base "$PR_BASE" --argjson pr "$PR_NUMBER" '
+                  .path == ".github/workflows/ci.yml" and .event == "pull_request" and .display_title == $title
+                  and any(.pull_requests[]?; .number == $pr and .base.ref == $base)' > /dev/null ||
+                { echo "::error::The newest CI gate ($id) is not from this PR's CI run with its current title and base"; exit 1; }
+              if [[ "$status" == completed ]]; then
+                echo "Repeating CI gate $id ($conclusion) from $url"
+                [[ "$conclusion" == success ]] && live && exit 0
+                echo "::error::The head's CI gate did not pass"; exit 1
+              fi
+            fi
+            (( SECONDS < deadline )) || { echo "::error::No completed CI gate on this head in time"; exit 1; }
+            sleep 20
+          done
+      - if: needs.edit.outputs.body_only != 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: refs/heads/main
           sparse-checkout: scripts/ci
@@ -637,9 +779,10 @@ jobs:
           PAGES: ${{ needs.checks.outputs.pages }}
           BASE_PAGES: ${{ needs.lighthouse-base.outputs.pages }}
           EVENT: ${{ github.event_name }}
+        if: needs.edit.outputs.body_only != 'true'
         run: node scripts/ci/ci-gate.mjs
       - name: Verify all applicable PR guards and the current PR state
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.edit.outputs.body_only != 'true'
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}

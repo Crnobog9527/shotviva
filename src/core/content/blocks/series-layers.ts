@@ -23,6 +23,8 @@ export const SIZES_ATTR = 'data-series-sizes'
 // the crossfade moves the card's data-pick-template and label to the template actually on show.
 export const BUNDLE_FIRST_ATTR = 'data-bundle-first'
 export const BUNDLE_LABEL_ATTR = 'data-bundle-label'
+// The card's screen-reader line naming the template on show.
+export const BUNDLE_HINT_ATTR = 'data-bundle-hint'
 export const LAYER_TEMPLATE_ATTR = 'data-layer-template'
 const BUILT_ATTR = 'data-series-built'
 const SIZE = { width: 900, height: 1125 }

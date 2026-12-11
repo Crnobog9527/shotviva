@@ -2,11 +2,12 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { connection } from 'next/server'
 
-import { currentLocale } from '@/core/i18n/server'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { absoluteUrl, notIndexedRobots, pageMetadata } from '@/core/seo'
 import { SharedCollectionCta, SharedCollectionMissing, SharedCollectionPage } from '@/modules/image/work-share-page'
 import { site } from '@/site/site.config'
 
+import { ROUTE_MESSAGES } from '../../../../client-message-keys'
 import { ctaHref, loadShare, shareItems } from './load'
 
 // A shared work collection (ARCHITECTURE §6.2「作品集分享」, Owner 2026-11-22). Public on purpose:
@@ -43,7 +44,14 @@ export async function generateMetadata(route: Route): Promise<Metadata> {
 export default async function SharedCollectionRoute(route: Route) {
   const { locale, view } = await load(route)
   const t = await getTranslations({ locale, namespace: 'workShare' })
-  if (!view) return <SharedCollectionMissing title={t('missingTitle')} text={t('missingText')} home={t('cta')} />
+  if (!view) {
+    // Inside the page's set too, so route-messages.test.ts's check covers this branch as well.
+    return (
+      <ClientMessages keys={ROUTE_MESSAGES.workShare}>
+        <SharedCollectionMissing title={t('missingTitle')} text={t('missingText')} home={t('cta')} />
+      </ClientMessages>
+    )
+  }
   const items = await shareItems(locale, view)
   const text = {
     kicker: t('kicker', { count: items.length }),
@@ -54,5 +62,9 @@ export default async function SharedCollectionRoute(route: Route) {
     emptyText: t('emptyText'),
   }
   const cta = { title: t('ctaTitle'), text: t('ctaText'), action: t('cta') }
-  return <SharedCollectionPage items={items} text={text} cta={<SharedCollectionCta href={ctaHref(locale, view.ref)} text={cta} />} />
+  return (
+    <ClientMessages keys={ROUTE_MESSAGES.workShare}>
+      <SharedCollectionPage items={items} text={text} cta={<SharedCollectionCta href={ctaHref(locale, view.ref)} text={cta} />} />
+    </ClientMessages>
+  )
 }

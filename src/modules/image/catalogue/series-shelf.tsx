@@ -70,9 +70,10 @@ export function SeriesShelf({ series, first, priority, onOpen, onOpenSeries }: P
         ))}
         {more > 0 ? (
           <li className={compare ? 'flex' : 'hidden w-28 flex-none snap-start md:flex'}>
-            <button type="button" onClick={open} aria-label={t('shelfMoreAria', { name: series.name, total })}
-              className="press hairline flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-tile bg-wash text-caption font-medium">
+            <button type="button" onClick={open} aria-haspopup="dialog"
+              className="press hairline relative flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-tile bg-wash text-caption font-medium">
               <span className="font-mono">{t('shelfMore', { count: more })}</span>
+              <span className="sr-only"> {t('shelfMoreAria', { name: series.name, total })}</span>
             </button>
           </li>
         ) : null}

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
 import { SignupCodeProvider } from '@/core/auth/ui'
-import { currentLocale } from '@/core/i18n/server'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { CONNECT_PAGE_PATH } from '@/core/partner'
 import { signupGiftCreditsForSite } from '@/site/billing/signup-gift'
 
@@ -10,6 +10,7 @@ import { googleAction, phoneSendAction, phoneVerifyAction, resendSignupAction, s
 
 import { SignupScreen } from '../auth-screens'
 import { sender } from '../sender'
+import { ROUTE_MESSAGES } from '../../client-message-keys'
 
 // Mainland phone sign-in is offered on the Chinese pages only (ARCHITECTURE §7, T63).
 const phone = { send: phoneSendAction, verify: phoneVerifyAction }
@@ -35,8 +36,10 @@ export default async function SignupPage() {
     phone: locale === 'zh' ? phone : undefined,
   }
   return (
-    <SignupCodeProvider>
-      <SignupScreen {...form} locale={locale} connectPath={CONNECT_PAGE_PATH} />
-    </SignupCodeProvider>
+    <ClientMessages keys={ROUTE_MESSAGES.auth}>
+      <SignupCodeProvider>
+        <SignupScreen {...form} locale={locale} connectPath={CONNECT_PAGE_PATH} />
+      </SignupCodeProvider>
+    </ClientMessages>
   )
 }

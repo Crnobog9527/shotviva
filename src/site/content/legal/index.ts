@@ -2,6 +2,7 @@ import type { FooterLink } from '@/core/content'
 
 import { site } from '../../site.config'
 import { acceptableUsePage } from './acceptable-use'
+import { accessibilityPage } from './accessibility'
 import { privacyPage } from './privacy'
 import { refundPolicyPage } from './refund-policy'
 import { termsPage } from './terms'
@@ -16,8 +17,9 @@ export const contactLink: FooterLink = { href: `mailto:${site.brand.contactEmail
 
 export const footerLinks: readonly FooterLink[] = [
   ...legalPages.map((page) => ({ href: page.path, label: page.label })),
+  { href: accessibilityPage.path, label: accessibilityPage.label },
   contactLink,
 ]
 
-export { acceptableUsePage, privacyPage, refundPolicyPage, termsPage }
+export { acceptableUsePage, accessibilityPage, privacyPage, refundPolicyPage, termsPage }
 export { WECHAT_PAY_LEGAL_EDITS, withWechatPay } from './wechat-pay'

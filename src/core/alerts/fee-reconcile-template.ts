@@ -1,4 +1,4 @@
-import type { FeeReconcileIssue, PaymentFeeReconcileAlert } from './alert-kinds'
+import type { ArkReconcileAlert, FeeReconcileIssue, PaymentFeeReconcileAlert } from './alert-kinds'
 
 // F4 (ARCHITECTURE §6.2 订单手续费 · 对账): the Owner's copy for one reconciliation run's findings.
 
@@ -40,5 +40,26 @@ export function paymentFeeReconcile(alert: PaymentFeeReconcileAlert): { line: st
   return {
     line: `【手续费对账】${parts.join('，')}。例如：${shown}${more}。付款不受影响；佣金先按预估费用，确认期满后再等最多 14 天。请到后台联盟页核对。`,
     path: '/admin/affiliates',
+  }
+}
+
+// Seedream recovery E: the Owner's copy for a day where Ark billed more images than we recorded.
+export function arkReconcile(a: ArkReconcileAlert): { line: string; path: string } {
+  if ('error' in a) {
+    return { line: `【火山出图对账】${a.day} 的火山用量没取到（${a.error}），今天没有对账。请检查对账用的只读密钥和 API Key 资源 ID 是否还有效。`, path: '/admin/jobs' }
+  }
+  if ('mismatch' in a) {
+    return {
+      line: `【火山出图对账】${a.day} 火山按条件查到约 ${a.mismatch.ark} 张图，我们的记录有 ${a.mismatch.ours} 张，火山远少于我们，说明对账条件没对上（API Key 资源 ID、模型名或计费方式），这几天的对账不可信。`
+        + '请到火山方舟 → 用量统计核对同一天的用量，并检查 ARK_RECONCILE_APIKEY_ID 和出图线路里的模型名。',
+      path: '/admin/jobs',
+    }
+  }
+  const hours = a.hours.slice(0, 6).map((hour) => `${String(hour.hour).padStart(2, '0')} 点 火山约 ${hour.ark} / 我们 ${hour.ours}`).join('；')
+  return {
+    line: `【火山出图对账】${a.day} 火山按正式站 Key 计费约 ${a.ark} 张图，我们的记录只有 ${a.ours} 张，多计费约 ${a.extra} 张`
+      + (hours ? `（${hours}${a.hours.length > 6 ? ' 等' : ''}）` : '') + '。'
+      + '可能是图生成了但没回到我们手里，也可能是同一个 Key 上还有别的调用；量少的日子差 1–2 张也可能只是零点前后跨天的任务。请到出图记录按时段查「可能已计费」的任务。',
+    path: '/admin/jobs',
   }
 }

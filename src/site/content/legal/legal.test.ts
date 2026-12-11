@@ -24,9 +24,9 @@ function pageLinks(page: LegalPage): LegalLink[] {
 }
 
 describe('legal pages (T19)', () => {
-  it('has the four pages, all linked from the footer, then Contact (T27)', () => {
+  it('has the four pages, linked from the footer with the accessibility statement, then Contact (T27)', () => {
     expect(legalPages.map((p) => p.path)).toEqual(PATHS)
-    expect(footerLinks.map((l) => l.href)).toEqual([...PATHS, 'mailto:support@shotviva.com'])
+    expect(footerLinks.map((l) => l.href)).toEqual([...PATHS, '/accessibility', 'mailto:support@shotviva.com'])
     expect(footerLinks.at(-1)?.label).toBe('Contact')
   })
 

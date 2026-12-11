@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 
 import { shouldHint, type HintInput } from './language-hint'
+import LanguageHintBubble from './language-hint-bubble'
+
+const consent = vi.hoisted(() => ({ mode: 'hidden' }))
+vi.mock('../../analytics/consent-ui/use-consent', () => ({ useConsent: () => consent }))
+vi.mock('../../public-env', () => ({ publicEnv: { NEXT_PUBLIC_PVUV_SITE: 'site' } }))
+vi.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }))
+vi.mock('../navigation', () => ({ usePathname: () => '/' }))
 
 const TWINS = ['/', '/pricing']
 const hint = (input: Partial<HintInput>) =>
@@ -23,5 +33,25 @@ describe('globe language hint', () => {
     expect(hint({ languages: ['en-US', 'fr'] })).toBe(false)
     expect(hint({ locale: 'zh' })).toBe(false)
     expect(hint({ path: '/terms' })).toBe(false)
+  })
+})
+
+describe('hint on a phone', () => {
+  const markup = () => renderToStaticMarkup(createElement(LanguageHintBubble, { href: '/zh', onDismiss: () => {} }))
+
+  it('is marked held while the cookie bar is asking', () => {
+    consent.mode = 'hidden'
+    expect(markup()).not.toContain('data-held')
+    consent.mode = 'ask'
+    expect(markup()).toContain('data-held')
+  })
+
+  // A fixed child of a box with backdrop-filter is placed inside that box: the toast would be
+  // drawn in the top bar again.
+  it('is not held inside the top bar: its glass is on ::before', () => {
+    const css = readFileSync('src/app/[locale]/(marketing)/marketing.css', 'utf8')
+    const bar = css.match(/\n\s*\.mk-appbar \{[^}]*\}/)?.[0]
+    expect(bar).toBeDefined()
+    expect(bar).not.toContain('filter')
   })
 })

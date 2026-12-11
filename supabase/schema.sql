@@ -5614,6 +5614,9 @@ CREATE TABLE IF NOT EXISTS "public"."generation_jobs" (
     "unlocked_at" timestamp with time zone,
     "unlock_credits" integer,
     "provider_attempts" "jsonb",
+    "recovery_until" timestamp with time zone,
+    "recovery" "jsonb",
+    "recovery_claimed_until" timestamp with time zone,
     CONSTRAINT "generation_jobs_check" CHECK ((("status" = 'running'::"text") = ("finished_at" IS NULL))),
     CONSTRAINT "generation_jobs_check1" CHECK ((("status" <> 'succeeded'::"text") OR ("output_key" IS NOT NULL))),
     CONSTRAINT "generation_jobs_cost_usd_nonnegative" CHECK ((("cost_usd" IS NULL) OR ("cost_usd" >= (0)::numeric))),
@@ -16068,6 +16071,27 @@ $$;
 ALTER FUNCTION "public"."claim_dispute_reminders"("p_dispute_ids" "text"[]) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."claim_held_generation_jobs"("p_limit" integer, "p_lease" interval) RETURNS SETOF "public"."generation_jobs"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  update public.generation_jobs j
+     set recovery_claimed_until = now() + least(greatest(p_lease, interval '10 seconds'), interval '5 minutes')
+   where j.id in (
+     select h.id from public.generation_jobs h
+      where h.status = 'running' and h.recovery_until is not null
+        and (h.recovery_claimed_until is null or h.recovery_claimed_until < now())
+      order by h.recovery_until
+      limit least(greatest(p_limit, 1), 50)
+      for update skip locked
+   )
+  returning j.*;
+$$;
+
+
+ALTER FUNCTION "public"."claim_held_generation_jobs"("p_limit" integer, "p_lease" interval) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."claim_signup_gift"("p_user_id" "uuid", "p_method" "text" DEFAULT NULL::"text") RETURNS "text"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -17319,6 +17343,34 @@ $$;
 
 
 ALTER FUNCTION "public"."handle_new_user"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."hold_generation_job"("p_job_id" "uuid", "p_hold" interval, "p_recovery" "jsonb", "p_attempts" "jsonb", "p_provider_usage" "jsonb" DEFAULT NULL::"jsonb", "p_cost_usd" numeric DEFAULT NULL::numeric) RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_job public.generation_jobs;
+  v_until timestamptz;
+begin
+  if p_hold <= interval '0' or p_hold > interval '10 minutes' then raise exception 'INVALID_INPUT'; end if;
+  if jsonb_typeof(p_recovery) is distinct from 'object' or coalesce(p_recovery ->> 'error_code', '') = '' then
+    raise exception 'INVALID_INPUT';
+  end if;
+  select * into v_job from public.generation_jobs where id = p_job_id for update;
+  if not found or v_job.status <> 'running' or v_job.recovery_until is not null then return false; end if;
+  v_until := least(now() + p_hold, v_job.created_at + interval '13 minutes');
+  if v_until < now() + interval '2 minutes' then return false; end if;
+  update public.generation_jobs
+     set recovery_until = v_until, recovery = p_recovery, provider_attempts = p_attempts,
+         provider_usage = p_provider_usage, cost_usd = p_cost_usd
+   where id = p_job_id;
+  return true;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."hold_generation_job"("p_job_id" "uuid", "p_hold" interval, "p_recovery" "jsonb", "p_attempts" "jsonb", "p_provider_usage" "jsonb", "p_cost_usd" numeric) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."hook_before_user_created"("event" "jsonb") RETURNS "jsonb"
@@ -27242,6 +27294,10 @@ CREATE INDEX "generation_jobs_gallery_idx" ON "public"."generation_jobs" USING "
 
 
 
+CREATE INDEX "generation_jobs_held" ON "public"."generation_jobs" USING "btree" ("recovery_until") WHERE (("status" = 'running'::"text") AND ("recovery_until" IS NOT NULL));
+
+
+
 CREATE INDEX "generation_jobs_moderated_idx" ON "public"."generation_jobs" USING "btree" ("moderation_status", "moderated_at" DESC) WHERE ("moderated_at" IS NOT NULL);
 
 
@@ -32270,6 +32326,11 @@ GRANT ALL ON FUNCTION "public"."claim_dispute_reminders"("p_dispute_ids" "text"[
 
 
 
+REVOKE ALL ON FUNCTION "public"."claim_held_generation_jobs"("p_limit" integer, "p_lease" interval) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."claim_held_generation_jobs"("p_limit" integer, "p_lease" interval) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."claim_signup_gift"("p_user_id" "uuid", "p_method" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."claim_signup_gift"("p_user_id" "uuid", "p_method" "text") TO "service_role";
 
@@ -32429,6 +32490,11 @@ GRANT ALL ON FUNCTION "public"."grant_poster_free_redraw"("p_job_id" "uuid") TO 
 
 
 REVOKE ALL ON FUNCTION "public"."handle_new_user"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "public"."hold_generation_job"("p_job_id" "uuid", "p_hold" interval, "p_recovery" "jsonb", "p_attempts" "jsonb", "p_provider_usage" "jsonb", "p_cost_usd" numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."hold_generation_job"("p_job_id" "uuid", "p_hold" interval, "p_recovery" "jsonb", "p_attempts" "jsonb", "p_provider_usage" "jsonb", "p_cost_usd" numeric) TO "service_role";
 
 
 

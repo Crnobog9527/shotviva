@@ -15,7 +15,7 @@ const collection = {
 vi.mock('server-only', () => ({}))
 vi.mock('next/server', () => ({ connection: async () => undefined }))
 vi.mock('@/app/auth/actions', () => ({ googleAction: async () => undefined }))
-vi.mock('@/core/i18n/server', () => ({ currentLocale: async () => 'en' }))
+vi.mock('@/core/i18n/server', () => ({ currentLocale: async () => 'en', ClientMessages: ({ children }: { children: unknown }) => children }))
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string, values?: object) => (values ? `${key}:${JSON.stringify(values)}` : key) }))
 vi.mock('../../../t/[templateId]/share-cta-slot', () => ({ giftOf: async () => 'gift', signedIn: async () => false }))
 vi.mock('@/modules/image/share-page', () => ({ SharedTemplateMissing: (props: unknown) => ({ missing: props }) }))
@@ -61,8 +61,9 @@ describe('/s/t/[shareId]', () => {
   })
 
   it('hands the page the picks in order with counts, and nothing private', async () => {
-    const element = (await Page(props)) as { props: { children: { props: { collection: unknown; text: { kicker: string; seriesCount: object } } } } }
-    const page = element.props.children.props
+    // <ClientMessages><CollectionViewer><TemplateCollectionPage …/></CollectionViewer></ClientMessages>
+    const element = (await Page(props)) as { props: { children: { props: { children: { props: { collection: unknown; text: { kicker: string; seriesCount: object } } } } } } }
+    const page = element.props.children.props.children.props
     expect(page.collection).toBe(collection)
     expect(page.text.kicker).toBe('kicker:{"count":3}')
     expect(page.text.seriesCount).toEqual({ s1: 'seriesCount:{"count":2}' })

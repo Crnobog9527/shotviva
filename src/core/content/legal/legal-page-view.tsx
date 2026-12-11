@@ -39,7 +39,9 @@ function Contents({ sections, title }: { sections: LegalPage['sections']; title:
 
 function SectionView({ section }: { section: LegalSection }) {
   return (
-    <section id={section.id} aria-labelledby={`${section.id}-heading`} className={section.plain ? undefined : 'n'}>
+    // tabIndex -1: following a contents link moves focus to the section, so a screen reader and the
+    // next Tab carry on from there rather than from the top (no script needed).
+    <section id={section.id} tabIndex={-1} aria-labelledby={`${section.id}-heading`} className={section.plain ? undefined : 'n'}>
       <h2 id={`${section.id}-heading`}>{section.heading}</h2>
       {section.blocks.map((block, i) => (
         <LegalBlockView key={i} block={block} />
@@ -48,22 +50,27 @@ function SectionView({ section }: { section: LegalSection }) {
   )
 }
 
-export function LegalPageView({ page, nav, email }: { page: LegalPage; nav: readonly LegalNavItem[]; email: string }) {
+type Props = { page: LegalPage; nav: readonly LegalNavItem[]; email: string; locale?: 'en' | 'zh' }
+
+// `nav` is empty on the accessibility statement, which uses this layout without the pills.
+export function LegalPageView({ page, nav, email, locale = 'en' }: Props) {
   const t = useTranslations('legal')
   return (
     <div className="mk-legal mk-w">
       <div className="mk-legal-head">
         <h1>{page.h1}</h1>
         <p className="mk-legal-upd">
-          {t.rich('lastUpdated', { date: () => <time dateTime={page.lastUpdated}>{formatLegalDate(page.lastUpdated)}</time> })}
+          {t.rich('lastUpdated', { date: () => <time dateTime={page.lastUpdated}>{formatLegalDate(page.lastUpdated, locale)}</time> })}
         </p>
-        <nav aria-label={t('pagesLabel')} className="mk-legal-set">
-          {nav.map((item) => (
-            <Link key={item.href} href={item.href} aria-current={item.current ? 'page' : undefined}>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        {nav.length ? (
+          <nav aria-label={t('pagesLabel')} className="mk-legal-set">
+            {nav.map((item) => (
+              <Link key={item.href} href={item.href} aria-current={item.current ? 'page' : undefined}>
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
       </div>
       <Contents sections={page.sections} title={t('contents')} />
       <article className="mk-legal-text">

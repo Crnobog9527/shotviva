@@ -50,7 +50,7 @@ export function SizeMenu({ value, onChange, options, photoRatio }: Props) {
   const label = current?.nearest ? app('sizes.closest', { ratio: current.nearest }) : current ? app(`sizes.${current.id}`) : app('workspace.pickSize')
   return (
     <div className="mk-size" ref={root}>
-      <button ref={button} type="button" disabled={!choices.length} className="mk-bchip" aria-expanded={open} aria-controls={id} aria-label={t('changeSize', { name: label })} onClick={() => setOpen(!open)}>
+      <button ref={button} type="button" disabled={!choices.length} className="mk-bchip" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="mk-glyph" aria-hidden>
           {current ? <i style={{ width: current.glyph.w / 2, height: current.glyph.h / 2, borderStyle: current.glyph.dashed ? 'dashed' : 'solid' }} /> : null}
         </span>

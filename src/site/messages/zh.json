@@ -15,7 +15,6 @@
       "photoReadyHint": "已换成你的照片",
       "stageAlt": "{name}模板成品示例",
       "changeTemplate": "模板：{name}，点击更换",
-      "changeSize": "尺寸：{name}，点击更换",
       "notePlaceholder": "有什么想改的？（选填）",
       "uploadPhoto": "上传照片",
       "dockGenerate": "生成",
@@ -758,7 +757,6 @@
     },
     "series": {
       "count": "{count} 个模板",
-      "cardAria": "{name}，系列共 {count} 个模板，选一个开始",
       "coverAlt": "{name} 系列效果示例",
       "members": "{name} · {count} 个模板",
       "badge": "系列",
@@ -780,7 +778,6 @@
       "phone": "原图",
       "ai": "AI",
       "example": "真实案例",
-      "featureAria": "{name}，视频模板，{category}。开始制作",
       "featureMeta": "{category} · 视频",
       "compareAria": "对比真实手机照和 AI 出图",
       "phonePhotoAlt": "真实手机照",
@@ -1597,6 +1594,7 @@
       "new": {
         "typeLabel": "问题类型",
         "bodyLabel": "内容",
+        "required": "（必填）",
         "placeholder": "说说发生了什么，或者你希望我们做什么。",
         "counter": "{count}/{max}",
         "paymentLabel": "哪一笔付款？",
@@ -1611,6 +1609,8 @@
         "submit": "发送",
         "submitting": "发送中…",
         "errors": {
+          "typeMissing": "请选择问题类型。",
+          "bodyMissing": "请填写内容。",
           "RATE_LIMITED": "24 小时内你已经提交了 5 个工单，请稍后再试。",
           "INVALID_INPUT": "请选择类型，并写下不超过 2,000 字的内容。申请退款需要选择对应的付款记录。",
           "NOT_FOUND": "你的账号中没有这笔付款或这张作品。",
@@ -2641,9 +2641,9 @@
       "bundleCount": "精选 {count} 个",
       "bundleAllIn": "全部{category}模板 {count} 个 →",
       "bundleAll": "全部 {count} 个模板 →",
-      "stripPick": "{name}。使用这个模板",
+      "useHint": "使用这个模板",
       "heroScenesLabel": "几个模板的手机照和成图",
-      "bundleAria": "{name}，当前显示：{template}。使用这个模板",
+      "showingHint": "当前显示：{template}",
       "seriesOpen": "打开系列",
       "freeTag": "免费 · 公开",
       "paidTag": "付费 · 私密",
@@ -3171,5 +3171,8 @@
     "ctaText": "上传一张手机照片，约 30 秒拿到成品。",
     "cta": "免费试试 Shotviva",
     "ctaSignedIn": "去创作"
+  },
+  "a11y": {
+    "skip": "跳到正文"
   }
 }

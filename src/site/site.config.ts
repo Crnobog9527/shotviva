@@ -50,6 +50,8 @@ export const site = defineSite({
       '/pricing',
       // The wishlist's public page (Owner 2026-11-25), indexable in both languages.
       '/template-requests',
+      // The accessibility statement (Owner 2026-12-10), indexable in both languages.
+      '/accessibility',
       '/partners',
       '/partners/apply',
       '/partners/join',
@@ -173,6 +175,8 @@ export const site = defineSite({
       '/privacy',
       '/refund-policy',
       '/acceptable-use',
+      // The accessibility statement (Owner 2026-12-10): footer-linked like the legal pages.
+      '/accessibility',
     ],
     // The Vercel project's production address (ARCHITECTURE §12.0).
     canonicalRedirectHosts: ['shotviva.vercel.app'],
@@ -180,7 +184,7 @@ export const site = defineSite({
     // pages joined on 2026-11-12 (SEO patch v5 item 1, Owner): each English vertical and its /zh
     // twin carry hreflang to each other. /hospitality-photography joined on 2026-12-03 (Owner:
     // "中文酒店页现在就放开收录，加上互指"); its keyword-map row followed the same day (shotviva-docs#204).
-    zhIndexablePaths: ['/', '/image-to-image-generator', '/commercial-photography', '/ai-restaurant-menu', '/hospitality-photography', '/pricing', '/template-requests'],
+    zhIndexablePaths: ['/', '/image-to-image-generator', '/commercial-photography', '/ai-restaurant-menu', '/hospitality-photography', '/pricing', '/template-requests', '/accessibility'],
   },
   // The home page's two bills (DESIGN §6.9 item 6), Owner 2026-11-06: styled product photos
   // $50–$350 per image (Shopify, "Product photography pricing", Jan 2026); white-background

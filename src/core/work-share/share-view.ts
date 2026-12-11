@@ -3,7 +3,7 @@ import 'server-only'
 import { workMarkFor, type WorkMark } from '../storage/rules'
 import type { RpcClient } from '../billing/rpc'
 import type { ObjectStore } from '../storage'
-import { sharedImagePath, worksWithBefore } from './share-images'
+import { sharedDisplayPath, sharedImagePath, worksWithBefore, type ShareImageSide } from './share-images'
 import type { WorkShare } from './share-schema'
 import { readWorkShare } from './share-store'
 
@@ -12,9 +12,14 @@ import { readWorkShare } from './share-store'
 export type SharedWorkView = {
   jobId: string
   templateName: string
+  // The full file's route: the link preview (og:image) uses it.
   afterUrl: string
   // Present only when the sharer opted in and the work still has its before photo.
   beforeUrl: string | null
+  // What the page shows: the same routes, or the 768 px display copies on the image CDN when that
+  // is on (share-image-host.ts).
+  afterSrc: string
+  beforeSrc: string | null
   // A free work's mark (corner, or a promotion sample), labelled as such on the page; null when clean.
   mark: WorkMark | null
   aspectRatio: string | null
@@ -30,9 +35,10 @@ export type WorkShareView = {
   works: SharedWorkView[]
 }
 
-type Deps = { db: RpcClient; store: () => ObjectStore; templateName(templateId: string): string }
+type Deps = { db: RpcClient; store: () => ObjectStore; templateName(templateId: string): string; imageHost?: string | null }
 
-export function shareViewOf(share: WorkShare, withBefore: ReadonlySet<string>, templateName: (id: string) => string): WorkShareView {
+export function shareViewOf(share: WorkShare, withBefore: ReadonlySet<string>, templateName: (id: string) => string, imageHost: string | null = null): WorkShareView {
+  const shown = (jobId: string, side: ShareImageSide) => (imageHost ? sharedDisplayPath(imageHost, share.id, jobId, side) : sharedImagePath(share.id, jobId, side))
   return {
     id: share.id,
     title: share.title,
@@ -45,6 +51,8 @@ export function shareViewOf(share: WorkShare, withBefore: ReadonlySet<string>, t
       templateName: templateName(item.templateId),
       afterUrl: sharedImagePath(share.id, item.jobId, 'after'),
       beforeUrl: withBefore.has(item.jobId) ? sharedImagePath(share.id, item.jobId, 'before') : null,
+      afterSrc: shown(item.jobId, 'after'),
+      beforeSrc: withBefore.has(item.jobId) ? shown(item.jobId, 'before') : null,
       mark: workMarkFor(item),
       aspectRatio: item.aspectRatio,
     })),
@@ -56,5 +64,5 @@ export async function loadWorkShareView(deps: Deps, shareId: string): Promise<Wo
   const share = await readWorkShare(deps.db, shareId)
   if (!share) return null
   const withBefore = share.showBefore ? await worksWithBefore(deps.store(), share) : new Set<string>()
-  return shareViewOf(share, withBefore, deps.templateName)
+  return shareViewOf(share, withBefore, deps.templateName, deps.imageHost ?? null)
 }

@@ -1,0 +1,160 @@
+/* The language hint's bubble (language-hint-bubble.tsx): loaded with it, never in a page's HTML. */
+
+/* The bubble: the globe menu's popover surface, hung under the globe with a caret on its
+   centre (the 44px hit area's middle is 22px from its right edge). */
+.lh-bubble {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--radius-control);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: inset 0 0 0 1px var(--border), 0 18px 36px -14px rgba(0, 0, 0, 0.7);
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform-origin: calc(100% - 22px) 0;
+}
+
+.lh-bubble::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: 17px;
+  width: 10px;
+  height: 10px;
+  border-top-left-radius: 2px;
+  background: var(--popover);
+  box-shadow: inset 1px 1px 0 var(--border);
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lh-bubble {
+    animation: lh-bubble-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.6s both;
+  }
+}
+
+@keyframes lh-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+/* Phones, on a page with the row of pages under the top bar (.mk-mnav): a toast centred at the
+   bottom instead, without a caret, where it covers no navigation; it stays where it is in the DOM
+   (after the globe), and being out of the flow moves nothing when it appears. It sits above the
+   home page's floating button (modules/image home-dock: 56px, 12px off the bottom), waits while
+   the cookie bar or the new-version bar has that place, steps aside for the panel's primary and
+   while a field is being typed in (a phone keyboard lifts fixed boxes onto it), and the footer makes room for it. Pages
+   without the row (sign in, sign up) keep the bubble under the globe. */
+@media (max-width: 767px) {
+  html:has(.mk-mnav) .lh-bubble {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: calc(var(--sab) + 12px);
+    left: 12px;
+    width: max-content;
+    margin-inline: auto;
+    transform-origin: 50% 100%;
+    transition: bottom 0.45s var(--ease);
+  }
+
+  html:has(.mk-mnav) .lh-bubble::before {
+    display: none;
+  }
+
+  html:has(.mk-mnav):has(.mk-dock-show) .lh-bubble {
+    bottom: calc(var(--sab) + 76px);
+  }
+
+  html:has(.mk-mnav) .lh-bubble[data-held],
+  html:has(.mk-mnav):has([data-update-bar]) .lh-bubble {
+    display: none;
+  }
+
+  /* A page's primary is where the toast would be (language-hint-bubble.tsx). */
+  html:has(.mk-mnav) .lh-bubble[data-low],
+  html:has(.mk-mnav):has(:is(textarea, input:not([type='checkbox'], [type='radio'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='range'])):focus) .lh-bubble {
+    visibility: hidden;
+  }
+
+  html:has(.mk-mnav):has(.lh-bubble:not([data-held])) .mk-footer {
+    padding-bottom: calc(var(--sab) + 80px);
+  }
+
+  /* With the floating button up the toast sits higher still. The button steps aside once the
+     footer is on screen, so this covers the moment before it does. */
+  html:has(.mk-mnav):has(.mk-dock-show):has(.lh-bubble:not([data-held])) .mk-footer {
+    padding-bottom: calc(var(--sab) + 132px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(.mk-mnav) .lh-bubble {
+      animation-name: lh-toast-in;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html:has(.mk-mnav) .lh-bubble {
+      transition: none;
+    }
+  }
+}
+
+@keyframes lh-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+/* 「切换」: the one safelight action, a 32px pill with a 44px hit area. */
+.lh-switch {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  text-decoration: none;
+  transition: filter 0.2s var(--ease);
+}
+
+.lh-switch:hover {
+  filter: brightness(1.08);
+}
+
+.lh-close {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.lh-close:hover {
+  background: var(--wash-strong);
+  color: var(--foreground);
+}
+
+.lh-switch::before,
+.lh-close::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}

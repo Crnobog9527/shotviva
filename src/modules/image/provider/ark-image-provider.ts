@@ -8,7 +8,7 @@ import { ARK_BASE_URL } from '@/core/providers/types'
 import { ARK_MAX_PIXELS, ARK_MIN_PIXELS, ARK_RESOLUTIONS } from '@/core/providers/ark'
 
 import { arkListCost, type ArkPrice } from '@/core/jobs/ark-prices'
-import { closeAtDeadline, type AttemptReason, type ProviderAttempt } from '@/core/jobs/provider-attempt'
+import { clientRequestId, closeAtDeadline, type AttemptReason, type ProviderAttempt } from '@/core/jobs/provider-attempt'
 
 import { downloadImage } from './ark-download'
 import { pngFromBase64, pngFromBytes } from './image-output'
@@ -85,14 +85,14 @@ export function arkRequest(model: string, input: ProviderInput): ArkRequest {
 
 const count = z.number().int().nonnegative().optional().catch(undefined)
 const errorSchema = z.object({ code: z.string().optional() }).nullish().catch({})
-const responseSchema = z.object({
+export const responseSchema = z.object({
   // A per-image error sits in data[] (Ark: a group request whose image failed moderation).
   data: z.array(z.object({ url: z.string().min(1).optional(), b64_json: z.string().min(1).optional(), size: z.string().optional(), error: errorSchema }).catch({}))
     .nullish().catch(undefined),
   usage: z.object({ generated_images: count, input_images: count }).nullish().catch(undefined),
   error: errorSchema,
 })
-type ArkResponse = z.infer<typeof responseSchema>
+export type ArkResponse = z.infer<typeof responseSchema>
 
 // Ark's own moderation: input text or image, output image, risk checks. Codes may carry a
 // suffix such as InputImageSensitiveContentDetected.PrivacyInformation (a real person's photo).
@@ -103,19 +103,19 @@ function pixelsOf(size: string | undefined, fallback: OutputSize) {
   return match ? Number(match[1]) * Number(match[2]) : fallback.width * fallback.height
 }
 
-function counts(body: ArkResponse, input: ProviderInput, image: boolean) {
+function counts(body: ArkResponse, sentImages: number, image: boolean) {
   return {
     generatedImages: body.usage?.generated_images ?? (image ? 1 : 0),
-    inputImages: body.usage?.input_images ?? input.images.length,
+    inputImages: body.usage?.input_images ?? sentImages,
   }
 }
 
 // Counts as reported, with the list price in yuan and dollars when the model has one. Ark
 // bills only successful images, so a response without one records no price.
-function usageOf(body: ArkResponse, input: ProviderInput, config: ArkImageConfig, requested: OutputSize): ProviderUsage | null {
+export function usageOf(body: ArkResponse, sentImages: number, config: Pick<ArkImageConfig, 'listPrice' | 'cnyPerUsd'>, requested: OutputSize): ProviderUsage | null {
   const image = body.data?.find((entry) => entry.url || entry.b64_json)
   if (!image && !body.usage) return null
-  const { generatedImages, inputImages } = counts(body, input, Boolean(image))
+  const { generatedImages, inputImages } = counts(body, sentImages, Boolean(image))
   const usage: ProviderUsage = { generated_images: generatedImages, input_images: inputImages }
   if (generatedImages === 0) return usage
   const cost = arkListCost(config.listPrice, { generatedImages, inputImages, pixels: pixelsOf(image?.size, requested) }, config.cnyPerUsd)
@@ -184,11 +184,15 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-function post(config: ArkImageConfig, input: ProviderInput, body: string): Promise<Response> {
+function post(config: ArkImageConfig, input: ProviderInput, body: string, clientId?: string): Promise<Response> {
   input.signal.throwIfAborted()
   return (config.fetch ?? fetch)(`${config.baseUrl ?? ARK_BASE_URL}/images/generations`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      'Content-Type': 'application/json',
+      ...(clientId ? { 'X-Client-Request-Id': clientId } : {}),
+    },
     body,
     signal: input.signal,
     redirect: 'error',
@@ -337,7 +341,7 @@ async function readOutput(response: Response, input: ProviderInput, config: ArkI
   const parsed = parse(response, read, attempt)
   if (!parsed.ok) throw parsed.error
   // Noted at once so a deadline that wins later keeps the evidence.
-  const usage = usageOf(parsed.body, input, config, requested)
+  const usage = usageOf(parsed.body, input.images.length, config, requested)
   if (usage) input.noteUsage?.(usage)
   if ((usage?.generated_images ?? 0) > 0) attempt.billed = true
   if (!response.ok || attempt.error_code) throw failure(response.status, attempt.error_code, usage, attempt)
@@ -354,9 +358,12 @@ export function createArkImageProvider(config: ArkImageConfig, retryDelays: read
       for (let n = 1; ; n++) {
         const attempt: ProviderAttempt = { n, started_at: Date.now() }
         input.noteAttempt?.(attempt)
+        // Read after noteAttempt: settlement numbers attempts across a job's retries.
+        const clientId = clientRequestId(input.clientRequestId, attempt.n)
+        if (clientId) attempt.client_request_id = clientId
         let response: Response
         try {
-          response = await post(config, input, body)
+          response = await post(config, input, body, clientId)
         } catch (error) {
           if (input.signal.aborted) throw deadline(attempt)
           const code = networkCode(error)

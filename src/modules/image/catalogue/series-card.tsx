@@ -32,12 +32,12 @@ export function SeriesCard({ series, onOpen, eager, priority }: Props) {
       type="button"
       aria-haspopup="dialog"
       data-card={`series:${series.slug}`}
-      aria-label={t('cardAria', { name: series.name, count: series.members.length })}
       onClick={() => onOpen(series.id)}
       className="group relative block w-full rounded-tile text-left transition-transform duration-250 ease-house hover:-translate-y-0.5 active:scale-[.97]"
     >
       <PickMark item={{ type: 'series', id: series.id }} />
-      <span className="relative block">
+      {/* Out of the accessible name, which is then the card's own text (WCAG 2.5.3). */}
+      <span aria-hidden="true" className="relative block">
         <PrintEdge className="translate-x-[3px] translate-y-[5px] rotate-[2.8deg] bg-secondary" />
         <PrintEdge className="-translate-x-[2px] translate-y-[2px] -rotate-[2deg] bg-accent" />
         <span className="relative block rounded-control shadow-[0_6px_16px_-8px_rgba(0,0,0,.75)]">
@@ -49,6 +49,7 @@ export function SeriesCard({ series, onOpen, eager, priority }: Props) {
         <span className="block text-body leading-[1.25] font-semibold tracking-[-0.015em]">{series.name}</span>
         <span className="mt-1 block text-caption leading-[1.35] text-muted-foreground">{series.categoryName}</span>
         <span className="mt-2 inline-block rounded-tag bg-wash px-2 py-1 font-mono text-caption leading-none text-bone-dim">{t('count', { count: series.members.length })}</span>
+        <span className="sr-only"> {t('badge')}</span>
       </span>
     </button>
   )

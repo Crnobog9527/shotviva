@@ -4,7 +4,7 @@ import { useLocale } from 'next-intl'
 import { useEffect } from 'react'
 
 import { useRouter } from '../../i18n/navigation'
-import { buildLayers, BUNDLE_FIRST_ATTR, bundlePairs, BUNDLE_LABEL_ATTR, LAYER_TEMPLATE_ATTR, MORE_ATTR } from './series-layers'
+import { buildLayers, BUNDLE_FIRST_ATTR, BUNDLE_HINT_ATTR, bundlePairs, BUNDLE_LABEL_ATTR, LAYER_TEMPLATE_ATTR, MORE_ATTR } from './series-layers'
 import { seriesLayers } from './series-layers-source'
 import { cycler, HOVER_DELAY_MS, HOVER_HOLD_MS, VIEW_HOLD_MS, type Cycler } from './series-motion'
 
@@ -61,7 +61,7 @@ function wire(frame: HTMLElement, locale: string, touch: boolean, observer: Inte
 }
 
 // A bundle card picks the template on show (bundle-card.tsx): the layer's own template id, or the
-// server-drawn pair's; its label names that template (no live region: it changes only on show).
+// server-drawn pair's; its screen-reader line names that template (no live region: it changes only on show).
 function showBundleTemplate(card: Element, layer: HTMLElement | undefined) {
   const id = layer ? layer.getAttribute(LAYER_TEMPLATE_ATTR) : card.getAttribute(BUNDLE_FIRST_ATTR)
   if (!id) return
@@ -69,7 +69,8 @@ function showBundleTemplate(card: Element, layer: HTMLElement | undefined) {
   const name = [...(card.parentElement?.querySelectorAll('.mk-bundle-names [data-pick-template]') ?? [])]
     .find((pick) => pick.getAttribute('data-pick-template') === id)?.textContent
   const label = card.getAttribute(BUNDLE_LABEL_ATTR)
-  if (name && label) card.setAttribute('aria-label', label.replace('%s', name))
+  const hint = card.querySelector(`[${BUNDLE_HINT_ATTR}]`)
+  if (name && label && hint) hint.textContent = label.replace('%s', name)
 }
 
 // A series card (and a lone series' "Open" pill) is a <button data-open-series="/generate?series=…">:

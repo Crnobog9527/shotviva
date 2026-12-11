@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useActionState, useEffect, useState } from 'react'
+import { useActionState, useEffect, useState, type FormEvent } from 'react'
 
 import { ActionBar, ActionNotice } from '../../app-shell'
 import { buttonVariants } from '../../ui/button'
@@ -39,9 +39,34 @@ export function TicketForm({ submit, payments, works, job = null, onSent }: Prop
     if (state.ticketId) onSent(state.ticketId)
   }, [state, onSent])
   const blocked = cannotSend(type, payments)
+  // Send stays enabled with the form empty, so keyboard and screen-reader users can reach it; a
+  // send with a field missing says which, under the field, and moves focus to the first (WCAG 3.3.1/3.3.2).
+  const [missing, setMissing] = useState<{ type: boolean; body: boolean }>({ type: false, body: false })
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    const form = event.currentTarget
+    const body = form.elements.namedItem('body') as HTMLTextAreaElement | null
+    const now = { type: type === null, body: !body?.value.trim() }
+    if (now.type || now.body) {
+      event.preventDefault()
+      setMissing(now)
+      const first = now.type ? (form.querySelector('input[name="type"]') as HTMLInputElement | null) : body
+      first?.focus()
+      return
+    }
+    // The other fields keep the browser's own checks (a refund's payment, say).
+    if (!form.reportValidity()) return event.preventDefault()
+    dispatchKeeping(event, action)
+  }
   return (
-    <form onSubmit={(event) => dispatchKeeping(event, action)} className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-5">
-      <TypePicker value={type} onChange={setType} />
+    <form noValidate onSubmit={send} className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-5">
+      <TypePicker
+        value={type}
+        onChange={(picked) => {
+          setType(picked)
+          setMissing((was) => ({ ...was, type: false }))
+        }}
+        error={missing.type ? t('errors.typeMissing') : null}
+      />
       {/* Keyed on the works too: a picked work shows once the list it belongs to has arrived. */}
       {type && <AttachmentField key={`${type}:${works.length}`} type={type} payments={payments} works={works} work={job} />}
       <BodyField
@@ -49,13 +74,17 @@ export function TicketForm({ submit, payments, works, job = null, onSent }: Prop
         label={t('bodyLabel')}
         placeholder={t('placeholder')}
         counter={(count, max) => t('counter', { count, max })}
+        required={t('required')}
+        error={missing.body ? t('errors.bodyMissing') : null}
+        onInput={() => missing.body && setMissing((was) => ({ ...was, body: false }))}
       />
       <TicketImagesField text={imagesText} onBusyChange={setImagesBusy} />
       <ActionBar inline className={DIALOG_FOOT}>
-        {state.error && <ActionNotice>{t(`errors.${state.error}`)}</ActionNotice>}
+        {/* Read out when it appears (WCAG 4.1.3), as the creation form's errors are. */}
+        {state.error && <ActionNotice><span role="alert">{t(`errors.${state.error}`)}</span></ActionNotice>}
         <button
           type="submit"
-          disabled={pending || type === null || blocked || imagesBusy}
+          disabled={pending || blocked || imagesBusy}
           className={buttonVariants({ variant: 'cta', size: 'cta' })}
         >
           {t(pending ? 'submitting' : 'submit')}
