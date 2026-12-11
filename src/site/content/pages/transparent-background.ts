@@ -82,7 +82,7 @@ const copy = {
   label: 'Transparent PNG maker',
   module: 'image',
   title: 'Transparent PNG Maker — Remove Background or Make It White',
-  description: `Cut the product out of a phone photo and download a transparent PNG or a pure white version for Amazon, Etsy and Shopify. No prompts, no manual masking.`,
+  description: `Transparent background maker: cut the product out of a phone photo and download a transparent PNG or a pure white image for Amazon, Etsy and Shopify.`,
   h1: 'Transparent PNG Maker: Remove the Background or Make It White',
   subtitle: 'From a phone photo to a clean cut-out, for any background or a pure white main image.',
   answerBlock: `Transparent PNG maker tools cut the subject out of a photo and drop the background. ${brand} does it from one phone photo: pick Studio Product Shot, and the product comes back on a transparent background, ready for white or any layout. Unlike a generic transparent background maker, it keeps labels and soft edges. No prompts, about ${photoSeconds} seconds a photo.`,
