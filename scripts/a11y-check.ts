@@ -163,10 +163,17 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
       await openWithKeyboard(page, opener)
       await settle(page)
       // Focus moves into what opened, so Tab stays in it (vaul's phone drawers left it behind).
-      const into = await page.evaluate(() => {
-        const layers = document.querySelectorAll('[role="dialog"], [role="alertdialog"]')
-        return layers[layers.length - 1]?.contains(document.activeElement) ?? false
-      })
+      // Some load their content first (the Graylum intro, Delete account): up to 2s.
+      const into = await page
+        .waitForFunction(
+          () => {
+            const layers = document.querySelectorAll('[role="dialog"], [role="alertdialog"]')
+            return layers[layers.length - 1]?.contains(document.activeElement) ?? false
+          },
+          undefined,
+          { timeout: 2000, polling: 50 },
+        )
+        .then(() => true, () => false)
       if (!into) findings.push({ page: label, width, rule: 'focus-into', target: await page.evaluate(describe), help: 'Opening a dialog must move focus into it (WCAG 2.4.3)' })
       findings.push(...(await axeFindings(page, label, width)))
       if (inside) await inside(page.locator('[role="dialog"]:visible').last())
@@ -174,8 +181,8 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
       // Escape closes the top layer; a step inside may have left one above it (the paywall over
       // the creation dialog, say), and each one's own return is checked on the way down.
       const open = page.locator('[role="dialog"]:visible, [role="alertdialog"]:visible')
-      // With motion on, and read inside the 200ms exit animation: focus has to be back before the
-      // dialog has finished going, not when Radix's own return runs at its end.
+      // With motion on, and read within 150ms, inside the 200ms exit animation: focus has to be back
+      // before the dialog has finished going, not when Radix's own return runs at its end.
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       // Layers above the last one close fully first: a dialog still animating out is the top layer,
       // so Radix gives a second Escape to it rather than to the one below.
@@ -184,8 +191,7 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
         await settle(page)
       }
       await page.keyboard.press('Escape')
-      await page.waitForTimeout(100)
-      const back = handle ? await handle.evaluate((element) => element === document.activeElement) : false
+      const back = handle ? await page.waitForFunction((element) => element === document.activeElement, handle, { timeout: 150, polling: 10 }).then(() => true, () => false) : false
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await settle(page)
       if (!back) findings.push({ page: label, width, rule: 'focus-return', target: await page.evaluate(describe), help: 'Closing the dialog must return focus to the control that opened it (WCAG 2.4.3)' })
