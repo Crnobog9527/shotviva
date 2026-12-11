@@ -23,7 +23,7 @@ const bagLifestyle = caseImage('bag-lifestyle', 'Real example: the same tote on 
 
 const shoot: ShootDemo = {
   heading: { lead: 'One phone photo → ', emphasis: 'a full shoot' },
-  intro: 'Shot on a phone on a kitchen counter. Three deliverables, and the same tote in every one: the woven leather, the stitching, the gold chain.',
+  intro: 'Shot on a phone on a kitchen counter. Three commercial shots, and the same tote in every one: the woven leather, the stitching, the gold chain.',
   phone: { image: bagPhone, file: 'IMG_3184.jpg', caption: 'Real phone photo. Window light, keys, a mug and a parcel on the counter.' },
   arrow: 'Three looks, same tote',
   results: [
@@ -40,7 +40,7 @@ const shoot: ShootDemo = {
     },
   ],
   bill: {
-    photographer: { who: 'Photographer', amount: 'A full shoot', note: 'Booking, studio, styling and retouching' },
+    photographer: { who: 'Photographer', amount: 'A full shoot', note: 'A commercial photoshoot: booking, studio, styling and retouching' },
     site: { who: brand, amount: 'No reshoot needed', note: 'One phone photo for a listing image, a lifestyle shot and a promo poster' },
     line: 'Choose a different template to use the same photo in a new setting.',
   },
@@ -87,7 +87,7 @@ const copy = {
   description: `Commercial photography from one phone photo: listing shots, lifestyle scenes and promo posters, styled and retouched by a template. ${FreeImagesShort}.`,
   h1: 'Commercial Photography From a Phone Photo, No Studio Booked',
   subtitle: 'Listing shots, lifestyle scenes and promo posters from the product photo you already took.',
-  answerBlock: `Commercial photography for a small brand usually means a studio day, a photographer and a retoucher. ${brand} does the same job from one phone photo: upload it, pick a template such as White Background or Lifestyle Table, and download a styled, retouched product shot in ${tierList}. New users get ${freeImagesLabel}.`,
+  answerBlock: `Commercial photography for a small brand usually means booking a commercial photo shoot: a studio day, a photographer and a retoucher. ${brand} does the same job from one phone photo: upload it, pick a template such as White Background or Lifestyle Table, and download a styled, retouched product shot in ${tierList}. New users get ${freeImagesLabel}.`,
   hero: {
     before: withFirstFrame(bagPhone),
     after: bagLifestyle,
@@ -128,7 +128,7 @@ const copy = {
 export const makeCommercialPhotography = (offers: OfferFacts) => defineContentPage({
   ...copy,
   costBills: productBills(offers,
-    `What a Product Shoot Costs: Photographer vs ${brand}`,
+    `What a Commercial Photographer Costs vs ${brand}`,
     `One product, ${SET_PHOTOS} styled photos, retouched and ready to list. The same job, two bills.`,
     `; a studio day ${usdRange(dayRateUsd)} (Shopify, Jan 2026)`,
   ),
@@ -138,9 +138,9 @@ export const makeCommercialPhotography = (offers: OfferFacts) => defineContentPa
       answer: `Published 2026 US rates run ${usdRange(packshotUsd)} for a plain packshot, ${usdRange(styledShotUsd)} for a styled shot and ${usdRange(dayRateUsd)} for a studio day. ${brand} makes a styled, retouched photo from your own phone shot in about ${photoSeconds} seconds. ${plansSentence(offers)}`,
     },
     {
-      question: 'Can AI replace a product photographer?',
+      question: 'Can AI replace a commercial photographer?',
       answer:
-        'For listing shots, lifestyle scenes and promo images of a product you can photograph on a phone, yes: the template does the styling and the retouching. For a campaign with models, props and art direction, a photographer still earns the fee.',
+        'For product photography you can shoot on a phone (listing shots, lifestyle scenes and promo images), yes: the template does the styling and the retouching. For a campaign with models, props and art direction, a commercial photographer still earns the fee.',
       link: { href: '/hospitality-photography', anchor: 'Photographing a hotel or rental? See hospitality photography.' },
     },
     {
