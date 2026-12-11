@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 
 import { cachedHasPublishedPosts, cachedPostAddresses, translatedPathsWithBlog } from '@/core/blog'
 import { SiteFooter } from '@/core/content'
+import { footerBadges } from '@/core/footer-badges'
 import { NavMenu, type NavMenuLink } from '@/core/content/blocks/nav-menu'
 import { isGalleryEnabled } from '@/core/gallery'
 import { isWishlistEnabled } from '@/core/wishlist'
@@ -154,7 +155,7 @@ function RowRequestLink({ short, full }: { short: string; full: string }) {
 
 // Footer: contact, copyright, legal links and the text language switch (ARCHITECTURE §17).
 export async function MarketingFooter({ locale, homeOnly = false }: { locale: Locale; homeOnly?: boolean }) {
-  const [t, footerText, wishlistOpen, galleryText, galleryOpen, blogText, hasBlogPosts, paths] = await Promise.all([
+  const [t, footerText, wishlistOpen, galleryText, galleryOpen, blogText, hasBlogPosts, paths, badges] = await Promise.all([
     getTranslations({ locale, namespace: 'affiliate' }),
     getTranslations({ locale, namespace: 'footer' }),
     isWishlistEnabled(site),
@@ -163,6 +164,7 @@ export async function MarketingFooter({ locale, homeOnly = false }: { locale: Lo
     getTranslations({ locale, namespace: 'blog' }),
     cachedHasPublishedPosts(locale),
     translatedPaths(),
+    footerBadges(),
   ])
   // The public gallery's one site-wide entry (ARCHITECTURE §9 第 1 条): only while it is open.
   const legal = galleryOpen ? [{ href: '/gallery' as const, label: galleryText('footerLink') }, ...footerLinksIn(locale)] : footerLinksIn(locale)
@@ -175,6 +177,7 @@ export async function MarketingFooter({ locale, homeOnly = false }: { locale: Lo
       brand={site.brand}
       links={links}
       programLink={{ href: '/partners/join', label: t('programName') }}
+      badges={badges}
       languageSwitch={
         <Suspense fallback={<FooterLocalesFallback />}>
           <FooterLocales translatedPaths={paths} homeOnly={homeOnly} />

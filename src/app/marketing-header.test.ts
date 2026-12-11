@@ -14,6 +14,7 @@ vi.mock('@/core/blog', async (original) => ({
   cachedPostAddresses: async () => blog.addresses,
 }))
 vi.mock('@/core/gallery', () => ({ isGalleryEnabled: async () => false }))
+vi.mock('@/core/footer-badges', () => ({ footerBadges: async () => [] }))
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => `t:${key}` }))
 vi.mock('./[locale]/nav-account-slot', () => ({ NavAccountSlot: () => null }))
 

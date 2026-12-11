@@ -95,6 +95,8 @@ export { listAnnouncements, saveAnnouncement, setAnnouncementActive } from './an
 export { applyBlogCover, getAdminPost, listAdminPosts, requestBlogCoverUpload, savePost, setPostStatus, type SaveOutcome } from './blog'
 export { BlogList, BLOG_COPY, emptyForm as emptyPostForm, PostEditor, toForm as postToForm, type BlogAdminActions } from './blog-editor'
 export { ANNOUNCEMENTS_COPY, AnnouncementsEditor, type AnnouncementAdminActions } from './announcements-editor'
+export { deleteFooterBadge, listFooterBadges, saveFooterBadge } from './footer-badges'
+export { FOOTER_BADGES_COPY, FooterBadgesEditor, type FooterBadgeAdminActions } from './footer-badges-editor'
 export { decodeCursor, encodeCursor, PAGE_SIZE, type Page } from './cursor'
 export {
   accountLabel,

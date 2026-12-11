@@ -3,7 +3,9 @@ import type { ReactNode } from 'react'
 
 import { CookieSettingsButton } from '../../analytics/browser'
 import type { SiteBrand } from '../../config'
+import type { FooterBadge } from '../../footer-badges'
 import { Link } from '../../i18n/ui'
+import { FooterBadges } from './footer-badges'
 
 // A site path, or a mailto: address (Contact): mailto goes out as a plain anchor, never through
 // the locale-prefixing Link.
@@ -25,9 +27,11 @@ type Props = {
   links: readonly FooterLink[]
   programLink?: FooterLink
   languageSwitch?: ReactNode
+  // "Featured on" directory badges, above the fine print (ARCHITECTURE §10「页脚徽章」).
+  badges?: readonly FooterBadge[]
 }
 
-export function SiteFooter({ brand, links, languageSwitch, programLink }: Props) {
+export function SiteFooter({ brand, links, languageSwitch, programLink, badges = [] }: Props) {
   const t = useTranslations('footer')
   const run = programLink ? [...links, programLink] : links
   return (
@@ -43,6 +47,7 @@ export function SiteFooter({ brand, links, languageSwitch, programLink }: Props)
           </a>
           <span className="mk-copy">{t('copyright', { year: String(brand.launchYear), name: brand.name })}</span>
         </div>
+        <FooterBadges label={t('featuredOn')} badges={badges} />
         <div className="mk-foot-fine">
           <nav className="mk-foot-links" aria-label={t('legalNav')}>
             <div className="mk-foot-run">

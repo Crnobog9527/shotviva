@@ -2561,7 +2561,8 @@
     "copyright": "© {year} {name}",
     "language": "语言",
     "cookieSettings": "Cookie 设置",
-    "templateRequests": "定制模板"
+    "templateRequests": "定制模板",
+    "featuredOn": "收录于"
   },
   "consent": {
     "label": "Cookie 提示",
