@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic'
 import { useRef, useState } from 'react'
 
 import { cn } from '../../../ui/cn'
+import { useFocusBackOnClose } from '../../../ui/use-focus-back-on-close'
 import type { GraylumLinks } from './intro-links'
 import { GRAYLUM_ICON } from './intro-shots'
 
@@ -26,6 +27,7 @@ export function GraylumCard({ connected, links, disconnect }: Props) {
   // The dialog mounts after its code loads, so Radix's own return found nothing to go back to and
   // focus fell to <body> (WCAG 2.4.3): it goes back to this card.
   const card = useRef<HTMLButtonElement>(null)
+  useFocusBackOnClose(open, () => card.current)
   const returnFocus = (event: Event) => {
     if (!card.current) return
     event.preventDefault()

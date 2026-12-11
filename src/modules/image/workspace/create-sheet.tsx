@@ -7,6 +7,7 @@ import type { CSSProperties, ElementType, ReactNode } from 'react'
 
 import { cn } from '@/core/ui/cn'
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/core/ui/drawer'
+import { useFocusBackOnClose } from '@/core/ui/use-focus-back-on-close'
 import { useMediaQuery } from '@/core/ui/use-media-query'
 
 type Props = {
@@ -48,6 +49,8 @@ function closeFocus(returnFocus: Props['returnFocus']) {
 // sample as a strip under the title, all of it scrolling as one and the primary pinned at the bottom.
 export function CreateSheet(props: Props) {
   const desktop = useMediaQuery('(min-width: 768px)')
+  // Back to the opener as soon as it closes, not after the exit animation (use-focus-back-on-close).
+  useFocusBackOnClose(props.open, () => props.returnFocus?.())
   return desktop ? <DesktopSheet {...props} /> : <PhoneSheet {...props} />
 }
 

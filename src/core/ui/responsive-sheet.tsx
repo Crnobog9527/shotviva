@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react"
 
 import { cn } from "@/core/ui/cn"
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/core/ui/drawer"
+import { useFocusBackOnClose } from "@/core/ui/use-focus-back-on-close"
 import { useMediaQuery } from "@/core/ui/use-media-query"
 
 type Props = {
@@ -67,6 +68,7 @@ export function ResponsiveSheet({ open, onOpenChange, title, description, childr
       <DrawerContent
         className={cn((wide || tall) && "h-[calc(100dvh-var(--sat)-var(--sheet-top-room,12px))]", layers.content)}
         overlayClassName={layers.overlay}
+        onOpenAutoFocus={nested ? undefined : focusSheet}
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <div className={cn("min-h-0 overflow-y-auto overscroll-contain px-4", drawerBodyPad(wide, tall, Boolean(footer)))}>
@@ -78,6 +80,15 @@ export function ResponsiveSheet({ open, onOpenChange, title, description, childr
       </DrawerContent>
     </Drawer>
   )
+}
+
+// vaul leaves focus where it was when a drawer opens (its autoFocus is off so a phone keyboard does
+// not jump up for a first field), and Radix's trap only holds focus it has seen inside: Tab went
+// on through the page behind (WCAG 2.4.3). The sheet itself takes focus instead; the next Tab
+// reaches its first control. The nested payment picker keeps vaul's autoFocus (its method radio).
+function focusSheet(event: Event) {
+  event.preventDefault()
+  if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true })
 }
 
 // These sheets open from state, not a Dialog trigger, and Radix's own return lost focus to <body>
@@ -93,6 +104,9 @@ function useReturnFocus(open: boolean, callerCloseFocus: ((event: Event) => void
     const active = document.activeElement
     opener.current = active instanceof HTMLElement && active !== document.body ? active : null
   }, [open])
+  // Back as soon as it closes, not after the exit animation; the return below lands on the same
+  // control, or wherever a caller's own onCloseAutoFocus sends it.
+  useFocusBackOnClose(open, () => opener.current)
   return (event: Event) => {
     callerCloseFocus?.(event)
     if (event.defaultPrevented) return

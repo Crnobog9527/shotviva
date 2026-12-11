@@ -162,17 +162,32 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
       const before = await page.locator('[role="dialog"]:visible, [role="alertdialog"]:visible').count()
       await openWithKeyboard(page, opener)
       await settle(page)
+      // Focus moves into what opened, so Tab stays in it (vaul's phone drawers left it behind).
+      const into = await page.evaluate(() => {
+        const layers = document.querySelectorAll('[role="dialog"], [role="alertdialog"]')
+        return layers[layers.length - 1]?.contains(document.activeElement) ?? false
+      })
+      if (!into) findings.push({ page: label, width, rule: 'focus-into', target: await page.evaluate(describe), help: 'Opening a dialog must move focus into it (WCAG 2.4.3)' })
       findings.push(...(await axeFindings(page, label, width)))
       if (inside) await inside(page.locator('[role="dialog"]:visible').last())
       const handle = await opener.elementHandle()
       // Escape closes the top layer; a step inside may have left one above it (the paywall over
       // the creation dialog, say), and each one's own return is checked on the way down.
       const open = page.locator('[role="dialog"]:visible, [role="alertdialog"]:visible')
-      for (let layers = await open.count(); layers > before; layers--) {
+      // With motion on, and read inside the 200ms exit animation: focus has to be back before the
+      // dialog has finished going, not when Radix's own return runs at its end.
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      // Layers above the last one close fully first: a dialog still animating out is the top layer,
+      // so Radix gives a second Escape to it rather than to the one below.
+      for (let layers = await open.count(); layers > before + 1; layers--) {
         await page.keyboard.press('Escape')
-        await page.waitForTimeout(400)
+        await settle(page)
       }
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(100)
       const back = handle ? await handle.evaluate((element) => element === document.activeElement) : false
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await settle(page)
       if (!back) findings.push({ page: label, width, rule: 'focus-return', target: await page.evaluate(describe), help: 'Closing the dialog must return focus to the control that opened it (WCAG 2.4.3)' })
     },
   }
