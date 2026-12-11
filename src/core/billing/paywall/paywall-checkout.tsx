@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { useRef, useState, type MouseEvent } from "react"
 
 import { ResponsiveSheet } from "../../ui/responsive-sheet"
+import { refocus } from "../../ui/use-focus-back-on-close"
 import { offeredMethods, type CheckoutMethod } from "../stripe/catalog"
 import { CheckoutBar } from "./checkout-bar"
 import { usePaymentChannel } from "./channel-context"
@@ -88,7 +89,7 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
         locked={pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          opener.current?.focus()
+          if (opener.current) refocus(opener.current)
         }}
         title={t("choosePaymentMethod")}
         description={purchase.label}
