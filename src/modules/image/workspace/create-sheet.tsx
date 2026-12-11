@@ -7,7 +7,7 @@ import type { CSSProperties, ElementType, ReactNode } from 'react'
 
 import { cn } from '@/core/ui/cn'
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/core/ui/drawer'
-import { useFocusBackOnClose } from '@/core/ui/use-focus-back-on-close'
+import { refocus, useFocusBackOnClose } from '@/core/ui/use-focus-back-on-close'
 import { useMediaQuery } from '@/core/ui/use-media-query'
 
 type Props = {
@@ -43,7 +43,7 @@ function closeFocus({ returnFocus, open }: Pick<Props, 'returnFocus' | 'open'>) 
     const target = returnFocus?.()
     if (!target?.isConnected) return
     event.preventDefault()
-    target.focus({ preventScroll: true })
+    refocus(target)
   }
 }
 
