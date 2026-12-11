@@ -160,6 +160,15 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
     async dialog(label, opener, inside) {
       await opener.waitFor()
       const before = await page.locator('[role="dialog"]:visible, [role="alertdialog"]:visible').count()
+      await page.evaluate(() => {
+        const w = window as unknown as { focusLog?: string[] }
+        w.focusLog = []
+        const t0 = performance.now()
+        document.addEventListener('focusin', (event) => {
+          const el = event.target as HTMLElement
+          w.focusLog!.push(`${Math.round(performance.now() - t0)}ms ${el.tagName.toLowerCase()}${el.closest('[role="dialog"]') ? '[in]' : ''} ${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 20)}`)
+        })
+      })
       await openWithKeyboard(page, opener)
       await settle(page)
       // Focus moves into what opened, so Tab stays in it (vaul's phone drawers left it behind).
@@ -179,7 +188,8 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
           const layers = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')]
           return layers.map((layer) => `${layer.getAttribute('data-state')}:${layer.querySelector('h2')?.textContent?.slice(0, 30) ?? '?'}:${layer.querySelectorAll('button:not([disabled]), input, a[href]').length}`).join(' | ')
         })
-        findings.push({ page: label, width, rule: 'focus-into', target: `${await page.evaluate(describe)} (dialogs: ${where})`, help: 'Opening a dialog must move focus into it (WCAG 2.4.3)' })
+        const log = await page.evaluate(() => (window as unknown as { focusLog?: string[] }).focusLog?.join(' > ') ?? '')
+        findings.push({ page: label, width, rule: 'focus-into', target: `${await page.evaluate(describe)} (dialogs: ${where}; focus: ${log})`, help: 'Opening a dialog must move focus into it (WCAG 2.4.3)' })
       }
       findings.push(...(await axeFindings(page, label, width)))
       if (inside) await inside(page.locator('[role="dialog"]:visible').last())
