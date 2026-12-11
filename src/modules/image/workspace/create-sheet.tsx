@@ -7,6 +7,7 @@ import type { CSSProperties, ElementType, ReactNode } from 'react'
 
 import { cn } from '@/core/ui/cn'
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/core/ui/drawer'
+import { refocus, useFocusBackOnClose } from '@/core/ui/use-focus-back-on-close'
 import { useMediaQuery } from '@/core/ui/use-media-query'
 
 type Props = {
@@ -33,12 +34,16 @@ type Props = {
 }
 
 // Radix's onCloseAutoFocus, sending focus to the opener when there is one still on the page.
-function closeFocus(returnFocus: Props['returnFocus']) {
+// Still open means this sheet was swapped for another, not closed (the waiting form for the
+// loaded one, pending-catalogue-form.tsx): Radix runs this after the new sheet took focus, so
+// nothing moves, or focus went back to the card behind the open sheet (WCAG 2.4.3).
+function closeFocus({ returnFocus, open }: Pick<Props, 'returnFocus' | 'open'>) {
   return (event: Event) => {
+    if (open) return event.preventDefault()
     const target = returnFocus?.()
     if (!target?.isConnected) return
     event.preventDefault()
-    target.focus({ preventScroll: true })
+    refocus(target)
   }
 }
 
@@ -48,6 +53,8 @@ function closeFocus(returnFocus: Props['returnFocus']) {
 // sample as a strip under the title, all of it scrolling as one and the primary pinned at the bottom.
 export function CreateSheet(props: Props) {
   const desktop = useMediaQuery('(min-width: 768px)')
+  // Back to the opener as soon as it closes, not after the exit animation (use-focus-back-on-close).
+  useFocusBackOnClose(props.open, () => props.returnFocus?.())
   return desktop ? <DesktopSheet {...props} /> : <PhoneSheet {...props} />
 }
 
@@ -57,7 +64,7 @@ function DesktopSheet(props: Props) {
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="scrim-motion fixed inset-0 z-90 bg-[var(--scrim)] backdrop-blur-[2px]" />
-        <DialogPrimitive.Content onCloseAutoFocus={closeFocus(props.returnFocus)} className={cn('dialog-motion shadow-sheet fixed top-1/2 left-1/2 z-100 h-[min(calc(100dvh-64px),880px)] w-[min(1040px,calc(100%-32px))] -translate-1/2 outline-none', DESKTOP_FRAME)}>
+        <DialogPrimitive.Content onCloseAutoFocus={closeFocus(props)} className={cn('dialog-motion shadow-sheet fixed top-1/2 left-1/2 z-100 h-[min(calc(100dvh-64px),880px)] w-[min(1040px,calc(100%-32px))] -translate-1/2 outline-none', DESKTOP_FRAME)}>
           <DesktopPanes {...props} Title={DialogPrimitive.Title} Description={DialogPrimitive.Description} />
           <CloseButton Close={DialogPrimitive.Close} className="top-4 right-4" />
         </DialogPrimitive.Content>
@@ -99,7 +106,7 @@ function PhoneSheet(props: Props) {
     // autoFocus: vaul leaves focus on the page behind by default, so its focus trap never engages
     // and Tab walks the page under the sheet; the sheet takes focus like the desktop dialog.
     <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
-      <DrawerContent className="h-[calc(100dvh-var(--sat)-12px)]" onCloseAutoFocus={closeFocus(props.returnFocus)}>
+      <DrawerContent className="h-[calc(100dvh-var(--sat)-12px)]" onCloseAutoFocus={closeFocus(props)}>
         <PhonePanes {...props} Title={DrawerTitle} Description={DrawerDescription} />
         <CloseButton Close={DrawerClose} className="top-3 right-3" />
       </DrawerContent>

@@ -19,6 +19,11 @@ export function useOpener() {
       if (control?.hasAttribute('aria-haspopup')) opener.current = control
     },
     // null when something else has taken focus meanwhile (a dialog opened as this one closed).
-    returnFocus: () => (document.activeElement === document.body ? opener.current : null),
+    // Focus still inside a dialog that is closing (its exit animation) has not gone anywhere else.
+    returnFocus: () => {
+      const active = document.activeElement
+      const free = active === document.body || active?.closest('[role="dialog"][data-state="closed"]')
+      return free ? opener.current : null
+    },
   }
 }
