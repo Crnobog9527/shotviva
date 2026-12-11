@@ -831,13 +831,23 @@
   .mk-foot-item { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 8px; vertical-align: top; }
   .mk-foot-dot { inline-size: 6px; text-align: center; }
   .mk-foot-lang { display: flex; align-items: center; gap: 8px; }
-  /* "Featured on" directory badges (ARCHITECTURE §10「页脚徽章」): one wrapping row, every image
-     shown 40px tall at its own ratio; the width/height attributes keep the box before it loads. */
-  .mk-foot-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+  /* "Featured on" directory badges (ARCHITECTURE §10「页脚徽章」), the footer's last row. Directories
+     ship badges in every style (white cards, transparent marks), so each sits in the same white tile
+     and is scaled to fit inside it at its own ratio; width/height keep the box before it loads. */
+  .mk-foot-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--hairline); }
   .mk-foot-badges-label { font: 400 14px/1.4 var(--font-sans); color: var(--muted-foreground); }
-  .mk-foot-badge-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 0; list-style: none; }
-  .mk-foot-badge-list a { display: inline-flex; align-items: center; min-height: 44px; font: 400 14px/1.4 var(--font-sans); color: var(--muted-foreground); }
-  .mk-foot-badge-list img { display: block; width: auto; height: 40px; }
+  .mk-foot-badge-list { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .mk-foot-badge-list a {
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 200px; height: 56px; padding: 4px 6px;
+    border-radius: 10px; background: #fff; color: #18181b; font: 500 14px/1.3 var(--font-sans); text-align: center; text-decoration: none;
+  }
+  .mk-foot-badge-list img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; }
+  /* Phones: two tiles a row across the full width, instead of one 200px tile per line. */
+  @media (max-width: 767.98px) {
+    .mk-foot-badges { flex-direction: column; align-items: stretch; }
+    .mk-foot-badge-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .mk-foot-badge-list a { width: 100%; height: 48px; }
+  }
   .mk-foot-fine a, .mk-foot-btn { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted-foreground); text-decoration: none; font: inherit; cursor: pointer; }
   .mk-foot-lang [aria-current] { color: var(--bone-dim); }
   @media (min-width: 768px) {
