@@ -831,6 +831,13 @@
   .mk-foot-item { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 8px; vertical-align: top; }
   .mk-foot-dot { inline-size: 6px; text-align: center; }
   .mk-foot-lang { display: flex; align-items: center; gap: 8px; }
+  /* "Featured on" directory badges (ARCHITECTURE §10「页脚徽章」): one wrapping row, every image
+     shown 40px tall at its own ratio; the width/height attributes keep the box before it loads. */
+  .mk-foot-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+  .mk-foot-badges-label { font: 400 14px/1.4 var(--font-sans); color: var(--muted-foreground); }
+  .mk-foot-badge-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 0; list-style: none; }
+  .mk-foot-badge-list a { display: inline-flex; align-items: center; min-height: 44px; font: 400 14px/1.4 var(--font-sans); color: var(--muted-foreground); }
+  .mk-foot-badge-list img { display: block; width: auto; height: 40px; }
   .mk-foot-fine a, .mk-foot-btn { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted-foreground); text-decoration: none; font: inherit; cursor: pointer; }
   .mk-foot-lang [aria-current] { color: var(--bone-dim); }
   @media (min-width: 768px) {

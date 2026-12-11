@@ -37,6 +37,7 @@ export const SHELL_COPY = {
     requests: '需求审核',
     gallery: '创作库审核',
     announcements: '公告横幅',
+    footerBadges: '页脚徽章',
     blog: '博客',
     features: '功能开关',
     audit: '操作记录',

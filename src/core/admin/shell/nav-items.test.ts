@@ -22,6 +22,7 @@ const ORDER = [
   'codes',
   'requests',
   'announcements',
+  'footerBadges',
   'blog',
   'features',
   'audit',

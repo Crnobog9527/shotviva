@@ -24627,6 +24627,34 @@ CREATE TABLE IF NOT EXISTS "public"."featured_bundles" (
 ALTER TABLE "public"."featured_bundles" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."footer_badges" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "name" "text" NOT NULL,
+    "link_url" "text" NOT NULL,
+    "rel" "text",
+    "image_url" "text",
+    "image_width" smallint,
+    "image_height" smallint,
+    "alt_text" "text" NOT NULL,
+    "sort_order" integer DEFAULT 0 NOT NULL,
+    "is_enabled" boolean DEFAULT true NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_by" "uuid",
+    CONSTRAINT "footer_badges_alt_text_check" CHECK ((("char_length"("alt_text") >= 1) AND ("char_length"("alt_text") <= 120))),
+    CONSTRAINT "footer_badges_image_height_check" CHECK ((("image_height" >= 1) AND ("image_height" <= 1000))),
+    CONSTRAINT "footer_badges_image_size" CHECK (((("image_url" IS NULL) AND ("image_width" IS NULL) AND ("image_height" IS NULL)) OR (("image_url" IS NOT NULL) AND ("image_width" IS NOT NULL) AND ("image_height" IS NOT NULL)))),
+    CONSTRAINT "footer_badges_image_url_check" CHECK ((("image_url" IS NULL) OR (("char_length"("image_url") <= 500) AND ("strpos"("image_url", "chr"(92)) = 0) AND ("image_url" ~ '^https://[^\s/?#@]+([/?#]\S*)?$'::"text")))),
+    CONSTRAINT "footer_badges_image_width_check" CHECK ((("image_width" >= 1) AND ("image_width" <= 1000))),
+    CONSTRAINT "footer_badges_link_url_check" CHECK ((("char_length"("link_url") <= 500) AND ("strpos"("link_url", "chr"(92)) = 0) AND ("link_url" ~ '^https://[^\s/?#@]+([/?#]\S*)?$'::"text"))),
+    CONSTRAINT "footer_badges_name_check" CHECK ((("char_length"("name") >= 1) AND ("char_length"("name") <= 60))),
+    CONSTRAINT "footer_badges_rel_check" CHECK ((("rel" IS NULL) OR ("rel" ~ '^(noopener|noreferrer|nofollow|sponsored|ugc)( (noopener|noreferrer|nofollow|sponsored|ugc))*$'::"text")))
+);
+
+
+ALTER TABLE "public"."footer_badges" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."generation_slots" (
     "attempt_id" "uuid" NOT NULL,
     "lane" "text" NOT NULL,
@@ -26364,6 +26392,11 @@ ALTER TABLE ONLY "public"."featured_bundles"
 
 
 
+ALTER TABLE ONLY "public"."footer_badges"
+    ADD CONSTRAINT "footer_badges_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."generation_jobs"
     ADD CONSTRAINT "generation_jobs_pkey" PRIMARY KEY ("id");
 
@@ -27278,6 +27311,10 @@ CREATE INDEX "featured_bundle_items_template_idx" ON "public"."featured_bundle_i
 
 
 
+CREATE INDEX "footer_badges_enabled_order_idx" ON "public"."footer_badges" USING "btree" ("sort_order", "created_at") WHERE "is_enabled";
+
+
+
 CREATE INDEX "generation_jobs_again_of_idx" ON "public"."generation_jobs" USING "btree" ("again_of") WHERE ("again_of" IS NOT NULL);
 
 
@@ -27958,6 +27995,10 @@ CREATE CONSTRAINT TRIGGER "draft_sale_floor" AFTER UPDATE OF "credits_cost", "qu
 
 
 
+CREATE OR REPLACE TRIGGER "footer_badges_set_updated_at" BEFORE UPDATE ON "public"."footer_badges" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
+
+
+
 CREATE OR REPLACE TRIGGER "generation_jobs_again_of" BEFORE INSERT ON "public"."generation_jobs" FOR EACH ROW EXECUTE FUNCTION "public"."set_job_again_of"();
 
 
@@ -28617,6 +28658,11 @@ ALTER TABLE ONLY "public"."featured_bundle_items"
 
 ALTER TABLE ONLY "public"."featured_bundles"
     ADD CONSTRAINT "featured_bundles_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "auth"."users"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."footer_badges"
+    ADD CONSTRAINT "footer_badges_updated_by_fkey" FOREIGN KEY ("updated_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
 
 
 
@@ -29550,6 +29596,9 @@ ALTER TABLE "public"."featured_bundle_items" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."featured_bundles" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."footer_badges" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."generation_jobs" ENABLE ROW LEVEL SECURITY;
@@ -33662,6 +33711,10 @@ GRANT ALL ON TABLE "public"."featured_bundle_items" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."featured_bundles" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."footer_badges" TO "service_role";
 
 
 
