@@ -27,12 +27,12 @@ const dressWhite = caseImage('white-dress-after', 'Real example: the same embroi
 
 const cutOuts: EditCases = {
   heading: 'Change Background to White',
-  intro: `${brand} cuts the product out of the photo you already have. Each result downloads as a transparent PNG or as a white-background version, so one cut-out covers both.`,
+  intro: `${brand} works as a transparent image creator for the photo you already have: it cuts the product out and drops the background. Each result downloads as a transparent PNG or as a white-background version, so one cut-out covers both.`,
   labels: { before: 'Real phone photo', after: 'Cut-out', reference: 'Reference' },
   items: [
     {
       title: 'A speaker on a cluttered desk',
-      change: 'The cables, the desk mat and the room are gone; the grille, the tweeter and the finish stay. A transparent PNG with a soft shadow, ready for any background.',
+      change: 'Used as a background transparent maker on a cluttered desk photo: the cables, the desk mat and the room are gone; the grille, the tweeter and the finish stay. A transparent PNG with a soft shadow, ready for any background.',
       before: caseImage('white-speaker-before', 'Real phone photo: a dark grey studio speaker on a green desk mat, cables and a chair behind it'),
       after: caseImage('white-speaker-after', 'Real example: the same speaker cut out on a transparent background with a soft shadow beneath it'),
       transparent: true,
@@ -85,7 +85,7 @@ const copy = {
   description: `Cut the product out of a phone photo and download a transparent PNG or a pure white version for Amazon, Etsy and Shopify. No prompts, no manual masking.`,
   h1: 'Transparent PNG Maker: Remove the Background or Make It White',
   subtitle: 'From a phone photo to a clean cut-out, for any background or a pure white main image.',
-  answerBlock: `Transparent PNG maker tools cut the subject out of a photo and drop the background. ${brand} does it from one phone photo: pick Studio Product Shot, and the product comes back on a transparent background, ready to place on white or on any store background. No prompts, no manual masking, about ${photoSeconds} seconds a photo.`,
+  answerBlock: `Transparent PNG maker tools cut the subject out of a photo and drop the background. ${brand} does it from one phone photo: pick Studio Product Shot, and the product comes back on a transparent background, ready for white or any layout. Unlike a generic transparent background maker, it keeps labels and soft edges. No prompts, about ${photoSeconds} seconds a photo.`,
   hero: {
     before: withFirstFrame(dressPhone),
     after: dressWhite,
@@ -145,8 +145,13 @@ export const makeTransparentBackground = (offers: OfferFacts) => defineContentPa
       answer: `Upload the photo to ${brand}, pick Studio Product Shot and generate. The product comes back cut out on a transparent background in about ${photoSeconds} seconds; download it as a transparent PNG or as a white-background version.`,
     },
     {
-      question: 'Can I change the background to white instead of transparent?',
-      answer: `${brand} gives every cut-out both ways: the transparent PNG, and the same cut-out on pure white as a JPG for marketplace main images. One generation, two downloads.`,
+      question: `Is ${brand} a transparent picture maker for any photo?`,
+      answer: `${brand} works best on a photo with one clear subject: a product, a garment, a person or a pet. As a transparent background maker it keeps the subject's shape, colours, label and texture, and soft edges such as hair or fur come through as see-through strands rather than a hard outline. Very busy or low-light photos are the hardest; check each cut-out before you use it.`,
+      link: { href: '/commercial-photography', anchor: 'See more commercial photography examples.' },
+    },
+    {
+      question: 'What is the difference between a PNG transparent maker and a background remover?',
+      answer: `Both cut the subject out. A PNG transparent maker saves the result as a PNG with no background, so it can sit on any colour or layout; a background remover may only give you a white or flattened image. ${brand} gives you both from one generation: the transparent PNG and the same cut-out on pure white as a JPG for marketplace main images.`,
     },
     {
       question: 'Can I use the transparent PNG commercially?',
@@ -155,11 +160,6 @@ export const makeTransparentBackground = (offers: OfferFacts) => defineContentPa
     {
       question: 'What sizes does the PNG come in?',
       answer: `${brand} exports ${tierPixels} for a square photo, in ${sizeCountWord} aspect ratios from a square listing to a 9:16 story. For Amazon zoom, anything over ${px(amazon.zoomPx)} px works.`,
-    },
-    {
-      question: 'Does it keep fine detail like hair and fabric edges?',
-      answer: `${brand} keeps the product's shape, colours, label and texture, and soft edges such as hair or fur come through as see-through strands rather than a hard outline. Check each cut-out before you list it: very busy or low-light photos are the hardest.`,
-      link: { href: '/commercial-photography', anchor: 'See more commercial photography examples.' },
     },
   ],
   related: [
