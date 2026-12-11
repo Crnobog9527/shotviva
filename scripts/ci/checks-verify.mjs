@@ -1,6 +1,6 @@
 /**
  * The "lint · typecheck · test · build" job in ci.yml: the sum of the lint, typecheck, unit tests
- * and build jobs, and the signed-in accessibility scan (a11y) where the workflow has it. Passes only
+ * and build jobs and the signed-in accessibility scan (a11y). Passes only
  * when all of them ran and succeeded and made the same decision on
  * whether the commit has code to check (.github/actions/changes `code`); a missing job, a skip,
  * a cancellation or a disagreement fails.
@@ -11,17 +11,13 @@ import { appendFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const PARTS = ['lint', 'typecheck', 'unit', 'build']
-
-// Parts added later (a11y: the signed-in accessibility scan). This script is read from main, so a
-// PR opened before one was added has no such job; it counts exactly when the run's workflow
-// declares it (it is in `needs`), and then like any other part.
-export const ADDED_PARTS = ['a11y']
+// a11y joined later (#1120) as an optional part, for PRs opened before it; every branch now has the
+// job, so it is required like the others and a workflow without it fails.
+export const PARTS = ['lint', 'typecheck', 'unit', 'build', 'a11y']
 
 export function verify(needs) {
   const errors = []
-  const parts = [...PARTS, ...ADDED_PARTS.filter((part) => needs && Object.hasOwn(needs, part))]
-  const rows = parts.map((part) => ({ part, result: needs?.[part]?.result ?? 'missing', code: needs?.[part]?.outputs?.code ?? '' }))
+  const rows = PARTS.map((part) => ({ part, result: needs?.[part]?.result ?? 'missing', code: needs?.[part]?.outputs?.code ?? '' }))
   for (const row of rows) {
     if (row.result !== 'success') errors.push(`${row.part}: ${row.result}`)
     if (row.code !== 'true' && row.code !== 'false') errors.push(`${row.part}: no code/docs-only decision (${row.code || 'empty'})`)
