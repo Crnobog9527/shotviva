@@ -174,7 +174,13 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
           { timeout: 2000, polling: 50 },
         )
         .then(() => true, () => false)
-      if (!into) findings.push({ page: label, width, rule: 'focus-into', target: await page.evaluate(describe), help: 'Opening a dialog must move focus into it (WCAG 2.4.3)' })
+      if (!into) {
+        const where = await page.evaluate(() => {
+          const layers = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')]
+          return layers.map((layer) => `${layer.getAttribute('data-state')}:${layer.querySelector('h2')?.textContent?.slice(0, 30) ?? '?'}:${layer.querySelectorAll('button:not([disabled]), input, a[href]').length}`).join(' | ')
+        })
+        findings.push({ page: label, width, rule: 'focus-into', target: `${await page.evaluate(describe)} (dialogs: ${where})`, help: 'Opening a dialog must move focus into it (WCAG 2.4.3)' })
+      }
       findings.push(...(await axeFindings(page, label, width)))
       if (inside) await inside(page.locator('[role="dialog"]:visible').last())
       const handle = await opener.elementHandle()
