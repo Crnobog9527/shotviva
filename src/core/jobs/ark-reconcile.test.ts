@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { hourlyOutputTokens, hourOf } from '@/core/volc/ark-usage'
+import { arkHourlyOutputTokens, hourlyOutputTokens, hourOf } from '@/core/volc/ark-usage'
 
 import { compareDay, hintHours, previousBeijingDay, runArkReconcile } from './ark-reconcile'
 
@@ -47,9 +47,47 @@ describe('reading GetInferenceUsage (seedream recovery E)', () => {
   it('throws, never reads as an empty day, when rows cannot be read', () => {
     const fields = [{ Name: 'Hour' }, { Name: 'OutputTokens' }]
     expect(() => hourlyOutputTokens({ Result: { Fields: fields, Data: [['2026-12-09 at 8pm', 4096]] } })).toThrow('not readable')
-    expect(() => hourlyOutputTokens({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ReqCnt' }], Data: [] } })).toThrow('without Hour/OutputTokens')
+    expect(() => hourlyOutputTokens({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ReqCnt' }], Data: [['20', 1]] } })).toThrow('without Hour/OutputTokens')
     expect([...hourlyOutputTokens({ Result: { Fields: fields, Data: [] } })]).toEqual([])
     expect(() => hourlyOutputTokens({ Result: { Fields: fields, Data: [['20', 4096]], DataCount: 30 } })).toThrow('partial')
+    expect(() => hourlyOutputTokens({ Result: { Fields: fields, DataCount: 2 } })).toThrow('partial')
+    expect(() => hourlyOutputTokens({ ResponseMetadata: { Error: { Code: 'AccessDenied' } } })).toThrow()
+  })
+
+  it('reads a day without usage (Result with no Data, as production answered on 2026-12-11) as empty', () => {
+    const fields = [{ Name: 'Hour' }, { Name: 'OutputTokens' }]
+    expect([...hourlyOutputTokens({ Result: { Fields: fields } })]).toEqual([])
+    expect([...hourlyOutputTokens({ Result: { Fields: fields, Data: null, DataCount: 0 } })]).toEqual([])
+    expect([...hourlyOutputTokens({ Result: { Fields: [], Data: [] } }, ['doubao-seedream-5-5-261028'])]).toEqual([])
+  })
+
+  it('counts only our models, named with or without their version', () => {
+    const Fields = [{ Name: 'Hour' }, { Name: 'ModelName' }, { Name: 'ModelVersion' }, { Name: 'OutputTokens' }]
+    const Data = [['20', 'doubao-seedream-5-5', '261028', 4096], ['20', 'doubao-seedream-5-5-261028', '', 4096], ['21', 'doubao-seed-2-0', '260215', 999], ['21', 'doubao-seedream-5-5', '250101', 7]]
+    expect([...hourlyOutputTokens({ Result: { Fields, Data } }, ['doubao-seedream-5-5-261028'])]).toEqual([[20, 8192]])
+    expect([...hourlyOutputTokens({ Result: { Fields, Data } }, ['doubao-seedream-5-5'])]).toEqual([[20, 4096], [21, 7]])
+    expect([...hourlyOutputTokens({ Result: { Fields, Data } })]).toEqual([[20, 8192], [21, 1006]])
+    expect(() => hourlyOutputTokens({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'OutputTokens' }], Data: [['20', 1]] } }, ['m'])).toThrow('without ModelName')
+  })
+})
+
+describe('asking GetInferenceUsage', () => {
+  it('filters on the key and pay-as-you-go only, and asks for the model columns unfiltered', async () => {
+    const fetch = vi.fn(async (_url: string, init: { body: string }) => {
+      void init
+      return new Response(JSON.stringify({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ModelName' }, { Name: 'OutputTokens' }] } }))
+    })
+    const hours = await arkHourlyOutputTokens(
+      { credentials: { accessKeyId: 'AK', secretAccessKey: 'SK' }, apikeyId: 'key-1', models: ['doubao-seedream-5-5-261028'], day: '2026-12-10' },
+      { fetch: fetch as never, now: NOW })
+    expect([...hours]).toEqual([])
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      StartTime: '2026-12-10', EndTime: '2026-12-10', QueryInterval: 'Hour',
+      Filters: [
+        { Key: 'ApikeyID', Values: ['key-1'] }, { Key: 'BillingStatus', Values: ['normal'] },
+        { Key: 'ModelName', Values: [] }, { Key: 'ModelVersion', Values: [] },
+      ],
+    })
   })
 })
 
