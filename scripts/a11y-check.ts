@@ -198,10 +198,11 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
       }
       await page.keyboard.press('Escape')
       const back = handle ? await page.waitForFunction((element) => element === document.activeElement, handle, { timeout: 150, polling: 10 }).then(() => true, () => false) : false
-      // Let the exit finish with motion still on: cutting a vaul drawer's transition short leaves
-      // it mounted, closed, over the page.
-      await settle(page)
+      // Let the exit finish with motion still on (vaul's 500ms): cutting a drawer's transition short
+      // leaves it mounted, closed, over the page. A fixed wait, as motion-on pages keep animating.
+      await page.waitForTimeout(700)
       await page.emulateMedia({ reducedMotion: 'reduce' })
+      await settle(page)
       if (!back) findings.push({ page: label, width, rule: 'focus-return', target: await page.evaluate(describe), help: 'Closing the dialog must return focus to the control that opened it (WCAG 2.4.3)' })
     },
   }
