@@ -2,9 +2,13 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { scheduleHomePrefetch } from './home-prefetch'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 function browser(readyState = 'complete') {
+  vi.useFakeTimers()
   const connection = { effectiveType: '4g', saveData: false }
   const events = new EventTarget()
   const idle = vi.fn<(callback: () => void) => number>().mockReturnValue(5)
@@ -20,9 +24,12 @@ function browser(readyState = 'complete') {
   vi.stubGlobal('location', { origin: 'https://example.org' })
   vi.stubGlobal('document', { readyState, cookie: '' })
   vi.stubGlobal('navigator', { connection })
-  vi.stubGlobal('window', Object.assign(events, { requestIdleCallback: idle, cancelIdleCallback: cancel }))
+  vi.stubGlobal('window', Object.assign(events, { setTimeout, clearTimeout, requestIdleCallback: idle, cancelIdleCallback: cancel }))
   const finish = (...paths: string[]) => report({ getEntries: () => paths.map((path) => ({ name: location.origin + path })) })
-  const run = () => idle.mock.calls.at(-1)![0]()
+  const run = () => {
+    vi.advanceTimersByTime(1000)
+    idle.mock.calls.at(-1)![0]()
+  }
   return { events, idle, run, finish, prefetch, connection, cancel, disconnect }
 }
 
@@ -31,6 +38,8 @@ it('waits for load, then a fresh idle slot after each localized response', () =>
   scheduleHomePrefetch('zh', prefetch)
   expect(idle).not.toHaveBeenCalled()
   events.dispatchEvent(new Event('load'))
+  vi.advanceTimersByTime(999)
+  expect(idle).not.toHaveBeenCalled()
   expect(prefetch).not.toHaveBeenCalled()
   run()
   finish('/login?_rsc=a')
@@ -81,6 +90,11 @@ it('cleans up on leaving the home page', () => {
   const { events, idle, cancel, run, disconnect, prefetch } = browser('loading')
   scheduleHomePrefetch('en', prefetch)?.()
   events.dispatchEvent(new Event('load'))
+  expect(idle).not.toHaveBeenCalled()
+  const cancelDelay = scheduleHomePrefetch('en', prefetch)
+  events.dispatchEvent(new Event('load'))
+  cancelDelay?.()
+  vi.advanceTimersByTime(1000)
   expect(idle).not.toHaveBeenCalled()
   const stop = scheduleHomePrefetch('en', prefetch)
   events.dispatchEvent(new Event('load'))

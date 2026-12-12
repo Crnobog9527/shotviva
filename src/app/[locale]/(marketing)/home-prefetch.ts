@@ -19,6 +19,7 @@ function constrained() {
 // A cache hit without a resource entry stops the optional work instead of guessing a delay.
 export function scheduleHomePrefetch(locale: Locale, prefetch: (href: string) => void) {
   let index = 0
+  let delay: number | undefined
   let idle: number | undefined
   let observer: PerformanceObserver | undefined
 
@@ -43,12 +44,19 @@ export function scheduleHomePrefetch(locale: Locale, prefetch: (href: string) =>
     idle = window.requestIdleCallback(next)
   }
 
+  // Load and the first idle slot can both fall during the initial burst of
+  // font and hydration work. Give the home page a head start, then wait for idle.
+  function afterLoad() {
+    delay = window.setTimeout(queue, 1000)
+  }
+
   if (typeof window.requestIdleCallback !== 'function' || typeof PerformanceObserver === 'undefined') return
-  if (document.readyState === 'complete') queue()
-  else window.addEventListener('load', queue, { once: true })
+  if (document.readyState === 'complete') afterLoad()
+  else window.addEventListener('load', afterLoad, { once: true })
 
   return () => {
-    window.removeEventListener('load', queue)
+    window.removeEventListener('load', afterLoad)
+    window.clearTimeout(delay)
     if (idle !== undefined) window.cancelIdleCallback(idle)
     observer?.disconnect()
   }
