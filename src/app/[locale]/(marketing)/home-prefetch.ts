@@ -1,60 +1,56 @@
 import { hasSessionCookie } from '@/core/auth/session-hint'
 import { localizePath, type Locale } from '@/core/i18n'
 
-// This build splits a cold login into the route tree, shared auth layout and page.
-// Signup reuses that layout. Never advance on the tree alone. Recheck the network
-// trace if the auth layout or Next's segment prefetch strategy changes.
-const routes = [
-  { href: '/login', responses: 3 },
-  { href: '/signup', responses: 2 },
-  { href: '/pricing', responses: 0 },
-]
+const routes = ['/login', '/signup', '/pricing']
 
-function constrained() {
+function allowed() {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
-  return connection?.saveData || connection?.effectiveType === '2g' || connection?.effectiveType === 'slow-2g'
+  return !document.hidden && !hasSessionCookie(document.cookie) && !connection?.saveData &&
+    connection?.effectiveType !== '2g' && connection?.effectiveType !== 'slow-2g'
 }
 
-// router.prefetch returns void. Only advance after the previous route's segments finish.
-// A cache hit without a resource entry stops the optional work instead of guessing a delay.
-export function scheduleHomePrefetch(locale: Locale, prefetch: (href: string) => void) {
+export function scheduleHomePrefetch(locale: Locale) {
+  if (typeof window.requestIdleCallback !== 'function' || typeof PerformanceObserver === 'undefined') return
+  const controller = new AbortController()
+  const { signal } = controller
   let index = 0
   let delay: number | undefined
   let idle: number | undefined
   let observer: PerformanceObserver | undefined
 
-  function next() {
-    if (document.hidden || constrained() || hasSessionCookie(document.cookie)) return
-    const { href, responses } = routes[index++]
-    if (responses) {
-      let remaining = responses
-      const target = location.origin + localizePath(href, locale)
+  async function next() {
+    if (!allowed() || signal.aborted) return
+    const { warmStaticPage } = await import('./warm-static-page')
+    if (!allowed() || signal.aborted) return
+    const path = localizePath(routes[index++], locale)
+    // Flight can resolve before the body finishes streaming. Require both a
+    // successful cache write and the end of this resource before moving on.
+    const finished = new Promise<void>((resolve) => {
       observer = new PerformanceObserver((list) => {
-        remaining -= list.getEntries().filter((entry) => entry.name.startsWith(target + '?_rsc=')).length
-        if (remaining > 0) return
-        observer?.disconnect()
-        queue()
+        if (list.getEntries().some((entry) => entry.name.startsWith(location.origin + path + '?_rsc='))) resolve()
       })
       observer.observe({ entryTypes: ['resource'] })
-    }
-    prefetch(href)
+    })
+    if (!await warmStaticPage(path, signal)) return observer?.disconnect()
+    await finished
+    observer?.disconnect()
+    if (index < routes.length && !signal.aborted) queue()
   }
 
   function queue() {
-    idle = window.requestIdleCallback(next)
+    idle = window.requestIdleCallback(() => {
+      void next().catch(() => observer?.disconnect())
+    })
   }
 
-  // Load and the first idle slot can both fall during the initial burst of
-  // font and hydration work. Give the home page a head start, then wait for idle.
   function afterLoad() {
     delay = window.setTimeout(queue, 1000)
   }
 
-  if (typeof window.requestIdleCallback !== 'function' || typeof PerformanceObserver === 'undefined') return
   if (document.readyState === 'complete') afterLoad()
   else window.addEventListener('load', afterLoad, { once: true })
-
   return () => {
+    controller.abort()
     window.removeEventListener('load', afterLoad)
     window.clearTimeout(delay)
     if (idle !== undefined) window.cancelIdleCallback(idle)
