@@ -20,6 +20,7 @@ import { site } from '@/site/site.config'
 
 import { HomeGeneratorSlot } from './home-generator-slot'
 import { homeHeroPictures } from './home-hero-admin'
+import { HomeIdlePrefetch } from './home-idle-prefetch'
 
 
 // The home page, shared by `/` (today's hero) and the A/B hero options the proxy rewrites `/` to
@@ -82,6 +83,7 @@ export async function HomeContent({ heroOption }: { heroOption?: string }) {
       <JsonLdScript data={[softwareApplicationLd(site, ldMeta, offersShownIn(page, products), free), organizationLd(site), faqPageLd(page.faq)]} />
       {/* Reports the visitor's hero experiment group to analytics (ARCHITECTURE §16.5). */}
       <ExperimentBeacon />
+      <HomeIdlePrefetch locale={locale} />
       <HomePageView
         page={shown}
         brand={site.brand.name}
