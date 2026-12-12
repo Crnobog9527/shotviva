@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
+import { ClientMessages } from '@/core/i18n/server'
 import { AdminPage } from '@/core/admin'
 import { TICKETS_COPY, TicketDialogHost, TicketsView } from '@/core/admin/tickets-ui'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
@@ -33,11 +35,13 @@ export default async function AdminTicketsPage({ searchParams }: PageProps<'/[lo
   const cursor = typeof params.cursor === 'string' ? params.cursor : null
   const page = await listAdminTickets(createAdminSupabase(), filter, cursor)
   return (
-    <AdminPage title={TICKETS_COPY.title}>
-      <TicketsView filter={filter} page={page} paged={cursor !== null} bulk={bulkActions} />
-      <Suspense>
-        <TicketDialogHost load={ticketDetailAction} actions={ticketActions} stripeLive={serverEnv().VERCEL_ENV === 'production'} />
-      </Suspense>
-    </AdminPage>
+    <ClientMessages keys={ROUTE_MESSAGES.tickets}>
+      <AdminPage title={TICKETS_COPY.title}>
+        <TicketsView filter={filter} page={page} paged={cursor !== null} bulk={bulkActions} />
+        <Suspense>
+          <TicketDialogHost load={ticketDetailAction} actions={ticketActions} stripeLive={serverEnv().VERCEL_ENV === 'production'} />
+        </Suspense>
+      </AdminPage>
+    </ClientMessages>
   )
 }

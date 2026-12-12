@@ -5,7 +5,8 @@ import { Suspense } from 'react'
 
 import { AppPage, FlowNav } from '@/core/app-shell'
 import { createAdminSupabase, requireUser } from '@/core/auth'
-import { localized } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
+import { ClientMessages, localized } from '@/core/i18n/server'
 import { isWishlistEligible } from '@/core/wishlist'
 import { PostForm } from '@/core/wishlist/ui'
 import { PhotoTile, UPLOAD_FORMAT_NAMES, UPLOAD_MAX_MB } from '@/modules/image'
@@ -31,13 +32,15 @@ async function Form() {
 
 export default function NewRequestPage() {
   return (
-    <AppPage wide>
-      <Suspense>
-        <Nav />
-      </Suspense>
-      <Suspense>
-        <Form />
-      </Suspense>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.newWish}>
+      <AppPage wide>
+        <Suspense>
+          <Nav />
+        </Suspense>
+        <Suspense>
+          <Form />
+        </Suspense>
+      </AppPage>
+    </ClientMessages>
   )
 }

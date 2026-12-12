@@ -23,7 +23,8 @@ import { graylumIntroLinks } from '@/core/partner/ui'
 import { formatMoney, hasUnreadReply, listPaymentOptions, paymentChoices, PICKER_LIMIT, ReplyTime } from '@/core/support'
 import { StoreCard } from '@/core/store-profile/ui'
 import { AccountHelp } from '@/core/support/ui/account'
-import { currentLocale, localized } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../client-message-keys'
+import { ClientMessages, currentLocale, localized } from '@/core/i18n/server'
 import type { Translate } from '@/core/translate'
 import { contractProducts, displayProducts } from '@/site/billing/display-products'
 import { signupGiftCreditsForSite } from '@/site/billing/signup-gift'
@@ -163,18 +164,20 @@ const claimActions = { sendCode: claimPhoneSendAction, verifyCode: claimPhoneVer
 
 export default function AccountPage() {
   return (
-    <AppPage wide>
-      {/* The pass, the credits and the rows' shape while the account is read (in the App Shell). */}
-      <Suspense
-        fallback={
-          <>
-            <AccountHeader />
-            <TabSkeletonBody icon="account" />
-          </>
-        }
-      >
-        <Account />
-      </Suspense>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.account}>
+      <AppPage wide>
+        {/* The pass, the credits and the rows' shape while the account is read (in the App Shell). */}
+        <Suspense
+          fallback={
+            <>
+              <AccountHeader />
+              <TabSkeletonBody icon="account" />
+            </>
+          }
+        >
+          <Account />
+        </Suspense>
+      </AppPage>
+    </ClientMessages>
   )
 }
