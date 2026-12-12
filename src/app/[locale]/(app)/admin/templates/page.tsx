@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { after } from 'next/server'
 import { Suspense } from 'react'
 
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
+import { ClientMessages } from '@/core/i18n/server'
 import { drainReferenceDeletions } from '@/core/admin/reference-library/object-cleanup'
 import { TestPanelSummaryProvider } from '@/core/admin/test-run-ui'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
@@ -33,10 +35,12 @@ export default async function AdminTemplatesPage({ searchParams }: { searchParam
   const previews = opening.then(data => data.previews()).catch(() => null)
   const catalogue = loadCatalogue(db)
   const edit = editParam((await searchParams).edit)
-  return <>
-    <Suspense fallback={null}><PhotoPreloads previews={previews} /></Suspense>
-    <Suspense fallback={null}>
-      <TestPanelSummaryProvider initial={summary} previews={previews}><Catalogue data={catalogue} edit={edit} /></TestPanelSummaryProvider>
-    </Suspense>
-  </>
+  return (
+    <ClientMessages keys={ROUTE_MESSAGES.templatePreview}>
+      <Suspense fallback={null}><PhotoPreloads previews={previews} /></Suspense>
+      <Suspense fallback={null}>
+        <TestPanelSummaryProvider initial={summary} previews={previews}><Catalogue data={catalogue} edit={edit} /></TestPanelSummaryProvider>
+      </Suspense>
+    </ClientMessages>
+  )
 }

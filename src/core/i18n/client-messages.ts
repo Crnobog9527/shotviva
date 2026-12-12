@@ -12,7 +12,7 @@ const isObject = (value: unknown): value is Messages => typeof value === 'object
 const without = <T extends Messages>(messages: T, keys: readonly string[]): Partial<T> =>
   Object.fromEntries(Object.entries(messages).filter(([key]) => !keys.includes(key))) as Partial<T>
 
-// Every client namespace: what the logged-in app's layout hands its pages.
+// Full client catalogue for size comparisons and server-only exclusion tests.
 export function clientMessages<T extends Messages>(messages: T): Partial<T> {
   return without(messages, SERVER_ONLY_NAMESPACES)
 }
