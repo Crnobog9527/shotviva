@@ -7,7 +7,8 @@ import { BalanceChip } from '@/core/app-shell'
 import { createServerSupabase, requireUser } from '@/core/auth'
 import { readBalance } from '@/core/billing'
 import { SiteFooter } from '@/core/content'
-import { currentLocale, localized } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
+import { ClientMessages, currentLocale, localized } from '@/core/i18n/server'
 import { FooterLocales, FooterLocalesFallback } from '@/core/i18n/ui'
 import { CONNECT_PAGE_PATH, connectPagePath, parseConnectRequest, readLinkStatus, type ConnectFailureCode } from '@/core/partner'
 import { ConnectAllow, ConnectAlready, ConnectError, ConnectShell } from '@/core/partner/ui'
@@ -76,8 +77,10 @@ async function Shell({ email, children }: { email: string | null; children: Reac
 
 export default function ConnectGraylumPage(props: PageProps<'/[locale]/connect/graylum'>) {
   return (
-    <Suspense>
-      <Connect {...props} />
-    </Suspense>
+    <ClientMessages keys={ROUTE_MESSAGES.connect}>
+      <Suspense>
+        <Connect {...props} />
+      </Suspense>
+    </ClientMessages>
   )
 }

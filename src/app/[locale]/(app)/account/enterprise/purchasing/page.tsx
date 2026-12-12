@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { getTranslations } from 'next-intl/server'
 
+import { ROUTE_MESSAGES } from '../../../../client-message-keys'
+import { ClientMessages } from '@/core/i18n/server'
 import { AppPage } from '@/core/app-shell'
 import { EnterpriseFrame, PurchasingView } from '@/core/org/ui'
 import { site } from '@/site/site.config'
@@ -25,10 +27,12 @@ async function Purchasing() {
 
 export default function PurchasingPage() {
   return (
-    <AppPage wide>
-      <Suspense fallback={null}>
-        <Purchasing />
-      </Suspense>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.enterprise}>
+      <AppPage wide>
+        <Suspense fallback={null}>
+          <Purchasing />
+        </Suspense>
+      </AppPage>
+    </ClientMessages>
   )
 }
