@@ -38,7 +38,8 @@ describe('site content', () => {
 
   it.skipIf(!keywordMap)('only indexes pages that are in the keyword map CSV', () => {
     const urls = csvUrls()
-    for (const path of site.indexing.indexablePaths) expect(urls).toContain(path)
+    const missing = site.indexing.indexablePaths.filter((path) => !urls.includes(path))
+    expect(missing, 'Indexable paths missing from the English keyword map').toEqual([])
   })
 
   it('lists every content page as indexable and links only to existing pages', () => {
