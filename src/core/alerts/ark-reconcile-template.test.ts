@@ -7,7 +7,7 @@ describe('ark_reconcile alert', () => {
   it('names the day, the totals, the extra images and the hint hours, once per day', () => {
     const alert = { kind: 'ark_reconcile' as const, day: '2026-12-09', ark: 154, ours: 150, extra: 4, hours: [{ hour: 20, ark: 30, ours: 26 }] }
     const { line } = arkReconcile(alert)
-    expect(line).toContain('2026-12-09 火山按正式站 Key 计费约 154 张图，我们的记录只有 150 张，多计费约 4 张（20 点 火山约 30 / 我们 26）')
+    expect(line).toContain('2026-12-09 火山按正式站 Key 计费 154 张图，我们的记录只有 150 张，相差 4 张（20 点 火山 30 / 我们 26）')
     expect(line).toContain('同一个 Key 上还有别的调用')
     expect(alertPolicy(alert).key).toBe('ark_reconcile:2026-12-09')
   })

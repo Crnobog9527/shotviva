@@ -7,8 +7,7 @@ vi.mock('server-only', () => ({}))
 vi.mock('@/core/auth/supabase-admin', () => ({ createAdminSupabase: () => ({ from }) }))
 vi.mock('@/core/env', () => ({ serverEnv: () => env.value }))
 vi.mock('@/core/alerts', () => ({ notifyOwnerNow: notify }))
-vi.mock('@/core/volc/ark-usage', () => ({ arkHourlyOutputTokens: usage }))
-vi.mock('@/modules/image', () => ({ arkImageTokens: () => 4096 }))
+vi.mock('@/core/volc/ark-usage', () => ({ arkHourlyImages: usage }))
 
 const { GET } = await import('./route')
 
