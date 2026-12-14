@@ -70,3 +70,4 @@ fi
 
 echo "■ skip: nothing the app is built from changed since $prev"
 exit 0
+# Test site rebuilt 2026-12-14 for PR #1138 to pick up A7S_API_KEY on Preview (env vars need a build).
