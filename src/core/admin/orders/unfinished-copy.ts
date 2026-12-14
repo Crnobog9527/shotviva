@@ -15,7 +15,7 @@ export const UNFINISHED_COPY = {
     method: '付款方式',
     status: '状态',
     sinceSignup: '注册到发起',
-    pvuv: 'PVUV 访客',
+    ids: '编号',
   },
   status: { paid: '已付款', open: '付款页未过期', expired: '已过期未付' },
   laterPaid: '之后已付',
@@ -30,11 +30,8 @@ export const UNFINISHED_COPY = {
     if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`
     return `${Math.floor(minutes / 1440)} 天`
   },
-  // PVUV identifies a signed-in visitor by this user id (pvuv('identify'), server events' user_id);
-  // its dashboard has no per-visitor address, so the id is shown to paste into its visitor search.
-  pvuvHint: '在 PVUV 访客里搜这个 ID',
-  pvuvHref: 'https://pvuv.ai/sites',
-  pvuvOpen: '打开 PVUV',
+  // The account id, to copy into a search (A7s does not take account ids, so there is no visitor link).
+  userIdHint: '用户 ID，点一下全选',
   session: '付款页编号',
   waffo: {
     externalId: '外部订单号',

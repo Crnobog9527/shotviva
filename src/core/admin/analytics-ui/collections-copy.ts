@@ -3,7 +3,7 @@ import type { Metric } from './parts'
 // 「模板合集分享」 (ARCHITECTURE §5.1g). Admin pages are Chinese only (DESIGN §7).
 export const COLLECTIONS_COPY = {
   title: '模板合集分享',
-  desc: '用户在创作页多选模板、生成合集链接发给客户：生成了多少链接，客户打开、点注册、注册成功各多少人。链接数来自数据库；打开和注册来自 PVUV.ai，按 PVUV 站点的时区算天。',
+  desc: '用户在创作页多选模板、生成合集链接发给客户：生成了多少链接，客户打开、点注册、注册成功各多少人。链接数来自数据库；打开和注册来自 A7s，按 A7s 站点的时区算天。',
   step: '环节',
   people: '人数',
   events: '次数',
@@ -21,9 +21,8 @@ export const COLLECTIONS_COPY = {
   topVisitors: '人数',
   topSignups: '注册',
   untitled: '（没写标题）',
-  pvuvUnconfigured: '还没接 PVUV 读取：在 Vercel 加服务端变量 PVUV_READ_TOKEN（PVUV 里建的只读、单站点 token），打开和注册的数字才会显示。',
-  pvuvFailed: 'PVUV 暂时读不到，打开和注册的数字稍后再看；链接数不受影响。',
-  pvuvPending: 'PVUV 还在整理这段时间的数据，数字可能不全，稍后刷新。',
-  openPvuv: '在 PVUV.ai 里看',
-  pvuvHref: 'https://pvuv.ai/sites',
+  a7sUnconfigured: 'A7s 未连接：在 Vercel 加服务端变量 A7S_API_KEY（A7s 工作区的只读 API Key），打开和注册的数字才会显示。',
+  a7sFailed: 'A7s 暂时读不到，打开和注册的数字稍后再看；链接数不受影响。',
+  openA7s: '在 A7s 里看',
+  a7sHref: 'https://a7s.ai/dashboard',
 }

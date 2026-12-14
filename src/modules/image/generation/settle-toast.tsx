@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 
+import { trackGenerated } from '@/core/analytics/browser'
 import { Link, useRouter } from '@/core/i18n/navigation'
 
 import { notifyIfHidden } from './browser-notify'
@@ -24,6 +25,8 @@ function useSettledNews(onNews: (news: Settled) => void) {
   useEffect(() => {
     const news = newlySettled(seen.current, jobs)
     seen.current = statusMap(jobs)
+    // A7s `generate`: each photo this tab saw succeed, once (the server's own event stays as it is).
+    for (const job of jobs) if (news.ready.some((item) => item.id === job.id)) trackGenerated(job)
     const inView = document.visibilityState === 'visible'
     const shown = (job: SettledItem) => !(inView && isWatched(job.id))
     const fresh = { ready: news.ready.filter(shown), failed: news.failed.filter(shown) }

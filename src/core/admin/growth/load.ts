@@ -6,8 +6,8 @@ import { createAdminSupabase } from '../../auth'
 import { posthogAccess } from '../analytics/access'
 import { readBlock, type Block } from '../analytics/load'
 import { PostHogQueryError, queryRunner } from '../analytics/posthog-query'
-import { readPvuvBreakdown, readPvuvOverview, type PvuvState } from '../analytics/pvuv-load'
-import type { PvuvBreakdown, PvuvOverview } from '../analytics/pvuv-read'
+import { readA7sTop, type A7sState } from '../analytics/a7s-load'
+import type { A7sTop } from '../analytics/a7s-read'
 import { windowFor, type Range, type Window } from '../analytics/range'
 import { loadPeople, type People, type PeopleInput } from './people'
 import { loadPromoterSlugs } from './promoters'
@@ -77,16 +77,9 @@ export async function readSources(range: Range, end: number, db: GrowthStats): P
   return readBlock('growth.sources', () => cachedSources(range, end, db.admin_ids, userIds))
 }
 
-// While PostHog is not read (switched off 2026-11-21), the overview's visitors, top sources and
-// top pages come from PVUV.ai. Null while PostHog is read: PVUV is then not asked. Three reads in
-// parallel, each failing on its own.
-export type OverviewPvuv = {
-  overview: Promise<PvuvState<PvuvOverview>>
-  sources: Promise<PvuvState<PvuvBreakdown>>
-  pages: Promise<PvuvState<PvuvBreakdown>>
-}
-
-export function readOverviewPvuv(range: Range): OverviewPvuv | null {
+// While PostHog is not read (switched off 2026-11-21), the visitors of the overview and the
+// 工作台's funnel come from A7s's headline numbers. Null while PostHog is read: A7s is then not asked.
+export function readOverviewA7s(range: Range): Promise<A7sState<A7sTop>> | null {
   if (posthogAccess()) return null
-  return { overview: readPvuvOverview(range), sources: readPvuvBreakdown(range, 'source'), pages: readPvuvBreakdown(range, 'page') }
+  return readA7sTop(range)
 }

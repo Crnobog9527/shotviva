@@ -3,7 +3,7 @@ import { UserIdentityCell } from '../users-ui/identity-cell'
 import { usd } from './money'
 import type { AdminCheckoutAttempt } from './unfinished'
 import { UNFINISHED_COPY as COPY } from './unfinished-copy'
-import { Facts, PvuvCell, StatusText } from './unfinished-table'
+import { Facts, IdsCell, StatusText } from './unfinished-table'
 import { WaffoRefs } from './waffo-refs'
 
 // Phones: one card per checkout, status beside the person, so nothing needs a sideways scroll.
@@ -37,7 +37,7 @@ export function UnfinishedCards({ rows }: { rows: AdminCheckoutAttempt[] }) {
             </div>
           ) : null}
           <div className="min-w-0 overflow-hidden">
-            <PvuvCell row={row} />
+            <IdsCell row={row} />
           </div>
         </li>
       ))}

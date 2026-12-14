@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import { useLocale } from "next-intl"
 import { useRef, useState } from "react"
 
+import { trackCheckoutStarted } from "../../analytics/browser"
 import { useUpdateHold } from "../../app-update/holds"
 
 import { pricingV2 } from "../../public-env"
@@ -62,7 +63,11 @@ export function useCheckout() {
         router.refresh()
       }
       if (answer.kind !== "url") setStatus(answer.kind)
-      else window.location.assign(answer.url)
+      else {
+        // A7s (synchronous, never awaited): the checkout opened, then straight on to it.
+        trackCheckoutStarted({ product_id: productId, method })
+        window.location.assign(answer.url)
+      }
     } catch {
       setStatus("error")
     }

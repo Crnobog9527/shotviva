@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { scrubCapture, scrubUrl } from '../../analytics/browser/posthog-config'
-import { scrubPvuvBody, scrubPvuvUrl } from '../../analytics/browser/pvuv-scrub'
 import { scrubBreadcrumb, scrubEvent } from '../../analytics/sentry-scrub'
 import { redact, redactString } from '../../logger'
 import { handoffFromHash, handoffNext, isHandoffToken, withHandoff, withHandoffQuery } from './link'
@@ -71,12 +70,6 @@ describe('the reference never reaches analytics, error reports or logs', () => {
     expect(scrubUrl(held)).toBe('https://shotviva.com/zh/pricing?buy=pro_monthly&ref=cafe-one')
     const capture = scrubCapture({ uuid: '1', event: '$pageview', properties: { $current_url: page, $referrer: held } })
     expect(JSON.stringify(capture)).not.toContain('svh_')
-  })
-
-  it('PVUV keeps origin, path and campaign tags only', () => {
-    expect(scrubPvuvUrl(page, [])).toBe('https://shotviva.com/zh/pricing')
-    expect(scrubPvuvUrl(held, [])).toBe('https://shotviva.com/zh/pricing')
-    expect(scrubPvuvBody(JSON.stringify({ u: page, r: page, p: { href: page } }), [])).not.toContain('svh_')
   })
 
   it('Sentry keeps the path only and redacts the shape anywhere in text', () => {

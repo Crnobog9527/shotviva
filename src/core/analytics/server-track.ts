@@ -6,12 +6,13 @@ import type { Locale } from '../i18n/locales'
 import { logger } from '../logger'
 import { serverEnv } from '../env'
 import { publicEnv } from '../public-env'
-import { pvuvServerEvent, sendPvuvEvent, type PvuvEventConfig } from './pvuv/events'
+import { a7sPayment, sendToA7s } from './a7s/collect'
 import { validateEvent, type EventProps, type ServerEventName } from './events'
 
 // Server-side capture (ARCHITECTURE §16.2): signup, generate, checkout_start and purchase go
 // straight to PostHog's capture endpoint with the same public project key the browser uses (only
-// while PostHog is switched on), and to PVUV.ai's events endpoint when its server variables are set.
+// while PostHog is switched on). A7s takes only the payments from here (`purchase`, as its revenue,
+// a7s/collect.ts) when A7S_SECRET_KEY is set; its other events come from the page.
 // A plain fetch instead of posthog-node: one awaited request per event, no batching queue
 // that a serverless function could freeze before it flushes.
 
@@ -26,17 +27,16 @@ export type ServerTrackerDeps = {
   // Runs the send without holding the response; defaults to next/server `after`.
   schedule?: (task: () => Promise<void>) => void
   now?: () => Date
-  // PVUV.ai (core/analytics/pvuv/events.ts): read per event, null when PVUV_SITE or PVUV_INGEST_TOKEN
-  // is unset. PostHog (`key`) and PVUV are independent; either, both or neither may be on.
-  pvuv?: () => PvuvEventConfig | null
-  // The browser's _pv_id cookie, when the event happens inside its request.
-  visitorId?: () => Promise<string | undefined>
+  // A7s's secret key, read per event; undefined when A7S_SECRET_KEY is unset. PostHog (`key`) and
+  // A7s are independent; either, both or neither may be on.
+  a7sSecret?: () => string | undefined
 }
 
 // `locale` rides on every event (ARCHITECTURE §16.2): the page's language for request-driven
 // events, the buyer's checkout language for webhooks.
-// `eventId`: an id unique to the real-world event (payment, checkout), for PVUV's dedupe.
-export type TrackContext = { distinctId: string; locale: Locale; eventId?: string | undefined }
+// `eventId`: an id unique to the real-world event (payment, checkout): A7s's order id for a payment,
+// so a webhook replay never counts twice. `renewal` marks a subscription's later payment.
+export type TrackContext = { distinctId: string; locale: Locale; eventId?: string | undefined; renewal?: boolean }
 
 export type ServerTrack = <E extends ServerEventName>(event: E, props: EventProps<E>, ctx: TrackContext) => void
 
@@ -49,24 +49,12 @@ function scheduleAfterResponse(task: () => Promise<void>): void {
   }
 }
 
-function readPvuv(deps: ServerTrackerDeps): PvuvEventConfig | null {
+function readA7s(deps: ServerTrackerDeps): string | undefined {
   try {
-    return deps.pvuv?.() ?? null
+    return deps.a7sSecret?.() || undefined
   } catch {
-    return null
+    return undefined
   }
-}
-
-// _pv_id is PVUV's first-party visitor cookie (set by its script, so only where cookies are
-// allowed). Outside a request (webhooks, jobs, tests) there is none.
-async function requestVisitorId(): Promise<string | undefined> {
-  const { cookies } = await import('next/headers')
-  return (await cookies()).get('_pv_id')?.value
-}
-
-function pvuvFromEnv(): PvuvEventConfig | null {
-  const env = serverEnv()
-  return env.PVUV_SITE && env.PVUV_INGEST_TOKEN ? { site: env.PVUV_SITE, token: env.PVUV_INGEST_TOKEN } : null
 }
 
 async function send(deps: ServerTrackerDeps, body: unknown, event: string): Promise<void> {
@@ -87,8 +75,8 @@ async function send(deps: ServerTrackerDeps, body: unknown, event: string): Prom
 // a generation or a payment webhook.
 export function createServerTracker(deps: ServerTrackerDeps): ServerTrack {
   return (event, props, ctx) => {
-    const pvuv = readPvuv(deps)
-    if (!deps.key && !pvuv) return
+    const a7s = event === 'purchase' ? readA7s(deps) : undefined
+    if (!deps.key && !a7s) return
     const checked = validateEvent(event, props)
     if (!checked.ok) {
       logger.error('analytics event refused', { event, issues: checked.issues })
@@ -103,10 +91,10 @@ export function createServerTracker(deps: ServerTrackerDeps): ServerTrack {
     }
     ;(deps.schedule ?? scheduleAfterResponse)(async () => {
       if (deps.key) await send(deps, body, event)
-      if (pvuv) {
-        const visitorId = await (deps.visitorId ?? requestVisitorId)().catch(() => undefined)
-        const when = (deps.now?.() ?? new Date()).getTime()
-        await sendPvuvEvent(pvuv, pvuvServerEvent(event, checked.props, { userId: ctx.distinctId, locale: ctx.locale, visitorId, eventId: ctx.eventId }, when), deps.fetch)
+      if (a7s) {
+        const amountUsd = (checked.props as { amount_usd?: unknown }).amount_usd
+        const payment = a7sPayment({ kind: ctx.renewal ? 'renewal' : 'payment', orderId: ctx.eventId, amountUsd, at: deps.now?.() ?? new Date() })
+        if (payment) await sendToA7s(a7s, [payment], (message, data) => logger.warn(message, { event, ...data }), deps.fetch)
       }
     })
   }
@@ -115,5 +103,5 @@ export function createServerTracker(deps: ServerTrackerDeps): ServerTrack {
 export const track: ServerTrack = createServerTracker({
   key: publicEnv.NEXT_PUBLIC_POSTHOG_KEY,
   host: publicEnv.NEXT_PUBLIC_POSTHOG_HOST,
-  pvuv: pvuvFromEnv,
+  a7sSecret: () => serverEnv().A7S_SECRET_KEY,
 })

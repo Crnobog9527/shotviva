@@ -19,16 +19,12 @@ const stats = (prev = previous): Block<GrowthStats> => ({
 const ok: PeopleState = { status: 'ok', window, data: { current: PEOPLE, previous: { ...PEOPLE, visitors: 160 } } }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
-function render(people: PeopleState, db = stats(), pvuv: Parameters<typeof GrowthPanel>[0]['pvuv'] = null) {
-  return text(renderToStaticMarkup(createElement(GrowthPanel, { range: '7d', db, people, pvuv })))
+function render(people: PeopleState, db = stats(), a7s: Parameters<typeof GrowthPanel>[0]['a7s'] = null) {
+  return text(renderToStaticMarkup(createElement(GrowthPanel, { range: '7d', db, people, a7s })))
 }
 
-const totals = (uv: number, pv: number) => ({ pv, uv, sessions: null, bounceRate: 0.42, avgDurationMs: 95_000 })
-const pvuvOk = {
-  overview: { status: 'ok' as const, data: { current: totals(400, 1200), previous: totals(200, 1000) } },
-  sources: { status: 'ok' as const, data: { ready: true, rows: [{ value: 'google.com', visitors: 120, events: null }, { value: '', visitors: 90, events: null }] } },
-  pages: { status: 'ok' as const, data: { ready: true, rows: [{ value: '/pricing', visitors: 80, events: 140 }] } },
-}
+const totals = (visitors: number, pageviews: number, aiVisits: number, aiShare: number) => ({ visitors, pageviews, aiVisits, aiShare, aiReferredVisitors: 12, revenueUsd: 59.8 })
+const a7sOk = { status: 'ok' as const, data: { current: totals(400, 1200, 300, 0.2), previous: totals(200, 1000, 300, 0.25), hasRevenue: true } }
 
 describe('overview panel', () => {
   const html = render(ok)
@@ -106,56 +102,52 @@ describe('overview panel without PostHog numbers', () => {
   })
 })
 
-describe('overview panel with PostHog off and PVUV.ai read instead', () => {
+describe('overview panel with PostHog off and A7s read instead', () => {
   const off: PeopleState = { status: 'unconfigured' }
 
-  it('takes visitors and the comparison from PVUV', () => {
-    const html = render(off, stats(), pvuvOk)
+  it('takes visitors and the comparison from A7s', () => {
+    const html = render(off, stats(), a7sOk)
     expect(html).toContain('近 7 天：400 位访客 → 18 人注册')
     expect(html).toMatch(/访客 400 多了 100%/)
     expect(html).toContain('访客里 4.5% 注册了')
-    expect(html).toContain('PostHog 已关闭：访客来自 PVUV.ai')
+    expect(html).toContain('PostHog 已关闭：访客来自 A7s')
     expect(html).not.toContain('PostHog 还没连上')
   })
 
   it('moves the PostHog-only steps to 「漏斗」 and keeps the database steps', () => {
-    const html = render(off, stats(), pvuvOk)
-    expect(html).toContain('PVUV.ai 不统计，这两步改看 PVUV.ai 自己的漏斗')
-    expect(html).toContain('去「漏斗」页')
+    const html = render(off, stats(), a7sOk)
+    expect(html).toContain('这两步改看「漏斗」页的 A7s 事件人数')
     expect(html).not.toMatch(/上传照片 \?/)
     expect(html).not.toMatch(/看到付费墙 \?/)
-    // 发起支付 is a database count (2054): it stays when PVUV stands in for PostHog.
+    // 发起支付 is a database count (2054): it stays when A7s stands in for PostHog.
     expect(html).toMatch(/发起支付 \? 发起支付 .* 4 占注册/)
     expect(html).toMatch(/出第一张图 .* 11/)
     expect(html).toMatch(/付款成功 .* 2/)
   })
 
-  it('adds the PVUV block: totals, top sources and top pages, with the note and link', () => {
-    const html = render(off, stats(), pvuvOk)
-    expect(html).toContain('访客与来源（PVUV.ai）')
+  it('adds the A7s cards: visitors, page views, AI visits and share, AI referrals, revenue, with a link to 「流量」', () => {
+    const html = render(off, stats(), a7sOk)
+    expect(html).toContain('流量概况（A7s）')
     expect(html).toMatch(/浏览量 \? .* 1,200 比上期多 \+20%/)
-    expect(html).toMatch(/跳出率 \? .* 42%/)
-    expect(html).toContain('1 分 35 秒')
-    expect(html).toMatch(/google\.com 120/)
-    expect(html).toMatch(/直接访问 \/ 没有来路 90/)
-    expect(html).toMatch(/\/pricing 80 140/)
-    expect(html).toContain('数据来自 PVUV.ai，已去掉机器人和爬虫')
-    expect(html).toContain('在 PVUV.ai 里看')
+    expect(html).toMatch(/AI 访问 \? .* 300 和上期持平 0%/)
+    expect(html).toMatch(/AI 占比 \? .* 20% 比上期少 −5\.0 个百分点/)
+    expect(html).toMatch(/AI 助手带来的访客 \? .* 12/)
+    expect(html).toContain('$59.80')
+    expect(html).toContain('看完整的流量')
+    expect(html).toContain('在 A7s 里看')
   })
 
-  it('says why, never zero, when PVUV fails or is not set up; each read on its own', () => {
-    const failed = render(off, stats(), { ...pvuvOk, overview: { status: 'failed' } })
-    expect(failed).toContain('PVUV.ai 暂时读不到')
+  it('says why, never zero, when A7s fails or is not set up', () => {
+    const failed = render(off, stats(), { status: 'failed', code: null })
+    expect(failed).toContain('A7s 暂时读不到')
     expect(failed).not.toContain('位访客')
-    expect(failed).toMatch(/google\.com 120/)
-    const unset = render(off, stats(), { overview: { status: 'unconfigured' }, sources: { status: 'unconfigured' }, pages: { status: 'unconfigured' } })
-    expect(unset).toContain('还没接 PVUV 读取')
+    const unset = render(off, stats(), { status: 'unconfigured' })
+    expect(unset).toContain('A7s 未连接')
     expect(unset).toContain('$59.80')
-    const waiting = render(off, stats(), { overview: { status: 'loading' }, sources: { status: 'loading' }, pages: { status: 'loading' } })
-    expect(waiting).toContain('正在从 PVUV.ai 读取')
+    expect(render(off, stats(), { status: 'loading' })).toContain('正在从 A7s 读取')
   })
 
-  it('does not show the PVUV block while PostHog is read', () => {
-    expect(render(ok)).not.toContain('PVUV')
+  it('does not show the A7s block while PostHog is read', () => {
+    expect(render(ok)).not.toContain('A7s')
   })
 })
