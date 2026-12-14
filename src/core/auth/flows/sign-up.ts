@@ -3,6 +3,8 @@ import 'server-only'
 import { cookies, headers } from 'next/headers'
 
 import { referralSlug, storeSignupReferral } from '../../affiliate/referral'
+import { FIRST_TOUCH_COOKIE, recordFirstTouchAtSignIn } from '../../attribution/sign-in'
+import { serverEnv } from '../../env'
 import { currentLocale, localized } from '../../i18n/server'
 import { logger } from '../../logger'
 import { currentOrigin } from '../../request-origin'
@@ -42,6 +44,16 @@ async function rememberCode(userId: string | undefined, staff: Record<string, st
   await storeSignupCode(createAdminSupabase(), userId, code)
 }
 
+// Where this browser first landed (ARCHITECTURE §16.6) onto the new account now, so a confirmation
+// opened on another device (no sv_ft there) keeps the source. Only for a real new account: a
+// registered address comes back with no identities and keeps its own first touch. Write-once
+// (record_first_touch, 1547), so the confirming sign-in changes nothing; never throws.
+async function rememberFirstTouch(created: { user: { id: string; identities?: unknown[] | null } | null } | null) {
+  const user = created?.user
+  if (!user?.id || !user.identities?.length) return
+  await recordFirstTouchAtSignIn(createAdminSupabase(), user.id, (await cookies()).get(FIRST_TOUCH_COOKIE)?.value, serverEnv().SUPABASE_SERVICE_ROLE_KEY)
+}
+
 // The verification link lands on `next` (the home draft, the Graylum connect page) when it is a
 // same-site path that passes sanitizeNext, else the account page of the form's language.
 export async function signUpWithPassword(form: FormData): Promise<FormState> {
@@ -78,6 +90,7 @@ export async function signUpWithPassword(form: FormData): Promise<FormState> {
   const userId = created?.user?.id
   await rememberReferral(userId, staff)
   await rememberCode(userId, staff, form)
+  await rememberFirstTouch(created)
   return { status: 'sent' }
 }
 
