@@ -22,6 +22,14 @@ describe('crawlerHitOf', () => {
     expect(crawlerHitOf(request('/g/job-1', { 'user-agent': GPT, 'x-forwarded-for': '1.1.1.1' }))?.u).toBe('https://shotviva.com/g/:id')
   })
 
+  it('cuts private pages to their section, so an org invite token never leaves', () => {
+    const ua = { 'user-agent': 'Slackbot-LinkExpanding 1.0', 'x-forwarded-for': '1.1.1.1' }
+    expect(crawlerHitOf(request('/zh/join/org/secret-token', ua))?.u).toBe('https://shotviva.com/zh/join')
+    expect(crawlerHitOf(request('/join/org/secret-token', ua))?.u).toBe('https://shotviva.com/join')
+    expect(crawlerHitOf(request('/generate/abc', ua))?.u).toBe('https://shotviva.com/generate')
+    expect(crawlerHitOf(request('/joined', ua))?.u).toBe('https://shotviva.com/joined')
+  })
+
   it('skips people, assets, the API and unknown addresses; keeps robots.txt, sitemaps and llms.txt', () => {
     const ip = { 'x-forwarded-for': '1.1.1.1' }
     expect(crawlerHitOf(request('/', { 'user-agent': CHROME, ...ip }))).toBeNull()
