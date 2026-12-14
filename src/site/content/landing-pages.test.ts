@@ -10,6 +10,7 @@ import { contentPagesIn } from './localized'
 import { aiRestaurantMenu } from './pages/ai-restaurant-menu'
 import { commercialPhotography } from './pages/commercial-photography'
 import { PLATFORM_SPECS } from './platform-specs'
+import { RELATED_BLOG_POSTS } from './shared'
 import { zhCommercialPhotography } from './zh/pages/commercial-photography'
 import { zhAiRestaurantMenu } from './zh/pages/ai-restaurant-menu'
 import { zhHomePage } from './zh/home'
@@ -60,13 +61,13 @@ describe('landing pages', () => {
     }
   })
 
-  it('links back home with the R8 anchor, 2–3 related pages, then Pricing (gap audit B10)', () => {
+  it('links back home with the R8 anchor, 2–3 related pages, then Pricing (gap audit B10) or a live post', () => {
     for (const page of [...contentPagesIn('en'), ...contentPagesIn('zh')]) {
       const inner = page.related.slice(0, -1)
       expect(inner.length).toBeGreaterThanOrEqual(2)
       expect(inner.length).toBeLessThanOrEqual(3)
       expect(inner.some((link) => link.href === '/')).toBe(true)
-      expect(page.related.at(-1)?.href).toBe('/pricing')
+      expect(['/pricing', ...RELATED_BLOG_POSTS]).toContain(page.related.at(-1)?.href)
     }
   })
 
@@ -130,6 +131,17 @@ describe('the commercial photography page', () => {
       const items = page.landing.edits?.items ?? []
       expect(items.map((item) => item.after.src)).toEqual(['/cases/white-speaker-after.webp', '/cases/white-dress-after.webp', '/cases/white-hair-after.webp'])
       expect(items.map((item) => Boolean(item.transparent))).toEqual([true, false, true])
+    }
+  })
+})
+
+describe('landing page related block', () => {
+  // SEO request #06 (Owner 2026-12-14): the menu pages close with the food photography guide.
+  it('closes the menu pages with the food photography guide in both languages', () => {
+    expect(aiRestaurantMenu.related.at(-1)).toMatchObject({ href: '/blog/how-to-photograph-food', anchor: 'How to photograph food' })
+    expect(zhAiRestaurantMenu.related.at(-1)).toMatchObject({ href: '/blog/how-to-photograph-food', anchor: '美食怎么拍' })
+    for (const page of [...contentPagesIn('en'), ...contentPagesIn('zh')]) {
+      if (page.slug !== 'ai-restaurant-menu') expect(page.related.at(-1)?.href).toBe('/pricing')
     }
   })
 })
