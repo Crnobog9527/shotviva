@@ -2,7 +2,7 @@ import type { GrowthPeriod } from './stats'
 
 // Band ③ of the 工作台: the one funnel, 访客 → 注册 → 第一次出图 → 付费, with the count at each step
 // and how many were lost since the step before. Sign-ups, first images and payers are database
-// counts for the people who signed up in the period; visitors come from PostHog or PVUV.ai and
+// counts for the people who signed up in the period; visitors come from PostHog or A7s and
 // are null when neither could be read.
 
 export const TRAFFIC_STEPS = ['visitors', 'signup', 'image', 'paid'] as const

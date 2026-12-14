@@ -7,7 +7,7 @@ import type { NewUserStep } from '../growth/funnel'
 type Metric = { label: string; help: string }
 
 export const GROWTH_COPY = {
-  views: { overview: '总览', funnel: '漏斗', templates: '模板', details: '明细（旧版）' },
+  views: { overview: '总览', traffic: '流量', funnel: '漏斗', templates: '模板', details: '明细（旧版）' },
   viewLabel: '页面',
   detailsNote:
     '这里是旧版明细，留给需要细看时用。访客没有去掉管理员；「付款环节」「新用户激活」「模板表现」「体验问题」四块还混有测试站的数据。数字以「总览」为准。',
@@ -16,9 +16,10 @@ export const GROWTH_COPY = {
   scope: (admins: number) =>
     `只算真实用户：已去掉管理员账号（${admins} 个）、测试站和爬虫。管理员没登录时的访问认不出来，可能还算在访客里。`,
   freshness: '所有数字每 5 分钟更新一次，数据库和 PostHog 截到同一时刻。',
-  // PostHog off (2026-11-21), PVUV.ai read instead.
-  freshnessPvuv:
-    'PostHog 已关闭：访客来自 PVUV.ai（已去掉机器人和爬虫，没登录的管理员访问可能还算在内，按 PVUV 站点的时区算天）；注册、出图和付款来自数据库，每 5 分钟更新一次。',
+  trafficLink: '看完整的流量（来源、页面、AI、事件）→',
+  // PostHog off (2026-11-21), A7s read instead.
+  freshnessA7s:
+    'PostHog 已关闭：访客来自 A7s（只算真人，AI 和机器人不算；没登录的管理员访问可能还算在内，按 A7s 站点的时区算天，约 1 分钟更新）；注册、出图和付款来自数据库，每 5 分钟更新一次。',
   headline: {
     chain: (p: { period: string; visitors: string | null; signups: string; images: string; paid: string }) =>
       `${p.period}：${p.visitors === null ? '' : `${p.visitors} 位访客 → `}${p.signups} 人注册 → ${p.images} 人出了第一张图 → ${p.paid} 人付款`,
@@ -45,7 +46,7 @@ export const GROWTH_COPY = {
     desc: '这段时间新注册的人，到这段时间结束为止各走到了哪一步。步骤不要求按顺序，一个人只算一次。',
     visitors: { label: '访客', help: '这段时间打开过 shotviva.com 页面的真人，同一个人只算一次。不含管理员和爬虫。' },
     visitorRate: (rate: string) => `访客里 ${rate} 注册了`,
-    visitorsPvuv: { label: '访客', help: 'PVUV.ai 认定的真人访客，同一个人只算一次；机器人和爬虫不算。没登录的管理员访问可能还算在内。' },
+    visitorsA7s: { label: '访客', help: 'A7s 认定的真人访客，同一个人只算一次；AI 和其他机器人不算。没登录的管理员访问可能还算在内。' },
     visitorRateHidden: '访客数比注册数还少（统计少记了），比例先不显示',
     visitorRateHelp: '注册人数 ÷ 访客数。注册的人不一定是这段时间第一次来，所以这是一个比例，不是同一批人。',
     steps: {
@@ -61,11 +62,11 @@ export const GROWTH_COPY = {
     missing: '这一步的数来自 PostHog，现在没有读到',
     loading: '正在从 PostHog 读取…',
     notConnected: 'PostHog 还没连上',
-    pvuvLoading: '正在从 PVUV.ai 读取…',
-    pvuvMissing: 'PVUV.ai 暂时读不到',
-    pvuvNotConnected: 'PVUV.ai 还没接上读取',
-    pvuvSteps: '「上传照片」「看到付费墙」发生在登录后的页面，PVUV.ai 不统计，这两步改看 PVUV.ai 自己的漏斗：',
-    pvuvStepsLink: '去「漏斗」页',
+    a7sLoading: '正在从 A7s 读取…',
+    a7sMissing: 'A7s 暂时读不到',
+    a7sNotConnected: 'A7s 未连接',
+    a7sSteps: '「上传照片」「看到付费墙」没法按注册人群从 A7s 算出来，这两步改看「漏斗」页的 A7s 事件人数：',
+    a7sStepsLink: '去「漏斗」页',
     returningTitle: '老用户',
     returningDesc: '这段时间之前注册的人。',
     returning: {
@@ -140,5 +141,5 @@ export const GROWTH_COPY = {
   },
   unavailable: '暂时读不到',
   unavailableBody: '这一块的数据没有读出来，其他块不受影响。稍后刷新再看。',
-  unconfigured: 'PostHog 没有开启或还没连上，访客、上传、付费墙和结账在这里暂时没有数（访客数据看 PVUV.ai）。',
+  unconfigured: 'PostHog 没有开启或还没连上，访客、上传、付费墙和结账在这里暂时没有数（访客数据看 A7s）。',
 } as const

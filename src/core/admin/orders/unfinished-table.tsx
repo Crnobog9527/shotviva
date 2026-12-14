@@ -8,7 +8,7 @@ import type { AdminCheckoutAttempt } from './unfinished'
 import { UNFINISHED_COPY as COPY } from './unfinished-copy'
 import { WaffoRefs } from './waffo-refs'
 
-const COLUMNS = ['createdAt', 'user', 'product', 'channel', 'method', 'status', 'sinceSignup', 'pvuv'] as const
+const COLUMNS = ['createdAt', 'user', 'product', 'channel', 'method', 'status', 'sinceSignup', 'ids'] as const
 
 export function UnfinishedTable({ rows }: { rows: AdminCheckoutAttempt[] }) {
   return (
@@ -56,7 +56,7 @@ function AttemptRow({ row }: { row: AdminCheckoutAttempt }) {
       </TableCell>
       <TableCell className="text-xs whitespace-nowrap tabular-nums">{COPY.sinceSignup(row.minutesFromSignup)}</TableCell>
       <TableCell>
-        <PvuvCell row={row} />
+        <IdsCell row={row} />
       </TableCell>
     </TableRow>
   )
@@ -77,15 +77,12 @@ export function StatusText({ row }: { row: AdminCheckoutAttempt }) {
   )
 }
 
-export function PvuvCell({ row }: { row: AdminCheckoutAttempt }) {
+export function IdsCell({ row }: { row: AdminCheckoutAttempt }) {
   return (
     <div className="grid gap-0.5">
-      <code className="font-mono text-[11px] whitespace-nowrap select-all" title={COPY.pvuvHint}>
+      <code className="font-mono text-[11px] whitespace-nowrap select-all" title={COPY.userIdHint}>
         {row.userId}
       </code>
-      <a href={COPY.pvuvHref} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
-        {COPY.pvuvOpen}
-      </a>
       {row.sessionId ? (
         <span className="block max-w-44 truncate font-mono text-[11px] text-muted-foreground" title={`${COPY.session} ${row.sessionId}`}>
           {COPY.session} {row.sessionId}
