@@ -143,6 +143,7 @@ export const makeZhAiRestaurantMenu = (offers: OfferFacts) => defineContentPage(
     {
       question: '菜单图片要多大尺寸？',
       answer: `DoorDash 要横版 ${doordash.ratio}、至少 ${px(doordash.minW)} × ${px(doordash.minH)} px，Uber Eats 是 ${uberEats.ratio}，Grubhub 用方图。印刷菜单和社交媒体常用 4:5 或 1:1。${brand} 导出 PNG，分 ${zhTierNames} 三档，共 ${SIZE_COUNT} 种尺寸。`,
+      link: { href: '/blog/how-to-photograph-food', anchor: '上传前先看：美食怎么拍，手机拍菜品图指南。' },
     },
     {
       question: '请美食摄影师要多少钱？',
