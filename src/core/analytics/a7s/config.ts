@@ -72,7 +72,8 @@ function flatValue(value: unknown): string | number | boolean | null {
 }
 
 // The consent rule of consent/decision.ts cookiesAllowed, read the way the head script can:
-// the answer in localStorage wins, else the region cookie the proxy set ("open" outside Europe).
+// the answer in localStorage wins (its cookie copy when storage cannot be read, consent/store.ts
+// chooseConsent writes both), else the region cookie the proxy set ("open" outside Europe).
 export const CONSENT_KEY_NAME = 'sv_analytics_consent'
 export const REGION_COOKIE_NAME = 'sv_analytics_region'
 
@@ -87,8 +88,9 @@ export function a7sFilterSource(): string {
   const hosts = JSON.stringify(A7S_HOSTS)
   return `window.${A7S_FILTER}=function(e){try{` +
     `if(${hosts}.indexOf(location.hostname)<0)return null;` +
-    `var c=null;try{c=localStorage.getItem(${JSON.stringify(CONSENT_KEY_NAME)})}catch(x){}` +
-    `var ok=c==='accepted'||(c!=='necessary'&&document.cookie.split(/;\\s*/).indexOf(${JSON.stringify(`${REGION_COOKIE_NAME}=open`)})>=0);` +
+    `var k=document.cookie.split(/;\\s*/),c=null;try{c=localStorage.getItem(${JSON.stringify(CONSENT_KEY_NAME)})}catch(x){}` +
+    `if(c!=='accepted'&&c!=='necessary'){c=k.indexOf(${JSON.stringify(`${CONSENT_KEY_NAME}=accepted`)})>=0?'accepted':k.indexOf(${JSON.stringify(`${CONSENT_KEY_NAME}=necessary`)})>=0?'necessary':null}` +
+    `var ok=c==='accepted'||(c!=='necessary'&&k.indexOf(${JSON.stringify(`${REGION_COOKIE_NAME}=open`)})>=0);` +
     `if(!ok){try{localStorage.removeItem(${JSON.stringify(A7S_STORAGE_KEY)})}catch(x){}return null}` +
     `var u=new URL(e.url),m=u.pathname.match(/^(\\/zh)?(\\/.*)?$/),z=(m&&m[1])||'',p=(m&&m[2])||'/',r=${roots};` +
     `for(var i=0;i<r.length;i++){if(p===r[i]||p.indexOf(r[i]+'/')===0){if(e.name==='pageview')return null;e.url=u.origin+z+r[i];return e}}` +

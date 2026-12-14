@@ -26,7 +26,7 @@ export function initBrowserAnalytics(): void {
   // visitors whose cookies are not allowed, watchA7sConsent removes what it stored for them.
   watchA7sConsent()
   afterLoad(() => {
-    consumeSignupMark(cookiesAllowed(readConsent()))
+    consumeSignup()
     void loadSdks({
       sentry: sentry.enabled
         ? async () => {
@@ -57,6 +57,17 @@ function watchA7sConsent(): void {
   onConsentChange((consent) => {
     if (!cookiesAllowed(consent)) clearA7sStorageSafely()
   })
+}
+
+// The sign-up mark is read on a full page load, when the signed-in layout mounts (identify) and
+// after any in-app navigation: a phone or form sign-in can finish through a Server Action
+// redirect without reloading the page (consumeSignupMark is a no-op once the mark is gone).
+function consumeSignup(): void {
+  try {
+    consumeSignupMark(cookiesAllowed(readConsent()))
+  } catch {
+    // Analytics never breaks the page.
+  }
 }
 
 function clearA7sStorageSafely(): void {
@@ -182,6 +193,7 @@ export function trackCheckoutStarted(props: { product_id: string; method: string
 
 // The Supabase user id, nothing else: no email or name as person properties (§16.1).
 export function identify(userId: string): void {
+  if (started) consumeSignup()
   if (!posthogOn()) return
   withSdks(({ posthog }) => {
     if (posthog && posthog.get_distinct_id() !== userId) posthog.identify(userId)
@@ -197,6 +209,8 @@ export function resetIdentity(): void {
 // (tracing is off, sentry-options.ts), so navigations are not queued.
 // PostHog's replay is held off before /admin and /checkout are shown and let go after them.
 export function onRouterTransitionStart(href: string, navigationType: string): void {
+  // After the move has landed (a Server Action redirect sets the mark with its response).
+  if (started) window.setTimeout(consumeSignup, 1500)
   const sdks = loadedSdks()
   sdks?.sentry?.captureRouterTransitionStart(href, navigationType)
   if (sdks?.posthog) syncPosthog(sdks.posthog, readConsent(), href)

@@ -45,6 +45,13 @@ describe('the head filter', () => {
     expect(filterFor({ cookie: 'sv_analytics_region=openx' }).filter(at('/'))).toBeNull()
   })
 
+  it('reads the answer from its cookie when storage cannot be read or holds none', () => {
+    expect(filterFor({ cookie: 'sv_analytics_region=open; sv_analytics_consent=necessary', throwsStorage: true }).filter(at('/'))).toBeNull()
+    expect(filterFor({ cookie: 'sv_analytics_region=open; sv_analytics_consent=necessary' }).filter(at('/'))).toBeNull()
+    expect(filterFor({ cookie: 'sv_analytics_consent=accepted', throwsStorage: true }).filter(at('/'))).not.toBeNull()
+    expect(filterFor({ cookie: 'sv_analytics_region=open', throwsStorage: true }).filter(at('/'))).not.toBeNull()
+  })
+
   it('removes the stored visitor id when nothing may be sent', () => {
     const { filter, storage } = filterFor({ cookie: '' })
     filter(at('/'))
