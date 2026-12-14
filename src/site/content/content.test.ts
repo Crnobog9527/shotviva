@@ -7,6 +7,7 @@ import { pagePath, validateContentPage } from '@/core/content'
 import { site } from '../site.config'
 import { FALLBACK_CREDITS, fillCredits } from './credits'
 import { contentPages, homePage } from './index'
+import { RELATED_BLOG_POSTS } from './shared'
 import { privateDoc } from '../../../tests/support/private-docs'
 
 // The keyword map lives in the private docs repo (tests/support/private-docs.ts); skipped where absent.
@@ -42,8 +43,8 @@ describe('site content', () => {
     expect(missing, 'Indexable paths missing from the English keyword map').toEqual([])
   })
 
-  it('lists every content page as indexable and links only to existing pages', () => {
-    const known = new Set([...allPages.map(pagePath), '/pricing'])
+  it('lists every content page as indexable and links only to existing pages or live posts', () => {
+    const known = new Set<string>([...allPages.map(pagePath), '/pricing', ...RELATED_BLOG_POSTS])
     for (const page of allPages) {
       expect(site.indexing.indexablePaths).toContain(pagePath(page))
       for (const link of page.related) expect(known).toContain(link.href)

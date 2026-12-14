@@ -59,6 +59,12 @@ export function sharedFacts(offers: OfferFacts): readonly [Fact, Fact, Fact, ...
   ]
 }
 
+// Live blog posts a landing page's "More From Shotviva" may close with instead of the Pricing
+// card (SEO request #06, Owner 2026-12-14). Posts live in the database, so this hand-kept list is
+// what the tests check against: add a path only once the post is published in every language
+// that links it.
+export const RELATED_BLOG_POSTS = ['/blog/how-to-photograph-food'] as const
+
 // The Pricing card that closes a landing page's "More From Shotviva" (gap audit B10,
 // design/comps-v3-b/landing.html): the cheapest plan and the signup gift, from offer.ts.
 export function pricingRelated({ planFrom }: OfferFacts): RelatedLink {
