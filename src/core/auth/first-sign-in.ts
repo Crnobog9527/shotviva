@@ -89,10 +89,12 @@ async function recordIpUnlessUnchecked(admin: ReturnType<typeof createAdminSupab
 }
 
 // A7s takes the sign-up from the page (core/analytics/browser/a7s.ts consumeSignupMark): a
-// short-lived mark holding the method only, read once by the next page that loads.
+// short-lived mark holding the method and the collection link it came from (if any), read once by
+// the next page that loads.
 async function markSignupForA7s(jar: Awaited<ReturnType<typeof cookies>>, method: SignInMethod): Promise<void> {
   try {
-    jar.set(A7S_SIGNUP_COOKIE, method, { path: '/', maxAge: 10 * 60, sameSite: 'lax', secure: isSecure(await headers()) })
+    const collection = parseCollectionMark(jar.get(COLLECTION_COOKIE)?.value)
+    jar.set(A7S_SIGNUP_COOKIE, collection ? `${method}.${collection}` : method, { path: '/', maxAge: 10 * 60, sameSite: 'lax', secure: isSecure(await headers()) })
   } catch {
     // Analytics never fails a sign-in.
   }

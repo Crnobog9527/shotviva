@@ -37,11 +37,15 @@ function readCookie(doc: Document, name: string): string | null {
   return pair ? decodeURIComponent(pair.slice(name.length + 1)) : null
 }
 
-// A first sign-in the server marked (first-sign-in.ts): sent once as `signup`, and the mark
+// A first sign-in the server marked (first-sign-in.ts): sent once as `signup` (with the collection
+// link it came from, for the admin's 合集 block), and the mark
 // removed either way, so a reload never counts it again.
 export function consumeSignupMark(send: boolean, doc: Document = document): void {
-  const method = readCookie(doc, A7S_SIGNUP_COOKIE)
-  if (method === null) return
+  const mark = readCookie(doc, A7S_SIGNUP_COOKIE)
+  if (mark === null) return
   doc.cookie = `${A7S_SIGNUP_COOKIE}=; max-age=0; path=/`
-  if (send) a7sEvent('signup', /^[a-z_]{1,32}$/.test(method) ? { method } : {})
+  if (!send) return
+  // `method` or `method.collection` (first-sign-in.ts markSignupForA7s).
+  const [, kind, collection] = /^([a-z_]{1,32})(?:\.([a-z0-9]{12}))?$/.exec(mark) ?? []
+  a7sEvent('signup', { ...(kind && { method: kind }), ...(collection && { share_collection_id: collection }) })
 }

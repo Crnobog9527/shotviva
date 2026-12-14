@@ -7,40 +7,40 @@ import { rate } from '../analytics/values'
 import { newUserSteps, type NewUserStep, type StepCount } from '../growth/funnel'
 import type { GrowthPeriod } from '../growth/stats'
 import { GROWTH_COPY as COPY } from './copy'
-import { missingText, peopleData, pvuvInUse, visitorsMissingText, visitorsOf, type PeopleState, type PvuvOverviewState } from './people-state'
+import { a7sInUse, missingText, peopleData, visitorsMissingText, visitorsOf, type A7sTopState, type PeopleState } from './people-state'
 import { Section } from './section'
 
-type Props = { range: Range; db: GrowthPeriod; state: PeopleState; pvuv?: PvuvOverviewState | null }
+type Props = { range: Range; db: GrowthPeriod; state: PeopleState; a7s?: A7sTopState | null }
 
-// Browser events on signed-in pages, which PVUV never sees by design (PRIVATE_ROOTS in
-// browser/pvuv.ts): with PostHog off they move to PVUV's own funnels on 「漏斗」. 发起支付 is a
-// database count (2054) and always shows.
+// Browser events that only PostHog could tie to the people who signed up in the period: with
+// PostHog off they move to A7s's event counts on 「漏斗」. 发起支付 is a database count (2054) and
+// always shows.
 const POSTHOG_ONLY: ReadonlySet<NewUserStep> = new Set(['upload', 'paywall'])
 
 // Visitors on top, then one row per step for the people who signed up in the period; each bar is
 // that step's share of sign-ups. Returning users get two numbers of their own underneath.
-export function FunnelSection({ range, db, state, pvuv = null }: Props) {
+export function FunnelSection({ range, db, state, a7s = null }: Props) {
   const people = peopleData(state)?.current ?? null
-  const visitors = visitorsOf(state, pvuv)
-  const viaPvuv = pvuvInUse(state, pvuv)
-  const steps = newUserSteps(db, people).filter((step) => !(viaPvuv && POSTHOG_ONLY.has(step.key)))
+  const visitors = visitorsOf(state, a7s)
+  const viaA7s = a7sInUse(state, a7s)
+  const steps = newUserSteps(db, people).filter((step) => !(viaA7s && POSTHOG_ONLY.has(step.key)))
   const missing = missingText(state)
   return (
     <Section title={COPY.funnel.title} desc={COPY.funnel.desc}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-border pb-4">
-        <MetricLabel id="growth-visitors" metric={viaPvuv ? COPY.funnel.visitorsPvuv : COPY.funnel.visitors} className="text-sm text-muted-foreground" />
+        <MetricLabel id="growth-visitors" metric={viaA7s ? COPY.funnel.visitorsA7s : COPY.funnel.visitors} className="text-sm text-muted-foreground" />
         <span className="text-2xl font-semibold tabular-nums">{visitors ? n(visitors.current) : '—'}</span>
         {visitors ? (
           <VisitorRate signups={db.signups} visitors={visitors.current} />
         ) : (
-          <span className="text-sm text-muted-foreground">{visitorsMissingText(state, pvuv)}</span>
+          <span className="text-sm text-muted-foreground">{visitorsMissingText(state, a7s)}</span>
         )}
       </div>
-      {viaPvuv ? (
+      {viaA7s ? (
         <p className="text-sm text-muted-foreground">
-          {COPY.funnel.pvuvSteps}
+          {COPY.funnel.a7sSteps}
           <AnalyticsLink href={analyticsHref({ view: 'funnel', range, dim: 'none', sort: 'views' })} className="text-primary underline-offset-4 hover:underline">
-            {COPY.funnel.pvuvStepsLink}
+            {COPY.funnel.a7sStepsLink}
           </AnalyticsLink>
         </p>
       ) : null}

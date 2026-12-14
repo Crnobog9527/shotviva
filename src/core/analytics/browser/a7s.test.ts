@@ -39,6 +39,14 @@ describe('consumeSignupMark', () => {
     expect(document.cookie).not.toContain('sv_a7s_signup')
   })
 
+  it('carries the collection link the sign-up came from', () => {
+    const a7s = vi.fn()
+    Object.assign(window, { a7s })
+    document.cookie = 'sv_a7s_signup=email.abcdefghij12; path=/'
+    consumeSignupMark(true)
+    expect(a7s).toHaveBeenCalledWith('signup', { method: 'email', share_collection_id: 'abcdefghij12', locale: 'en' })
+  })
+
   it('removes the mark without sending where cookies are not allowed', () => {
     const a7s = vi.fn()
     Object.assign(window, { a7s })

@@ -10,7 +10,7 @@ import { BlockSkeleton } from './parts'
 type Props = { query: AnalyticsQuery; projectId: string | null; posthog: boolean; giftCredits: number }
 
 // 「明细」: the PostHog blocks while PostHog is on (or how to configure it), and the template
-// collection block always: its numbers come from the database and PVUV.ai (ARCHITECTURE §5.1g).
+// collection block always: its numbers come from the database and A7s (ARCHITECTURE §5.1g).
 export function DetailsView({ query, projectId, posthog, giftCredits }: Props) {
   return (
     <>

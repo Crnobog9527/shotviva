@@ -4,17 +4,17 @@ import { biggestDrop, newUserSteps } from '../growth/funnel'
 import type { GrowthStats } from '../growth/stats'
 import { usd } from '../orders/money'
 import { GROWTH_COPY as COPY } from './copy'
-import { peopleData, visitorsOf, type PeopleState, type PvuvOverviewState } from './people-state'
+import { peopleData, visitorsOf, type PeopleState, type A7sTopState } from './people-state'
 
-type Props = { range: Range; db: GrowthStats; people: PeopleState; pvuv?: PvuvOverviewState | null }
+type Props = { range: Range; db: GrowthStats; people: PeopleState; a7s?: A7sTopState | null }
 type Trend = { key: string; label: string; current: number | null; previous: number | null; format: (value: number) => string }
 
 // The sentence the Owner reads first, the four numbers against the previous period, and the one
 // step where new users stopped most.
-export function Headline({ range, db, people, pvuv = null }: Props) {
+export function Headline({ range, db, people, a7s = null }: Props) {
   const cur = db.periods.current
   const prev = db.periods.previous
-  const seen = visitorsOf(people, pvuv)
+  const seen = visitorsOf(people, a7s)
   const chain = COPY.headline.chain({
     period: COPY.period[range],
     visitors: seen ? n(seen.current) : null,

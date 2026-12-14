@@ -3,7 +3,6 @@ import 'server-only'
 import { serverEnv } from '../../env'
 import { publicEnv } from '../../public-env'
 import type { PostHogAccess } from './posthog-query'
-import type { PvuvAccess } from './pvuv-read'
 
 // Whether PostHog is switched on (NEXT_PUBLIC_POSTHOG_ENABLED, core/public-env-schema.ts). Off:
 // nothing is sent to it, so nothing is read from it either, and the page says so.
@@ -23,9 +22,10 @@ export function posthogProjectId(): string | null {
   return posthogAccess()?.projectId ?? null
 }
 
-// PVUV.ai's read access (ARCHITECTURE §5.1g): the site id and a read-only token, or null when
-// either is unset; the template collection block then shows its database numbers only.
-export function pvuvReadAccess(): PvuvAccess | null {
+// A7s's read access: the workspace read key and, when set, the internal site id (else looked up
+// from /api/sites in a7s-load.ts). Null without a key; the traffic parts then say A7s is not
+// connected. The key never leaves the server.
+export function a7sReadConfig(): { key: string; siteId: string | null } | null {
   const env = serverEnv()
-  return env.PVUV_SITE && env.PVUV_READ_TOKEN ? { site: env.PVUV_SITE, token: env.PVUV_READ_TOKEN } : null
+  return env.A7S_API_KEY ? { key: env.A7S_API_KEY, siteId: env.A7S_SITE_ID ?? null } : null
 }
