@@ -103,8 +103,8 @@ export const A7S_COPY = {
     dbLink: '去「总览」',
     names: { main: '主漏斗', pricing: '定价页', share: '分享页', generator: '首页生成器' },
     descs: {
-      main: '首页 → 注册 → 出图 → 发起支付 → 付款',
-      pricing: '定价页 → 发起支付 → 付款',
+      main: '首页 → 注册 → 出图 → 发起支付（付款人数看「总览」的数据库漏斗）',
+      pricing: '定价页 → 发起支付（付款人数看「总览」的数据库漏斗）',
       share: '打开分享 / 合集 → 点注册 → 注册 → 出图',
       generator: '首页 → 看模板 → 上传照片 → 注册',
     },
@@ -114,7 +114,6 @@ export const A7S_COPY = {
       signup: { label: '注册', help: '发过 signup 事件的人数（浏览器在注册成功后发）。' },
       generate: { label: '出图成功', help: '发过 generate 事件的人数（只在出图成功后发）。' },
       checkout_start: { label: '发起支付', help: '发过 checkout_start 事件的人数。' },
-      purchase: { label: '付款', help: 'A7s 收到付款的人数（A7s 的 revenue 事件）。' },
       share_open: { label: '打开分享页', help: '打开模板分享页或模板合集页的人数（两个事件相加，同一个人两种都打开会算两次）。' },
       share_signup_start: { label: '分享页点注册', help: '在分享页或合集页点了注册的人数（两个事件相加）。' },
       template_view: { label: '看模板', help: '发过 template_view 事件的人数。' },

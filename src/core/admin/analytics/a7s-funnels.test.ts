@@ -12,15 +12,15 @@ describe('A7s event funnels', () => {
   ]
   const [main, pricing, share, generator] = buildFunnels({ events, home: 1000, pricing: 200 })
 
-  it('main: home → signup → generate → checkout → paid, each with its share of the step before', () => {
-    expect(main?.steps.map((s) => [s.key, s.visitors])).toEqual([['home', 1000], ['signup', 40], ['generate', 25], ['checkout_start', 10], ['purchase', 4]])
+  it('main: home → signup → generate → checkout (no payment step: payments carry no visitor), each with its share of the step before', () => {
+    expect(main?.steps.map((s) => [s.key, s.visitors])).toEqual([['home', 1000], ['signup', 40], ['generate', 25], ['checkout_start', 10]])
     expect(main?.steps[0]?.ofPrevious).toBeNull()
     expect(main?.steps[1]?.ofPrevious).toBeCloseTo(0.04)
-    expect(main?.steps[4]?.ofPrevious).toBeCloseTo(0.4)
+    expect(main?.steps[3]?.ofPrevious).toBeCloseTo(0.4)
   })
 
   it('pricing and generator start from their pages', () => {
-    expect(pricing?.steps.map((s) => s.visitors)).toEqual([200, 10, 4])
+    expect(pricing?.steps.map((s) => s.visitors)).toEqual([200, 10])
     expect(generator?.steps.map((s) => s.visitors)).toEqual([1000, 300, 90, 40])
   })
 
@@ -32,7 +32,7 @@ describe('A7s event funnels', () => {
 
   it('a failed page read leaves that step without a number; events not sent are zero', () => {
     const [m] = buildFunnels({ events: [], home: null, pricing: null })
-    expect(m?.steps.map((s) => s.visitors)).toEqual([null, 0, 0, 0, 0])
+    expect(m?.steps.map((s) => s.visitors)).toEqual([null, 0, 0, 0])
     expect(m?.steps[1]?.ofPrevious).toBeNull()
   })
 })

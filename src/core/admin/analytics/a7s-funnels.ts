@@ -3,8 +3,9 @@ import type { A7sRow } from './a7s-read'
 // The four planned funnels, read from A7s as visitor counts per step (A7s has no funnel API).
 // Each step is the number of people who viewed a page or sent an event in the period; the steps
 // are not a sequence of the same people, so a later step can be larger than an earlier one. Events
-// are sent from the browser only (generate only after a success); payments are A7s's own
-// `revenue` event (Waffo / Stripe payments it receives).
+// are sent from the browser only (generate only after a success). Payments reach A7s from our
+// webhooks without a visitor (checkout carries no A7s id), so no funnel here has a payment step:
+// paying people are the database funnel's 付款 on 总览.
 
 export const HOME_PAGES = ['/', '/zh'] as const
 export const PRICING_PAGES = ['/pricing', '/zh/pricing'] as const
@@ -17,11 +18,10 @@ export type FunnelKey = 'main' | 'pricing' | 'share' | 'generator'
 const home: FunnelStepDef = { key: 'home', source: { kind: 'home' } }
 const pricing: FunnelStepDef = { key: 'pricing', source: { kind: 'pricing' } }
 const event = (key: string, ...names: string[]): FunnelStepDef => ({ key, source: { kind: 'events', names } })
-const paid = event('purchase', 'revenue')
 
 export const A7S_FUNNELS: readonly FunnelDef[] = [
-  { key: 'main', steps: [home, event('signup', 'signup'), event('generate', 'generate'), event('checkout_start', 'checkout_start'), paid] },
-  { key: 'pricing', steps: [pricing, event('checkout_start', 'checkout_start'), paid] },
+  { key: 'main', steps: [home, event('signup', 'signup'), event('generate', 'generate'), event('checkout_start', 'checkout_start')] },
+  { key: 'pricing', steps: [pricing, event('checkout_start', 'checkout_start')] },
   {
     key: 'share',
     steps: [
