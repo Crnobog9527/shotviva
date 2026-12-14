@@ -187,6 +187,8 @@ export const makeAiRestaurantMenu = (offers: OfferFacts) => defineContentPage({
     {
       question: 'Can I use AI photos on my delivery-app menu?',
       answer: `Delivery apps ask for photos that show the dish you actually serve. ${brand} starts from your own phone photo and keeps the food as served, changing the plate or bowl, the light and the setting, so the photo is still of your food. Check your app's current photo rules before you upload.`,
+      // SEO request #07: a body link to the transparent background page with its keyword.
+      link: { href: '/transparent-background', anchor: 'Need a dish cut out on white for a delivery app? Try the transparent background maker.' },
     },
     {
       question: 'What size should restaurant menu photos be?',

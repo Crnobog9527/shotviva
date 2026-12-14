@@ -133,6 +133,8 @@ export const makeImageToImageGenerator = (offers: OfferFacts) => defineContentPa
       question: 'Will the generator change my product, dish or room?',
       answer:
         'Templates are built to keep the subject as shot: the shape, the colors, the label, the food or the room layout. They change the light, the background, the scene or the art style; food templates may also swap the plate or bowl.',
+      // SEO request #07: a body link to the transparent background page with its keyword.
+      link: { href: '/transparent-background', anchor: 'Need the product cut out with no background at all? Try the transparent background maker.' },
     },
     {
       question: 'What photos work best?',
