@@ -14,6 +14,7 @@ import type { Locale } from '../i18n/locales'
 import { billingGrant, grantSignupCredits } from './free-credits'
 import { consumeSignupCode, prepareSignupCode, type SignupBenefits } from './signup-code'
 import { claimQuietly } from './signup-gift-claim'
+import { recordSignupGeo, signupGeoOf } from './signup-geo'
 import { clientIp, recordSignupIp } from './signup-ip'
 import { staffSignup, type StaffOrigin } from './staff-signup'
 import { createAdminSupabase } from './supabase-admin'
@@ -84,8 +85,11 @@ async function bindAndPayGift(
 
 // An unchecked staff link (the org lookup failed) leaves the IP for the next sign-in to store, so
 // that one is still the account's first for mark_staff_signup (1950).
-async function recordIpUnlessUnchecked(admin: ReturnType<typeof createAdminSupabase>, userId: string, address: string | null, staff: boolean | 'unchecked') {
-  return staff !== 'unchecked' && (await recordSignupIp(admin, userId, address))
+// With the IP goes the sign-up place, once (account_signup_geo, 2073).
+async function recordIpUnlessUnchecked(admin: ReturnType<typeof createAdminSupabase>, userId: string, head: Headers, staff: boolean | 'unchecked') {
+  const stored = staff !== 'unchecked' && (await recordSignupIp(admin, userId, clientIp(head)))
+  if (stored) await recordSignupGeo(admin, userId, signupGeoOf(head))
+  return stored
 }
 
 // A7s takes the sign-up from the page (core/analytics/browser/a7s.ts consumeSignupMark): a
@@ -113,13 +117,14 @@ export async function onVerifiedSignIn(
   signupConfirmation?: boolean,
 ): Promise<void> {
   const admin = createAdminSupabase()
-  const address = clientIp(await headers())
+  const head = await headers()
+  const address = clientIp(head)
   // An org's staff link (next = /join/org/<token>, or the origin stored at sign-up) on a new account signs up a staff account: no
   // free credits, now or later (the stored refusal 'staff' stops every retry and claim,
   // 1940/1950), and no signup code or partner binding. Before the signup IP is stored (the SQL
   // reads "no IP yet" as the first verified sign-in) and before the grant, so it refuses.
   const staff = await staffSignup(admin, userId, staffOrigin ?? null)
-  const ipStored = await recordIpUnlessUnchecked(admin, userId, address, staff)
+  const ipStored = await recordIpUnlessUnchecked(admin, userId, head, staff)
   const jar = await cookies()
   const useStored = signupConfirmation === true
   // 2031: a new customer's sign-up code is staged before the gift, so an org staff invite code
@@ -132,7 +137,7 @@ export async function onVerifiedSignIn(
   const fresh = first && !staff
   const kind = await consumeSignupCode(admin, userId, { first, fresh, useStored, prepared }, benefits.invite, locale)
   // A/B variants onto the account, and the account's back into the cookie (ARCHITECTURE §16.5).
-  const experiments = await syncExperimentsAtSignIn(admin, userId, first, jar, isSecure(await headers()))
+  const experiments = await syncExperimentsAtSignIn(admin, userId, first, jar, isSecure(head))
   // Where this browser first landed, onto the account once (ARCHITECTURE §16.6).
   await recordFirstTouchAtSignIn(admin, userId, jar.get(FIRST_TOUCH_COOKIE)?.value, serverEnv().SUPABASE_SERVICE_ROLE_KEY)
   if (first) {

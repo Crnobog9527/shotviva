@@ -23926,6 +23926,21 @@ CREATE TABLE IF NOT EXISTS "public"."account_first_touch" (
 ALTER TABLE "public"."account_first_touch" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."account_signup_geo" (
+    "user_id" "uuid" NOT NULL,
+    "country" "text",
+    "region" "text",
+    "city" "text",
+    "recorded_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "account_signup_geo_city_check" CHECK ((("char_length"("city") >= 1) AND ("char_length"("city") <= 80))),
+    CONSTRAINT "account_signup_geo_country_check" CHECK (("country" ~ '^[A-Z]{2}$'::"text")),
+    CONSTRAINT "account_signup_geo_region_check" CHECK (("region" ~ '^[A-Z0-9]{1,3}$'::"text"))
+);
+
+
+ALTER TABLE "public"."account_signup_geo" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."admin_audit_log" (
     "id" bigint NOT NULL,
     "action" "text" NOT NULL,
@@ -26134,6 +26149,11 @@ ALTER TABLE ONLY "admin"."waffo_renewal_periods"
 
 ALTER TABLE ONLY "public"."account_first_touch"
     ADD CONSTRAINT "account_first_touch_pkey" PRIMARY KEY ("user_id");
+
+
+
+ALTER TABLE ONLY "public"."account_signup_geo"
+    ADD CONSTRAINT "account_signup_geo_pkey" PRIMARY KEY ("user_id");
 
 
 
@@ -28361,6 +28381,11 @@ ALTER TABLE ONLY "public"."account_first_touch"
 
 
 
+ALTER TABLE ONLY "public"."account_signup_geo"
+    ADD CONSTRAINT "account_signup_geo_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."admin_audit_log"
     ADD CONSTRAINT "admin_audit_log_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
@@ -29474,6 +29499,9 @@ ALTER TABLE "public"."account_first_touch" ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "account_first_touch_own" ON "public"."account_first_touch" FOR SELECT TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
 
+
+
+ALTER TABLE "public"."account_signup_geo" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."admin_audit_log" ENABLE ROW LEVEL SECURITY;
@@ -33502,6 +33530,10 @@ GRANT SELECT ON TABLE "admin"."users_overview" TO "service_role";
 
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."account_first_touch" TO "service_role";
 GRANT SELECT ON TABLE "public"."account_first_touch" TO "authenticated";
+
+
+
+GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."account_signup_geo" TO "service_role";
 
 
 
