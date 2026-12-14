@@ -108,7 +108,7 @@ export const useCases = {
     {
       heading: 'Transparent PNG and White Background',
       text: 'Cut a product out of a phone photo and download it on a transparent background or on pure white, ready for any marketplace. Try the',
-      link: { href: '/transparent-background', anchor: 'transparent PNG maker' },
+      link: { href: '/transparent-background', anchor: 'transparent background maker' },
       after: '.',
       visual: {
         kind: 'pair',
