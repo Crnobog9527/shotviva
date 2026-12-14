@@ -6,6 +6,7 @@ import type { JobSupportActions } from '../support-ui'
 import { DetailTabPanel } from '../ui/detail-tabs'
 import type { UserDetailData } from '../users/detail-types'
 import { GraylumBlock, RequestsBlock, SameIpBlock, SubscriptionBlock } from './account-blocks'
+import { SignupOriginBlock } from './signup-origin-block'
 import { CheckoutsBlock } from './checkouts-block'
 import { USERS_COPY as COPY } from './copy'
 import { DETAIL_COPY } from './detail-copy'
@@ -61,6 +62,7 @@ export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPa
           {COPY.refusalCount(extras.identityRefusals.total, extras.identityRefusals.last24h)}
         </p>
         <div className="grid gap-3 md:grid-cols-2">
+          <SignupOriginBlock origin={extras.signupOrigin} signupIp={extras.signupIp} />
           <SameIpBlock signupIp={extras.signupIp} accounts={extras.sameIp} />
           <GraylumBlock link={extras.graylum} />
           <RequestsBlock requests={extras.requests} />

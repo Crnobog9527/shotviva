@@ -10,6 +10,7 @@ import { userCheckoutAttempts, type UserCheckouts } from '../orders/unfinished'
 
 import { userCodeHistory } from './code-history'
 import { pageRefusals } from './list'
+import { userSignupOrigin } from './signup-origin'
 import { DETAIL_ROWS, SAME_IP_ROWS, type GraylumLink, type SameIpAccount, type UserExtras, type UserPayment, type UserRequest, type UserSubscription } from './detail-types'
 
 // The five T25 blocks on /admin/users/[id] (ARCHITECTURE §10「用户详情补全」), one query each,
@@ -173,7 +174,7 @@ async function userCheckouts(db: SupabaseClient, userId: string): Promise<UserCh
 
 // All five blocks at once; the signup IP comes from the profile the page already read.
 export async function loadUserExtras(db: SupabaseClient, user: { id: string; signupIp: string | null }, codesCursor?: string | null): Promise<Omit<UserExtras, 'identity' | 'contactEmail'>> {
-  const [payments, checkouts, subscription, graylum, sameIp, requests, refusals, codeHistory] = await Promise.all([
+  const [payments, checkouts, subscription, graylum, sameIp, requests, refusals, codeHistory, signupOrigin] = await Promise.all([
     userPayments(db, user.id),
     userCheckouts(db, user.id),
     userSubscription(db, user.id),
@@ -182,7 +183,8 @@ export async function loadUserExtras(db: SupabaseClient, user: { id: string; sig
     userRequests(db, user.id),
     pageRefusals(db, [user.id]),
     userCodeHistory(db, user.id, codesCursor),
+    userSignupOrigin(db, user.id),
   ])
   const identityRefusals = refusals.get(user.id) ?? { total: 0, last24h: 0, flagged: false }
-  return { signupIp: user.signupIp, payments, checkouts, subscription, graylum, sameIp, requests, identityRefusals, codeHistory }
+  return { signupIp: user.signupIp, signupOrigin, payments, checkouts, subscription, graylum, sameIp, requests, identityRefusals, codeHistory }
 }

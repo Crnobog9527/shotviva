@@ -35,11 +35,31 @@ export type GraylumLink = { connected: boolean; linkedAt: string | null; revoked
 
 export type SameIpAccount = { id: string; createdAt: string; freeCredits: number; bannedAt: string | null }
 
+// 「注册来源」 (Owner 2026-12-14): where the sign-up IP is (Vercel's edge geo, 2073) and where the
+// browser first landed (1546), with its source key (signup-source.ts). Either is null when nothing
+// was recorded: accounts before 2026-11-16 (first touch) or 2026-12-14 (place), and visitors who
+// declined analytics cookies.
+export type SignupGeo = { country: string | null; region: string | null; city: string | null }
+export type SignupTouch = {
+  key: string
+  landingPath: string
+  referrerHost: string | null
+  // The footer-badge directory (footer_badges) the referrer belongs to, if any.
+  backlink: { name: string; host: string } | null
+  utm: { source: string | null; medium: string | null; campaign: string | null; term: string | null; content: string | null }
+  affiliateSlug: string | null
+  shareTemplateId: string | null
+  graylum: boolean
+  landedAt: string
+}
+export type SignupOrigin = { geo: SignupGeo | null; touch: SignupTouch | null }
+
 export type UserRequest = { id: string; createdAt: string; status: string; description: string; votes: number }
 
 export type UserExtras = {
   codeHistory: Awaited<ReturnType<typeof import('./code-history').userCodeHistory>>
   signupIp: string | null
+  signupOrigin: SignupOrigin | 'failed'
   payments: UserPayment[]
   // Checkouts the person opened (paid or not) and the 概览 payment summary; null when that read
   // failed (the rest of the dialog still shows).

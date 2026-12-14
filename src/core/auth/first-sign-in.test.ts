@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   claimQuietly: vi.fn().mockResolvedValue(false),
   track: vi.fn(),
   recordSignupIp: vi.fn(),
+  recordSignupGeo: vi.fn(),
   grantSignupCredits: vi.fn(),
   noteSignupGift: vi.fn(),
   staff: vi.fn(async (): Promise<boolean | 'unchecked'> => false),
@@ -26,6 +27,10 @@ vi.mock('../alerts', () => ({ noteSignupGift: mocks.noteSignupGift }))
 vi.mock('./supabase-admin', () => ({ createAdminSupabase: () => ({}) }))
 vi.mock('./staff-signup', () => ({ staffSignup: mocks.staff }))
 vi.mock('./free-credits', () => ({ billingGrant: () => vi.fn(), grantSignupCredits: mocks.grantSignupCredits }))
+vi.mock('./signup-geo', async (original) => ({
+  ...(await original<typeof import('./signup-geo')>()),
+  recordSignupGeo: mocks.recordSignupGeo,
+}))
 vi.mock('./signup-ip', async (original) => ({
   ...(await original<typeof import('./signup-ip')>()),
   recordSignupIp: mocks.recordSignupIp,
@@ -38,7 +43,7 @@ const { onVerifiedSignIn, signupMarks } = await import('./first-sign-in')
 describe('onVerifiedSignIn', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.headers.mockResolvedValue(new Headers({ 'x-forwarded-for': '203.0.113.7' }))
+    mocks.headers.mockResolvedValue(new Headers({ 'x-forwarded-for': '203.0.113.7', 'x-vercel-ip-country': 'CN', 'x-vercel-ip-country-region': 'GD', 'x-vercel-ip-city': '%E6%B7%B1%E5%9C%B3' }))
   })
 
   it('tracks signup when the IP was stored now, even if the gift was refused', async () => {
@@ -224,5 +229,23 @@ describe('onVerifiedSignIn: staff-link signups', () => {
     expect(mocks.grantSignupCredits).toHaveBeenCalledWith(expect.anything(), 'u1', benefits.freeCredits)
     expect(mocks.bind).toHaveBeenCalledWith('u1', true, 'partner', false)
     expect(mocks.claim).toHaveBeenCalledWith({}, 'u1', expect.objectContaining({ first: true, fresh: true }), benefits.invite, 'en')
+  })
+})
+
+describe('onVerifiedSignIn sign-up place', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.headers.mockResolvedValue(new Headers({ 'x-forwarded-for': '203.0.113.7', 'x-vercel-ip-country': 'CN', 'x-vercel-ip-country-region': 'GD', 'x-vercel-ip-city': '%E6%B7%B1%E5%9C%B3' }))
+  })
+
+  it('stores the sign-up place only with the IP it came with (2073)', async () => {
+    mocks.recordSignupIp.mockResolvedValue(true)
+    mocks.grantSignupCredits.mockResolvedValue(true)
+    await onVerifiedSignIn('u1', benefits, 'email', 'zh')
+    expect(mocks.recordSignupGeo).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'u1', { country: 'CN', region: 'GD', city: '深圳' })
+    mocks.recordSignupGeo.mockClear()
+    mocks.recordSignupIp.mockResolvedValue(false)
+    await onVerifiedSignIn('u1', benefits, 'email', 'zh')
+    expect(mocks.recordSignupGeo).not.toHaveBeenCalled()
   })
 })

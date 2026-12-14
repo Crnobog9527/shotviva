@@ -22,7 +22,7 @@ export const privacyPage = defineLegalPage({
   description: `What ${entity.site} collects, how long uploaded photos and created images are kept, who we share data with, and your choices.`,
   h1: 'Privacy Policy',
   label: 'Privacy',
-  lastUpdated: '2026-12-08',
+  lastUpdated: '2026-12-14',
   intro: [
     `${operatorSentence} This policy explains what personal information we collect when you use ${entity.site}, how we use it, and the choices you have.`,
     'The short version:',
