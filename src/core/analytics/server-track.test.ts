@@ -60,3 +60,33 @@ describe('server track', () => {
     await expect(rejected.flush()).resolves.toBeDefined()
   })
 })
+
+describe('payments to A7s', () => {
+  const purchase = { product_id: 'pro_monthly', tier: 'pro', interval: 'month', form: 'subscription', channel: 'stripe', method: 'card', amount_usd: 19.9 } as const
+
+  function a7sSetup(secret: string | undefined, key = '') {
+    const tasks: (() => Promise<void>)[] = []
+    const fetch = vi.fn<Fetch>(async () => ({ ok: true, status: 202 }))
+    const track = createServerTracker({ key, host: 'https://us.i.posthog.com', fetch, schedule: (task) => void tasks.push(task), now: () => new Date('2026-12-14T00:00:00Z'), a7sSecret: () => secret })
+    return { track, fetch, tasks, flush: () => Promise.all(tasks.map((task) => task())) }
+  }
+
+  it('sends a purchase as revenue, keyed by the payment id, even with PostHog off', async () => {
+    const { track, fetch, flush } = a7sSetup('a7s_sk_test')
+    track('purchase', purchase, { distinctId: 'user-1', locale: 'en', eventId: 'in_123', renewal: true })
+    await flush()
+    const [url, init] = fetch.mock.calls[0] ?? []
+    expect(url).toBe('https://a7s.ai/api/collect')
+    expect(JSON.parse(String(init?.body))).toEqual({ events: [{ kind: 'renewal', order_id: 'in_123', amount: 19.9, currency: 'USD', t: 1_797_206_400 }] })
+    expect(String(init?.body)).not.toContain('user-1')
+  })
+
+  it('sends no other event to A7s from the server, and nothing without the secret', async () => {
+    const withKey = a7sSetup('a7s_sk_test')
+    withKey.track('signup', { method: 'email' }, { distinctId: 'user-1', locale: 'en' })
+    expect(withKey.tasks).toHaveLength(0)
+    const without = a7sSetup(undefined)
+    without.track('purchase', purchase, { distinctId: 'user-1', locale: 'en', eventId: 'cs_1' })
+    expect(without.tasks).toHaveLength(0)
+  })
+})

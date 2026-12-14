@@ -111,11 +111,10 @@ const serverEnvSchema = z.object({
   // Query Read permission, and the project it reads. Both unset → the page asks to configure them.
   POSTHOG_PERSONAL_API_KEY: optionalSecret,
   POSTHOG_PROJECT_ID: z.preprocess(blankAsUnset, z.string().regex(/^\d+$/).optional()),
-  // PVUV.ai crawler reporting (core/analytics/pvuv/crawler.ts, called from the proxy): the site id
-  // and an ingest-only token ("Server reporting" scope: it can write crawler hits and read nothing).
-  // Either unset → nothing is reported. Never NEXT_PUBLIC_: the token stays on the server.
-  PVUV_SITE: z.preprocess(blankAsUnset, z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional()),
-  PVUV_INGEST_TOKEN: optionalSecret,
+  // A7s's site secret key (a7s_sk_…): automated clients reported from the proxy
+  // (core/analytics/a7s/crawler.ts) and confirmed payments as revenue (a7s/collect.ts). Unset →
+  // nothing is sent to A7s from the server. Never NEXT_PUBLIC_: it stays on the server.
+  A7S_SECRET_KEY: optionalSecret,
   // A read-only PVUV.ai token ("AI assistant / CLI - read only", single site) for /admin/analytics'
   // template collection block (ARCHITECTURE §5.1g). Unset → that block shows its database numbers
   // only and says PVUV is not connected. Server only.

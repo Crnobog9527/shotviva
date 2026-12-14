@@ -12,7 +12,7 @@ import { sanitizeNext } from '../redirect-target'
 // reference moved to the fragment (#h=…, proxy-link.ts), so no page, script or analytics call on
 // the other browser sees it in a query; only that one request line does (the redirect itself sends
 // no Referer). In WeChat, while the guide holds that link in the address bar, the page sends its
-// origin only as Referer (billing/paywall/quiet-referrer.ts). Fragments are never sent to a server. PostHog drops the fragment and the `handoff` parameter, PVUV keeps campaign tags only,
+// origin only as Referer (billing/paywall/quiet-referrer.ts). Fragments are never sent to a server. PostHog drops the fragment and the `handoff` parameter, A7s's privacy script (url-privacy standard) keeps campaign tags only,
 // Sentry keeps paths only, and the logger redacts the svh_ shape anywhere. The page that reads the
 // fragment removes it from the address at once (billing/paywall/handoff-landing.ts,
 // ui/use-handoff-fragment.ts).

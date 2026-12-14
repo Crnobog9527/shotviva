@@ -71,7 +71,7 @@ export async function settleWaffoOrder(
 export type WaffoChargeForm = 'one_time' | 'subscription'
 
 // The page language the checkout was opened in, carried in the order metadata.
-function track(deps: WaffoFulfilDeps, userId: string, product: SiteProduct, facts: WaffoPaymentFacts, meta: { locale: 'en' | 'zh'; form: WaffoChargeForm; credits?: number; paymentId: string }): void {
+function track(deps: WaffoFulfilDeps, userId: string, product: SiteProduct, facts: WaffoPaymentFacts, meta: { locale: 'en' | 'zh'; form: WaffoChargeForm; credits?: number; paymentId: string; a7s: { renewal: boolean } }): void {
   ;(deps.trackBuy ?? trackPurchase)(userId, {
     product_id: product.id,
     tier: product.tier,
@@ -81,7 +81,7 @@ function track(deps: WaffoFulfilDeps, userId: string, product: SiteProduct, fact
     method: facts.method,
     amount_usd: facts.subtotalUsd,
     ...(meta.credits !== undefined && { credits: meta.credits }),
-  }, meta.locale, meta.paymentId)
+  }, meta.locale, meta.paymentId, meta.a7s)
 }
 
 // After a grant (never a replay): the Owner hears of the payment. Keyed by the payment id.
@@ -132,6 +132,9 @@ function isQuotedRenewal(order: WaffoOrder, form: WaffoChargeForm): boolean {
   return order.periodNumber > 1
 }
 
+// A subscription's charge after its first period.
+const isRenewal = (order: WaffoOrder, form: WaffoChargeForm): boolean => form === 'subscription' && (order.periodNumber ?? 1) > 1
+
 async function settleCharge(deps: WaffoFulfilDeps, order: WaffoOrder, product: SiteProduct, paymentId: string, form: WaffoChargeForm) {
   const { user_id: userId, locale } = order.orderMetadata
   const quote = readQuote(order.orderMetadata, product)
@@ -139,7 +142,7 @@ async function settleCharge(deps: WaffoFulfilDeps, order: WaffoOrder, product: S
     const outcome = await settleQuotedRenewal(deps.db, order, paymentId, quote.cents)
     if (outcome === 'applied') {
       const facts = paymentFacts(order, product)
-      track(deps, userId, product, facts, { locale, form, credits: quote.credits, paymentId })
+      track(deps, userId, product, facts, { locale, form, credits: quote.credits, paymentId, a7s: { renewal: true } })
       alertReceived(userId, product, paymentId, facts, true)
     }
     return outcome
@@ -147,8 +150,8 @@ async function settleCharge(deps: WaffoFulfilDeps, order: WaffoOrder, product: S
   const facts = paymentFacts(order, product, quote)
   const change = await settleWaffoOrder(deps.db, { userId, productId: product.id, paymentId, facts, version: quote && 'v2' })
   if (change.applied) {
-    track(deps, userId, product, facts, { locale, form, credits: quote?.credits, paymentId })
-    alertReceived(userId, product, paymentId, facts, form === 'subscription' && (order.periodNumber ?? 1) > 1)
+    track(deps, userId, product, facts, { locale, form, credits: quote?.credits, paymentId, a7s: { renewal: isRenewal(order, form) } })
+    alertReceived(userId, product, paymentId, facts, isRenewal(order, form))
   }
   return change.applied ? 'applied' : 'replayed'
 }

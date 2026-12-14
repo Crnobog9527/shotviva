@@ -1,13 +1,11 @@
 // How long a click inside the site takes to show the new page (cn-nav-speed plan item G,
 // Owner 2026-12-10): from Next's router transition start (the click, or back / forward) until the
 // address shows the new page and its content has stopped changing for QUIET_MS. Sent as the
-// dictionary event `nav_timing` (ARCHITECTURE §16.2), which PVUV keeps with the page and country,
-// so the p75 of a move between pages can be read by country. PVUV's own Web Vitals only measure
-// full page loads.
+// dictionary event `nav_timing` (ARCHITECTURE §16.2). It went to PVUV.ai, read by page and country;
+// since A7s replaced PVUV (2026-12-14) nothing measures it (client.ts no longer calls timeMove).
 //
 // Only what the dictionary allows: the two routes as patterns (a share link's id, a template or
-// work id never leaves the browser), whole milliseconds and a bucket. The event is dropped on the
-// pages PVUV must not measure (client.ts track), so a move into the signed-in app is not counted.
+// work id never leaves the browser), whole milliseconds and a bucket.
 
 import { pageLeft } from './nav-from'
 

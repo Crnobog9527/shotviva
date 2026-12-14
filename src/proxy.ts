@@ -6,7 +6,7 @@ import { notFoundResponse } from '@/core/auth/proxy-gates'
 import { captureHandoffLink } from '@/core/auth/handoff/proxy-link'
 import { recordReferral } from '@/core/affiliate/referral'
 import { analyticsCookiesAllowed, withAnalyticsRegion } from '@/core/analytics/consent'
-import { reportCrawlerHit } from '@/core/analytics/pvuv/crawler'
+import { reportA7sCrawler } from '@/core/analytics/a7s/crawler'
 import { withFirstTouch } from '@/core/attribution/proxy'
 import { proxyGate, type Forward } from '@/core/auth/proxy'
 import { captureCodeLink } from '@/core/codes/link'
@@ -83,8 +83,9 @@ function visitorCookies(response: NextResponse, request: NextRequest, experiment
 }
 
 export async function proxy(request: NextRequest, event?: NextFetchEvent) {
-  // AI and search crawlers, reported to PVUV.ai after the response (never delays or changes it).
-  reportCrawlerHit(request, event, serverEnv)
+  // AI crawlers and other automated clients, reported to A7s after the response (never delays or
+  // changes it; nothing without A7S_SECRET_KEY).
+  reportA7sCrawler(request, event, () => serverEnv().A7S_SECRET_KEY)
   const early = earlyResponse(request)
   if (early) return early
   if (/^\/admin-media\/(references|prompt-lab)\//.test(request.nextUrl.pathname)) {

@@ -113,6 +113,7 @@ function track(deps: FulfilDeps, session: Stripe.Checkout.Session, purchase: Ses
   }, session.locale === 'zh' ? 'zh' : 'en', session.id)
 }
 
+
 function pricingVersionOf(quote?: CheckoutPrice) {
   return quote ? 'v2' as const : undefined
 }

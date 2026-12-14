@@ -27,10 +27,6 @@ const publicEnvShape = z.object({
   // Unset or anything else: PostHog is off in the browser, on the server and in the /ingest
   // rewrite, while the key stays in the environment. Turning it back on is this variable alone.
   NEXT_PUBLIC_POSTHOG_ENABLED: z.string().optional(),
-  // PVUV.ai site id (https://pvuv.ai): public by design, it is printed in the tracking snippet.
-  // Unset means PVUV's browser script is off. The server-side crawler reporting has its own
-  // server-only variables (PVUV_SITE, PVUV_INGEST_TOKEN; core/env.ts).
-  NEXT_PUBLIC_PVUV_SITE: z.string().min(1).optional(),
   // Sentry DSN, public by design. Unset means Sentry stays off in browser, server and edge.
   NEXT_PUBLIC_SENTRY_DSN: z.url().optional(),
   // Where covers are read from, no trailing slash. Cover URLs are this + '/covers/…'

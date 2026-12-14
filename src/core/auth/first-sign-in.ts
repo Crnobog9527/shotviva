@@ -4,6 +4,7 @@ import { cookies, headers } from 'next/headers'
 import { bindSignupReferral } from '../affiliate/referral'
 import { noteSignupGift } from '../alerts'
 import { track } from '../analytics'
+import { A7S_SIGNUP_COOKIE } from '../analytics/a7s/config'
 import { COLLECTION_COOKIE, parseCollectionMark } from '../analytics/collection-link'
 import { parseShareMark, SHARE_COOKIE } from '../analytics/share-link'
 import { FIRST_TOUCH_COOKIE, recordFirstTouchAtSignIn } from '../attribution/sign-in'
@@ -87,6 +88,16 @@ async function recordIpUnlessUnchecked(admin: ReturnType<typeof createAdminSupab
   return staff !== 'unchecked' && (await recordSignupIp(admin, userId, address))
 }
 
+// A7s takes the sign-up from the page (core/analytics/browser/a7s.ts consumeSignupMark): a
+// short-lived mark holding the method only, read once by the next page that loads.
+async function markSignupForA7s(jar: Awaited<ReturnType<typeof cookies>>, method: SignInMethod): Promise<void> {
+  try {
+    jar.set(A7S_SIGNUP_COOKIE, method, { path: '/', maxAge: 10 * 60, sameSite: 'lax', secure: isSecure(await headers()) })
+  } catch {
+    // Analytics never fails a sign-in.
+  }
+}
+
 export async function onVerifiedSignIn(
   userId: string,
   benefits: SignupBenefits,
@@ -126,5 +137,6 @@ export async function onVerifiedSignIn(
     // 1350: tell the Owner when half, then all, of today's signup gifts are gone (after()).
     noteSignupGift()
     track('signup', { method, code_kind: kind, ...signupMarks(jar, experiments) }, { distinctId: userId, locale })
+    await markSignupForA7s(jar, method)
   }
 }

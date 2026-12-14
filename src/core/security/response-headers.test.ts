@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { PVUV_API, PVUV_SCRIPT_SRC } from '../analytics/browser/pvuv'
+import { A7S_ORIGIN, A7S_SCRIPT_SRC } from '../analytics/a7s/config'
 import { parsePublicEnv, type RawPublicEnv } from '../public-env-schema'
 
-import { PVUV_ORIGINS, securityHeaderRules } from './response-headers'
+import { A7S_CSP_ORIGIN, securityHeaderRules } from './response-headers'
 
 const BLANK = { NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined, NEXT_PUBLIC_HCAPTCHA_SITEKEY: undefined, NEXT_PUBLIC_POSTHOG_KEY: undefined, NEXT_PUBLIC_POSTHOG_HOST: undefined, NEXT_PUBLIC_APP_VERSION: undefined }
 
@@ -30,14 +30,13 @@ describe('securityHeaderRules', () => {
   })
 
   it('adds the report-only policy only when asked, with origins and no DSN credentials', () => {
-    const policy = header(securityHeaderRules(env({ NEXT_PUBLIC_PVUV_SITE: 'site' }), true), 'Content-Security-Policy-Report-Only')
+    const policy = header(securityHeaderRules(env(), true), 'Content-Security-Policy-Report-Only')
     expect(policy).toContain('https://o1.ingest.sentry.io')
     expect(policy).not.toContain('secret')
     expect(policy).not.toContain('/42')
-    expect(policy).toMatch(/script-src [^;]*https:\/\/www\.pvuv\.ai/)
-    expect(policy).toMatch(/connect-src [^;]*https:\/\/in\.pvuv\.ai/)
+    expect(policy).toMatch(/script-src [^;]*https:\/\/a7s\.ai/)
+    expect(policy).toMatch(/connect-src [^;]*https:\/\/a7s\.ai/)
     expect(policy).toMatch(/img-src [^;]*https:\/\/img-eo\.example\.com/)
-    expect(header(securityHeaderRules(env(), true), 'Content-Security-Policy-Report-Only')).not.toContain('pvuv')
   })
 
   it('keeps the report-only policy off static files and the service worker', () => {
@@ -49,7 +48,8 @@ describe('securityHeaderRules', () => {
     }
   })
 
-  it('names the same PVUV origins as the browser script', () => {
-    expect(PVUV_ORIGINS).toEqual({ script: new URL(PVUV_SCRIPT_SRC).origin, api: new URL(PVUV_API).origin })
+  it('names the same A7s origin as the tag', () => {
+    expect(A7S_CSP_ORIGIN).toBe(A7S_ORIGIN)
+    expect(new URL(A7S_SCRIPT_SRC).origin).toBe(A7S_CSP_ORIGIN)
   })
 })
