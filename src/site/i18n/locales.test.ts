@@ -59,6 +59,9 @@ describe('locales in site.config (ARCHITECTURE §17)', () => {
   it.skipIf(!keywordMap)('indexes exactly the /zh pages the Chinese keyword map marks indexable', () => {
     const indexable = site.indexing.zhIndexablePaths.map((path) => localizePath(path, 'zh'))
     expect(indexable.sort()).toEqual(zhCsvLaunchUrls().sort())
+  })
+
+  it('provides a Chinese route for every indexable Chinese page', () => {
     for (const path of site.indexing.zhIndexablePaths) expect(site.locales.zhPaths).toContain(path)
   })
 })

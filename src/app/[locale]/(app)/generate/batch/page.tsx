@@ -7,7 +7,8 @@ import { Suspense, type ReactNode } from 'react'
 import { AppPage, BalanceChip, FlowNav } from '@/core/app-shell'
 import { createAdminSupabase, createServerSupabase, requireUser } from '@/core/auth'
 import { batchLimitsOf, effectiveLimits, readBalance } from '@/core/billing'
-import { currentLocale } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { GuideButton, loadBatchCatalogue, MatrixWorkspace } from '@/modules/image'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -59,10 +60,12 @@ async function Matrix({ searchParams }: { searchParams: Promise<Record<string, s
 
 export default function MatrixPage({ searchParams }: PageProps<'/[locale]/generate/batch'>) {
   return (
-    <AppPage wide>
-      <Suspense fallback={<Nav />}>
-        <Matrix searchParams={searchParams} />
-      </Suspense>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.batch}>
+      <AppPage wide>
+        <Suspense fallback={<Nav />}>
+          <Matrix searchParams={searchParams} />
+        </Suspense>
+      </AppPage>
+    </ClientMessages>
   )
 }

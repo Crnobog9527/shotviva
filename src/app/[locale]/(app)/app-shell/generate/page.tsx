@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
+import { ClientMessages } from '@/core/i18n/server'
 import { AppPage, TabRootHeader } from '@/core/app-shell'
 import { shellBootScript } from '@/core/offline/shell-fallback'
 import { BalanceChipSlot } from '@/core/app-shell/balance-chip-slot'
@@ -28,20 +30,22 @@ const SHELL_BOOT = shellBootScript()
 export default function CreateShell() {
   const t = useTranslations('app.create')
   return (
-    <AppPage wide>
-      {/* The address the visitor opened, read before React hydrates (ShellFrame refreshes it). In the
-          foreground, the worker starts that refresh's request now (shell-worker.ts). Answered with the
-          shell again before the last one was replaced, the tab leaves for the network page. */}
-      <script dangerouslySetInnerHTML={{ __html: SHELL_BOOT }} />
-      {/* No link prefetches beside the refresh that replaces the shell (core/i18n/ui/prefetch-hold.tsx). */}
-      <script dangerouslySetInnerHTML={{ __html: BOOT_HOLD_SCRIPT }} />
-      <ShellFrame>
-        <TabRootHeader title={t('title')} lede={t('lede')} aside={<><GeneratingPill /><BalanceChipSlot /></>} />
-        <div className="px-(--gutter) pb-2 md:max-w-[880px]">
-          <GatedFeaturesPending />
-        </div>
-        <ShellCatalogue />
-      </ShellFrame>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.create}>
+      <AppPage wide>
+        {/* The address the visitor opened, read before React hydrates (ShellFrame refreshes it). In the
+            foreground, the worker starts that refresh's request now (shell-worker.ts). Answered with the
+            shell again before the last one was replaced, the tab leaves for the network page. */}
+        <script dangerouslySetInnerHTML={{ __html: SHELL_BOOT }} />
+        {/* No link prefetches beside the refresh that replaces the shell (core/i18n/ui/prefetch-hold.tsx). */}
+        <script dangerouslySetInnerHTML={{ __html: BOOT_HOLD_SCRIPT }} />
+        <ShellFrame>
+          <TabRootHeader title={t('title')} lede={t('lede')} aside={<><GeneratingPill /><BalanceChipSlot /></>} />
+          <div className="px-(--gutter) pb-2 md:max-w-[880px]">
+            <GatedFeaturesPending />
+          </div>
+          <ShellCatalogue />
+        </ShellFrame>
+      </AppPage>
+    </ClientMessages>
   )
 }

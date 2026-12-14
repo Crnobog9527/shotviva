@@ -6,7 +6,8 @@ import { AppPage } from '@/core/app-shell'
 import { redirect } from 'next/navigation'
 
 import { createAdminSupabase, getSessionUser, requireUser, signupPath } from '@/core/auth'
-import { localized } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../../../client-message-keys'
+import { ClientMessages, localized } from '@/core/i18n/server'
 import { Link } from '@/core/i18n/ui'
 import { readInviteOrg, readSeatOrgId } from '@/core/org/console'
 import { JoinForm } from '@/core/org/ui'
@@ -60,10 +61,12 @@ async function Join({ params }: Pick<PageProps<'/[locale]/join/org/[token]'>, 'p
 
 export default async function JoinOrgPage({ params }: PageProps<'/[locale]/join/org/[token]'>) {
   return (
-    <AppPage>
-      <Suspense fallback={null}>
-        <Join params={params} />
-      </Suspense>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.join}>
+      <AppPage>
+        <Suspense fallback={null}>
+          <Join params={params} />
+        </Suspense>
+      </AppPage>
+    </ClientMessages>
   )
 }

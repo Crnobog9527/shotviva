@@ -12,7 +12,8 @@ import { createAdminSupabase, createServerSupabase, requireUser } from '@/core/a
 import { batchLimitsOf, effectiveLimits, featureTierOf } from '@/core/billing'
 import { featureAllowed } from '@/core/features'
 import { sharedCreateFeatureAccess } from '@/core/features/read'
-import { currentLocale } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../client-message-keys'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { BOOT_HOLD_SCRIPT, HoldLinkPrefetch } from '@/core/i18n/ui'
 import { listRunningJobIds } from '@/core/jobs'
 import { POSTER_FEATURE } from '@/core/poster/sets'
@@ -114,33 +115,35 @@ export default function CreatePage({ searchParams }: { searchParams: Search }) {
   // Rejections reach the parts that await them; these copies only must not go unhandled.
   const entitled = entitledCatalogue(personal).catch(() => null)
   return (
-    <AppPage wide>
-      {/* No route prefetch competes with the account's read: until it lands nothing here answers a tap. */}
-      <script dangerouslySetInnerHTML={{ __html: BOOT_HOLD_SCRIPT }} />
-      <HoldLinkPrefetch until={personal.then(() => null, () => null)} />
-      <Header
-        aside={
-          <>
-            <GeneratingPill />
-            <Suspense fallback={<BalanceChipSlot />}>
-              <Balance personal={personal} />
-            </Suspense>
-          </>
-        }
-      />
-      {/* Batch photos (Pro/Max) and several templates (Max): open for members who have them,
-          locked below with an intro first (Owner 2026-11-12). The card is the same size for every
-          tier, so the placeholder is the card itself, drawn locked and inert until the tier lands. */}
-      <div className="px-(--gutter) pb-2 md:max-w-[880px]">
-        <Suspense fallback={<GatedFeaturesPending />}>
-          <Gated personal={personal} />
-        </Suspense>
-      </div>
-      <div id={TEMPLATES_ANCHOR} className="scroll-mt-[calc(var(--sat)+8px)] md:scroll-mt-16">
-        <FavoritesProvider initialIds={personal.then((p) => p.favoriteIds)} signedIn>
-          <DeviceCatalogue create={personal.then((p) => p.create)} entitled={entitled} endCard={<Suspense><WishEnd /></Suspense>} />
-        </FavoritesProvider>
-      </div>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.create}>
+      <AppPage wide>
+        {/* No route prefetch competes with the account's read: until it lands nothing here answers a tap. */}
+        <script dangerouslySetInnerHTML={{ __html: BOOT_HOLD_SCRIPT }} />
+        <HoldLinkPrefetch until={personal.then(() => null, () => null)} />
+        <Header
+          aside={
+            <>
+              <GeneratingPill />
+              <Suspense fallback={<BalanceChipSlot />}>
+                <Balance personal={personal} />
+              </Suspense>
+            </>
+          }
+        />
+        {/* Batch photos (Pro/Max) and several templates (Max): open for members who have them,
+            locked below with an intro first (Owner 2026-11-12). The card is the same size for every
+            tier, so the placeholder is the card itself, drawn locked and inert until the tier lands. */}
+        <div className="px-(--gutter) pb-2 md:max-w-[880px]">
+          <Suspense fallback={<GatedFeaturesPending />}>
+            <Gated personal={personal} />
+          </Suspense>
+        </div>
+        <div id={TEMPLATES_ANCHOR} className="scroll-mt-[calc(var(--sat)+8px)] md:scroll-mt-16">
+          <FavoritesProvider initialIds={personal.then((p) => p.favoriteIds)} signedIn>
+            <DeviceCatalogue create={personal.then((p) => p.create)} entitled={entitled} endCard={<Suspense><WishEnd /></Suspense>} />
+          </FavoritesProvider>
+        </div>
+      </AppPage>
+    </ClientMessages>
   )
 }

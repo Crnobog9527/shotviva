@@ -34,11 +34,16 @@ const APP_KEYS = Object.keys(messages.en.app as object)
 // Comments mention APIs and keys in prose ("components pass `useTranslations(ns)`").
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
 
+const resolved = new Map<string, string | null>()
+
 function resolveImport(from: string, spec: string): string | null {
   const base = spec.startsWith('@/') ? join(SRC, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null
   if (!base) return null
+  if (resolved.has(base)) return resolved.get(base)!
   const found = SUFFIXES.map((suffix) => base + suffix).find((path) => existsSync(path) && statSync(path).isFile())
-  return found && !found.includes('.test.') ? found : null
+  const target = found && !found.includes('.test.') ? found : null
+  resolved.set(base, target)
+  return target
 }
 
 type Names = ReadonlySet<string> | '*'
@@ -61,7 +66,7 @@ const nameList = (list: string) =>
 
 function importsOf(text: string): Module['imports'] {
   const imports: Module['imports'] = []
-  for (const match of text.matchAll(/^\s*import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/gm)) {
+  for (const match of text.matchAll(/^\s*import\s+(?!['"])(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/gm)) {
     if (match[1]) continue
     const clause = match[2]!
     const named = /\{([\s\S]*)\}/.exec(clause)
@@ -137,6 +142,8 @@ function clientFiles(entries: readonly string[]): Map<string, string> {
   for (let at = 0; at < queue.length; at++) {
     const [file, wanted, parentClient] = queue[at]!
     const parsed = parse(file)
+    // A client import of an action is a reference, not the action's server-side dependencies.
+    if (/^\s*['"]use server['"]/.test(parsed.text)) continue
     const client = parentClient || parsed.client
     const key = `${file}|${wanted === '*' ? '*' : [...wanted].sort().join(',')}|${client}`
     if (seen.has(key)) continue
@@ -171,8 +178,9 @@ function readKeys(files: Map<string, string>): Map<string, string[]> {
     // 'workspace.title', `photos.${x}`, wherever the string sits. A bare subtree name counts only as
     // the key of a call (t('sizes'), t.raw('sizes')) in a file that reads all of app: as a type
     // (Pick<Props, 'photos'>) or a value in a label map (wait: 'wait') it is not a key into app.
+    // Bare leaf keys can also be chosen by a conditional, e.g. t(many ? 'creditsPerSet' : 'creditsUnit').
     for (const sub of APP_KEYS) {
-      if (new RegExp(`['"\`]${sub}\\.`).test(text) || (wholeApp && new RegExp(`\\(\\s*['"\`]${sub}(['"\`]|\\$\\{)`).test(text))) add(`app.${sub}`, file)
+      if (new RegExp(`['"\`]${sub}\\.`).test(text) || (wholeApp && new RegExp(`(?:\\(|\\?|\\?[^?:{}()]*:)\\s*['"\`]${sub}(['"\`]|\\$\\{)`).test(text))) add(`app.${sub}`, file)
     }
   }
   return keys
@@ -181,12 +189,10 @@ function readKeys(files: Map<string, string>): Map<string, string[]> {
 // ---------------------------------------------------------------------------------------------
 // The routes: each segment file with the layouts above it.
 
-type Segment = { file: string; provides: string[] | '*' }
+type Segment = { file: string; provides: string[] }
 
-function provides(file: string): string[] | '*' {
+function provides(file: string): string[] {
   const text = withoutComments(readFileSync(file, 'utf8'))
-  // The (app) layout hands the app every client namespace.
-  if (/\bclientMessages\(/.test(text)) return '*'
   const keys: string[] = []
   for (const match of text.matchAll(/ROUTE_MESSAGES\.(\w+)/g)) keys.push(...(ROUTE_MESSAGES[match[1] as keyof typeof ROUTE_MESSAGES] ?? [`unknown set ${match[1]}`]))
   return keys
@@ -210,7 +216,7 @@ const chains = [
   ...['app/global-not-found.tsx', 'app/global-error.tsx'].map((path) => [{ file: join(SRC, path), provides: provides(join(SRC, path)) }]),
 ]
 
-const covered = (given: ReadonlySet<string>, key: string) => given.has('*') || given.has(key) || given.has(key.split('.')[0]!)
+const covered = (given: ReadonlySet<string>, key: string) => given.has(key) || given.has(key.split('.')[0]!)
 
 type Gap = { route: string; key: string; files: string[] }
 
@@ -221,12 +227,14 @@ const keysOf = (file: string) => keysBySegment.get(file) ?? keysBySegment.set(fi
 // of the closest segment above it that has one (a nested provider replaces its parent's).
 function gaps(): Gap[] {
   const found: Gap[] = []
+  const checked = new Set<string>()
   for (const chain of chains) {
     let given = new Set<string>()
     for (const segment of chain) {
-      if (segment.provides === '*' || segment.provides.length > 0) given = new Set(segment.provides === '*' ? ['*'] : segment.provides)
-      // Under the (app) layout every client namespace is there.
-      if (given.has('*')) continue
+      if (segment.provides.length > 0) given = new Set(segment.provides)
+      // Each segment has one layout chain, even when dozens of pages share it.
+      if (checked.has(segment.file)) continue
+      checked.add(segment.file)
       for (const [key, files] of keysOf(segment.file)) {
         if (!covered(given, key)) found.push({ route: relative(SRC, segment.file), key, files: [...new Set(files)] })
       }
@@ -253,6 +261,15 @@ describe('client messages per route', () => {
     expect([...clientFiles([join(ROOT, '(auth)/login/page.tsx')]).keys()]).toContain('core/auth/ui/login-form.tsx')
   })
 
+  it('follows lazy app components and both credit labels in the size picker', () => {
+    const create = clientFiles([join(ROOT, '(app)/generate/page.tsx')])
+    expect(create.has('modules/image/matrix/batch-dialog.tsx')).toBe(true)
+    expect(create.has('modules/image/workspace/photo-crop.tsx')).toBe(true)
+    const keys = keysOf(join(ROOT, '(app)/generate/page.tsx'))
+    for (const key of ['app.creditsUnit', 'app.creditsPerSet']) expect(keys.get(key)).toContain('modules/image/workspace/option-pickers.tsx')
+    expect(clientFiles([join(ROOT, '(app)/photos/layout.tsx')]).has('modules/image/photos/viewer/work-viewer.tsx')).toBe(true)
+  }, 60_000)
+
   it('every key a route\'s client code reads is handed to it', () => {
     expect(gaps()).toEqual([])
   }, 60_000)
@@ -263,7 +280,7 @@ describe('client messages per route', () => {
     const offenders: string[] = []
     for (const segment of new Map(chains.flat().map((item) => [item.file, item])).values()) {
       // A document (the root layout, global-not-found) has its provider inside <body>, around it all.
-      if (segment.provides === '*' || segment.provides.length === 0) continue
+      if (segment.provides.length === 0) continue
       const text = withoutComments(readFileSync(segment.file, 'utf8'))
       const body = text.slice(text.indexOf('export default'))
       for (const match of body.matchAll(/return\s*\(?\s*<([\w.]*)/g)) if (!['ClientMessages', 'NextIntlClientProvider', 'html'].includes(match[1]!)) offenders.push(`${relative(SRC, segment.file)}: <${match[1]}>`)
@@ -281,10 +298,9 @@ describe('client messages per route', () => {
 
   // The walk reads namespaces as written: one it cannot read (none, or computed) would slip past it,
   // and so would code reading the whole catalogue.
-  it('client code outside the app names its namespaces literally and never reads all messages', { timeout: 60_000 }, () => {
+  it('client code names its namespaces literally and never reads all messages', { timeout: 60_000 }, () => {
     const offenders: string[] = []
-    const files = new Map<string, string>()
-    for (const chain of chains) if (!chain.some((segment) => segment.provides === '*')) for (const [file, text] of clientFiles(chain.map((segment) => segment.file))) files.set(file, text)
+    const files = clientFiles([...new Set(chains.flat().map((segment) => segment.file))])
     for (const [file, text] of files) {
       for (const match of text.matchAll(/useTranslations\(([^)]*)\)/g)) if (!/^\s*(['"])[A-Za-z0-9_.]+\1\s*$/.test(match[1]!)) offenders.push(`${file}: useTranslations(${match[1]})`)
       if (/\buseMessages\(/.test(text)) offenders.push(`${file}: useMessages`)
@@ -292,8 +308,22 @@ describe('client messages per route', () => {
     }
     expect(offenders).toEqual([])
   })
+})
 
-  it('the 404 and sign-in pages get far less than the home page, which gets less than the app', () => {
+describe('client message sizes', () => {
+  it('keeps the app catalogue split even on the largest routes', () => {
+    for (const keys of Object.values(ROUTE_MESSAGES)) expect(keys).not.toContain('app')
+    for (const locale of LOCALES) {
+      const size = (data: unknown) => Buffer.byteLength(JSON.stringify(data))
+      const all = messages[locale]
+      const shell = size(pickMessages(all, ROUTE_MESSAGES.appShell))
+      for (const page of ['create', 'photos', 'account'] as const) {
+        expect(shell + size(pickMessages(all, ROUTE_MESSAGES[page]))).toBeLessThan(size(clientMessages(all)))
+      }
+    }
+  })
+
+  it('the 404 and sign-in pages get far less than the home page, which gets less than the full catalogue', () => {
     const size = (keys: readonly string[]) => JSON.stringify(pickMessages(messages.zh, keys)).length
     expect(size(ROUTE_MESSAGES.auth)).toBeLessThan(size(ROUTE_MESSAGES.generator) / 2)
     expect(size(ROUTE_MESSAGES.notFound)).toBeLessThan(size(ROUTE_MESSAGES.generator) / 4)

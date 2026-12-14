@@ -167,10 +167,14 @@ export const SCENARIOS: { name: string; run(kit: ScanKit): Promise<void> }[] = [
         const go = sheet.getByRole('button', { name: /Continue to payment/ })
         await go.focus()
         await page.keyboard.press('Enter')
-        await page.locator('[role="dialog"]:visible').nth(1).waitFor()
+        const picker = page.locator('[role="dialog"]').nth(1)
+        await picker.waitFor()
         await scan('/account payment method sheet')
         await page.keyboard.press('Escape')
-        await go.waitFor()
+        // The trigger is visible behind the picker throughout. Its late close handler can steal
+        // focus back from Buy credits if the outer drawer starts closing before it has finished.
+        await picker.waitFor({ state: 'detached' })
+        await page.waitForFunction((button) => button === document.activeElement, await go.elementHandle(), { timeout: 2000 })
       })
     },
   },

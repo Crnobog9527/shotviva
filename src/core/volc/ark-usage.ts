@@ -48,10 +48,8 @@ export function hourOf(value: unknown): number | null {
   return null
 }
 
-// Output tokens by hour. Ark's own numbers include calls that ended in an error (a refusal, a
-// 4xx), and ReqCnt counts those as requests; a call with no image has no output tokens, and an
-// image's are its width × height / 256, so OutputTokens is what was made. Throws when there are
-// rows but none can be read: a changed format must never look like an empty, matching day.
+// ImageCount measures generated images. Seedream can return OutputTokens=0 for successful
+// images, and ReqCnt includes calls without output. Neither is a substitute for ImageCount.
 //
 // `models` are our provider rows' model ids. Ark may name a model with or without its version
 // (doubao-seedream-5-5 + ModelVersion 261028, or doubao-seedream-5-5-261028), so the query asks for
@@ -81,33 +79,35 @@ function modelMatcher(names: string[], models: string[]): (row: Row) => boolean 
   }
 }
 
-export function hourlyOutputTokens(body: unknown, models: string[] = []): ArkHourlyUsage {
+const imageCount = z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).pipe(z.number().int().nonnegative())
+
+export function hourlyImages(body: unknown, models: string[] = []): ArkHourlyUsage {
   const { rows, names } = rowsOf(body)
   const hours: ArkHourlyUsage = new Map()
   if (rows.length === 0) return hours
   const hourAt = names.indexOf('Hour')
-  const tokensAt = names.indexOf('OutputTokens')
-  if (hourAt < 0 || tokensAt < 0) throw new Error('GetInferenceUsage answer without Hour/OutputTokens')
+  const imagesAt = names.indexOf('ImageCount')
+  if (hourAt < 0 || imagesAt < 0) throw new Error('GetInferenceUsage answer without Hour/ImageCount')
   const ours = modelMatcher(names, models)
   for (const row of rows.filter(ours)) {
     const hour = hourOf(row[hourAt])
-    const tokens = Number(row[tokensAt])
-    if (hour === null || !Number.isFinite(tokens)) throw new Error('GetInferenceUsage row not readable (Hour/OutputTokens)')
-    hours.set(hour, (hours.get(hour) ?? 0) + tokens)
+    const images = imageCount.safeParse(row[imagesAt])
+    if (hour === null || !images.success) throw new Error('GetInferenceUsage row not readable (Hour/ImageCount)')
+    hours.set(hour, (hours.get(hour) ?? 0) + images.data)
   }
   return hours
 }
 
-// Output tokens Ark billed (BillingStatus normal: pay-as-you-go) for this API key and our models,
+// Images Ark billed (BillingStatus normal: pay-as-you-go) for this API key and our models,
 // on one Beijing day, by hour.
-export async function arkHourlyOutputTokens(
+export async function arkHourlyImages(
   args: { credentials: VolcCredentials; apikeyId: string; models: string[]; day: string },
   deps: { fetch: typeof fetch; now: () => Date },
 ): Promise<ArkHourlyUsage> {
   const filters = [
     { Key: 'ApikeyID', Values: [args.apikeyId] },
     { Key: 'BillingStatus', Values: ['normal'] },
-    // Values [] adds the column without filtering on it (see hourlyOutputTokens).
+    // Values [] adds the column without filtering on it (see hourlyImages).
     { Key: 'ModelName', Values: [] },
     { Key: 'ModelVersion', Values: [] },
   ]
@@ -121,5 +121,5 @@ export async function arkHourlyOutputTokens(
     method: 'POST', headers, body, signal: AbortSignal.timeout(TIMEOUT_MS), cache: 'no-store',
   })
   if (!response.ok) throw new Error(`GetInferenceUsage HTTP ${response.status}`)
-  return hourlyOutputTokens(await response.json(), args.models)
+  return hourlyImages(await response.json(), args.models)
 }

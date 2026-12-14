@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation'
 
 import { AppPage } from '@/core/app-shell'
 import { maskPhone } from '@/core/auth/phone'
-import { localized } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../../../client-message-keys'
+import { ClientMessages, localized } from '@/core/i18n/server'
 import { readCompanySeat, readOrgWorksPage } from '@/core/org/works'
 import { EnterpriseFrame, OrgWorksView, WorksMemberFilter } from '@/core/org/ui'
 
@@ -49,10 +50,12 @@ async function Works({ searchParams }: { searchParams: Search }) {
 
 export default function OrgWorksPage({ searchParams }: { searchParams: Search }) {
   return (
-    <AppPage wide>
-      <Suspense fallback={null}>
-        <Works searchParams={searchParams} />
-      </Suspense>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.enterpriseWorks}>
+      <AppPage wide>
+        <Suspense fallback={null}>
+          <Works searchParams={searchParams} />
+        </Suspense>
+      </AppPage>
+    </ClientMessages>
   )
 }

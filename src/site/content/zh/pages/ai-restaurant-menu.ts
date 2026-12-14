@@ -6,7 +6,6 @@ import { defineContentPage, type CostBills, type ShootDemo } from '@/core/conten
 
 import { site } from '../../../site.config'
 import { caseImage, CATEGORY, SIZE_COUNT, withFirstFrame } from '../../landing-shared'
-import { zhPricingRelated } from '../shared'
 import { foodShootUsd, MENU_DISHES, photoSeconds, usd, usdRange } from '../../offer'
 import { PLATFORM_SPECS, px } from '../../platform-specs'
 import { planLabel, ZH_TIERS, zhFreeImages, zhPlansSentence, zhTierList, zhTierNames } from '../offer'
@@ -143,6 +142,7 @@ export const makeZhAiRestaurantMenu = (offers: OfferFacts) => defineContentPage(
     {
       question: '菜单图片要多大尺寸？',
       answer: `DoorDash 要横版 ${doordash.ratio}、至少 ${px(doordash.minW)} × ${px(doordash.minH)} px，Uber Eats 是 ${uberEats.ratio}，Grubhub 用方图。印刷菜单和社交媒体常用 4:5 或 1:1。${brand} 导出 PNG，分 ${zhTierNames} 三档，共 ${SIZE_COUNT} 种尺寸。`,
+      link: { href: '/blog/how-to-photograph-food', anchor: '上传前先看：美食怎么拍，手机拍菜品图指南。' },
     },
     {
       question: '请美食摄影师要多少钱？',
@@ -162,7 +162,8 @@ export const makeZhAiRestaurantMenu = (offers: OfferFacts) => defineContentPage(
     { href: '/', anchor: 'AI改图', note: '全部模板，按餐饮、商品、美妆、房间、宠物和画风分类。' },
     { href: '/commercial-photography', anchor: '商业摄影', note: '网店卖家无需聘请摄影师，也能做出专业级商品图。' },
     { href: '/image-to-image-generator', anchor: '图生图在线工具', note: '看看图生图能把一张照片做成什么样。' },
-    zhPricingRelated(brand, offers),
+    // SEO request #06: the Chinese food photography guide (Link adds /zh) replaces Pricing.
+    { href: '/blog/how-to-photograph-food', anchor: '美食怎么拍', note: '拍菜前先看：用手机怎么布光、选角度、摆盘。' },
   ],
 })
 

@@ -4,8 +4,7 @@ import { authorizedCron } from '@/core/cron/authorized'
 import { serverEnv } from '@/core/env'
 import { runArkReconcile } from '@/core/jobs/ark-reconcile'
 import { logger } from '@/core/logger'
-import { arkHourlyOutputTokens } from '@/core/volc/ark-usage'
-import { arkImageTokens } from '@/modules/image'
+import { arkHourlyImages } from '@/core/volc/ark-usage'
 
 // Vercel cron, daily 01:30 UTC (09:30 Beijing): yesterday's Ark billing for the production API
 // key against the images our jobs recorded (seedream recovery E). Bearer CRON_SECRET only.
@@ -28,7 +27,7 @@ function arkUsage(db: Db) {
   const secretAccessKey = env.VOLC_ARK_USAGE_SECRET_ACCESS_KEY
   const apikeyId = env.ARK_RECONCILE_APIKEY_ID
   if (!accessKeyId || !secretAccessKey || !apikeyId) return null
-  return async (day: string) => arkHourlyOutputTokens(
+  return async (day: string) => arkHourlyImages(
     { credentials: { accessKeyId, secretAccessKey }, apikeyId, models: await arkModels(db), day }, { fetch, now: () => new Date() })
 }
 
@@ -36,7 +35,7 @@ export async function GET(request: Request) {
   if (!authorizedCron(request)) return new Response(null, { status: 401 })
   try {
     const db = createAdminSupabase()
-    const summary = await runArkReconcile({ db, arkUsage: arkUsage(db), imageTokens: arkImageTokens, alert: notifyOwnerNow, now: () => new Date() })
+    const summary = await runArkReconcile({ db, arkUsage: arkUsage(db), alert: notifyOwnerNow, now: () => new Date() })
     logger.info('ark.reconcile', summary)
     return Response.json(summary)
   } catch (error) {

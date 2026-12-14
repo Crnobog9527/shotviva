@@ -68,7 +68,8 @@ export type SectionHeadings = { facts?: string; faq?: string; related?: string }
 type AtLeast3<T> = readonly [T, T, T, ...T[]]
 type Between3And5<T> = readonly [T, T, T] | readonly [T, T, T, T] | readonly [T, T, T, T, T]
 type Between2And3<T> = readonly [T, T] | readonly [T, T, T]
-// 2–3 inner pages, then optionally /pricing (gap audit B10, landing.html "more"); the home page
+// 2–3 inner pages, then optionally /pricing (gap audit B10, landing.html "more") or a live blog
+// post (SEO request #06); the home page
 // links every landing page (R8), four since /transparent-background, plus /pricing.
 type RelatedBlock<T> = Between2And3<T> | readonly [T, T, T, T] | readonly [T, T, T, T, T]
 

@@ -13,6 +13,8 @@ import { AdminTemplatePreview } from './preview-provider'
 import { setTemplateSaleAction } from './sale-action'
 import { deleteTemplatesAction, setTemplatesSaleAction, setTemplatesSeriesAction } from './bulk-actions'
 import { syncTemplateModel } from './sync-model-action'
+import { pickMessages } from '@/core/i18n'
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
 import { loadMessages } from '@/site/i18n/messages'
 import { site } from '@/site/site.config'
 
@@ -34,8 +36,7 @@ const COVER_LANGUAGES = [
 
 // The zh copy the 实时预览's Chinese creation dialog reads (the admin itself renders in English).
 async function previewMessages() {
-  const { app, paywall } = await loadMessages('zh')
-  return { app, paywall } as AbstractIntlMessages
+  return pickMessages(await loadMessages('zh'), ROUTE_MESSAGES.templatePreview) as AbstractIntlMessages
 }
 
 export function loadCatalogue(db: SupabaseClient) {

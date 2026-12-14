@@ -4,7 +4,8 @@ import { Suspense } from 'react'
 import { getTranslations } from 'next-intl/server'
 
 import { AppPage } from '@/core/app-shell'
-import { localized } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
+import { ClientMessages, localized } from '@/core/i18n/server'
 import { maskPhone } from '@/core/auth/phone'
 import { readOwnerReport, type StaffCard } from '@/core/org/console'
 import { BillingProfilePanel, EnterpriseFrame, MemberOrgView, OwnerConsoleView, type OwnerActions } from '@/core/org/ui'
@@ -75,10 +76,12 @@ async function MemberArea({ data }: { data: StaffCard }) {
 
 export default function EnterprisePage({ searchParams }: { searchParams: Promise<{ month?: string | string[] }> }) {
   return (
-    <AppPage wide>
-      <Suspense fallback={null}>
-        <Workspace searchParams={searchParams} />
-      </Suspense>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.enterprise}>
+      <AppPage wide>
+        <Suspense fallback={null}>
+          <Workspace searchParams={searchParams} />
+        </Suspense>
+      </AppPage>
+    </ClientMessages>
   )
 }

@@ -6,7 +6,6 @@ import { defineContentPage, type CostBills, type EditCases, type ShootDemo } fro
 
 import { site } from '../../site.config'
 import { caseImage, CATEGORY, sizeCountWord, withFirstFrame } from '../landing-shared'
-import { pricingRelated } from '../shared'
 import {
   foodShootUsd,
   freeImagesLabel,
@@ -192,6 +191,7 @@ export const makeAiRestaurantMenu = (offers: OfferFacts) => defineContentPage({
     {
       question: 'What size should restaurant menu photos be?',
       answer: `DoorDash wants landscape ${doordash.ratio} at ${px(doordash.minW)} × ${px(doordash.minH)} px or more, Uber Eats ${uberEats.ratio}, Grubhub square. Printed menus and Instagram use 4:5 or 1:1. ${brand} exports PNG in ${tierList}, in ${sizeCountWord} sizes.`,
+      link: { href: '/blog/how-to-photograph-food', anchor: 'Before you upload: how to photograph food with your phone.' },
     },
     {
       question: 'How much does a food photographer cost?',
@@ -212,7 +212,9 @@ export const makeAiRestaurantMenu = (offers: OfferFacts) => defineContentPage({
     { href: '/', anchor: 'AI image to image', note: 'The studio: templates for food, products, rooms, pets and art styles.' },
     { href: '/commercial-photography', anchor: 'Commercial photography', note: 'For shops and sellers who need studio product shots without a photographer.' },
     { href: '/image-to-image-generator', anchor: 'Image to image generator', note: 'For anyone who wants to see how image to image works on a photo.' },
-    pricingRelated(offers),
+    // SEO request #06: the phone food photography guide closes the block instead of Pricing,
+    // which the page still links from the top bar and the announcement bar.
+    { href: '/blog/how-to-photograph-food', anchor: 'How to photograph food', note: 'For restaurants shooting dishes on a phone: light, angles and plates before you upload.' },
   ],
 })
 

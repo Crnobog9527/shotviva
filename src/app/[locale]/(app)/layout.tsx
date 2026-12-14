@@ -3,8 +3,8 @@
 import '../../globals.css'
 
 import type { Metadata } from 'next'
-import { NextIntlClientProvider, useTranslations } from 'next-intl'
-import { getMessages, getTranslations } from 'next-intl/server'
+import { useTranslations } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
 import { Suspense, type ReactNode } from 'react'
 
 import { isStaffAccount } from '@/core/analytics'
@@ -13,7 +13,8 @@ import { WebVitalsSlot } from '@/core/analytics/vitals'
 import { AnnouncementBanner } from '@/core/announcements'
 import { AdminLink, adminEntryFor, AppFrame, BrandProvider, TabBar, TabBarSlot, TabPendingOutline, type TabItem } from '@/core/app-shell'
 import { getSessionUser } from '@/core/auth'
-import { clientMessages } from '@/core/i18n'
+import { ClientMessages } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../client-message-keys'
 import { PaywallProvider } from '@/core/billing/paywall'
 import { walletOffersWechat } from '@/core/billing/wallet'
 import { StandingSlot } from '@/core/billing/standing'
@@ -101,12 +102,6 @@ async function Paywall({ children }: { children: ReactNode }) {
   )
 }
 
-// The root layout hands public pages only their messages (core/i18n/client-messages.ts); the app
-// gets every client namespace here, for its own pages and its chrome.
-async function AppMessages({ children }: { children: ReactNode }) {
-  return <NextIntlClientProvider messages={clientMessages(await getMessages())}>{children}</NextIntlClientProvider>
-}
-
 function useTabs(): TabItem[] {
   const t = useTranslations('app.tabs')
   const image = isModuleEnabled(site, 'image')
@@ -141,7 +136,7 @@ function useTabs(): TabItem[] {
 export default function AppLayout({ children }: LayoutProps<'/[locale]'>) {
   const tabs = useTabs()
   return (
-    <AppMessages>
+    <ClientMessages keys={ROUTE_MESSAGES.appShell}>
       <AppFrame>
         <SkipLink />
         {/* Hidden on /admin by the banner itself, and while a generation runs (ARCHITECTURE §10). */}
@@ -181,6 +176,6 @@ export default function AppLayout({ children }: LayoutProps<'/[locale]'>) {
           <LivingBackground />
         </Paywall>
       </AppFrame>
-    </AppMessages>
+    </ClientMessages>
   )
 }

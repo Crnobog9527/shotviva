@@ -9,7 +9,8 @@ import { AppPage, BalanceChip, FlowNav } from '@/core/app-shell'
 import { createAdminSupabase, createServerSupabase, requireUser } from '@/core/auth'
 import { batchLimitsOf, effectiveLimits, readBalance } from '@/core/billing'
 import { localizePath } from '@/core/i18n'
-import { currentLocale } from '@/core/i18n/server'
+import { ROUTE_MESSAGES } from '../../../client-message-keys'
+import { ClientMessages, currentLocale } from '@/core/i18n/server'
 import { listRunningJobIds } from '@/core/jobs'
 import { findOffSaleTemplate, findWebTemplate, loadEditOffer } from '@/core/templates'
 import { r2Store } from '@/core/storage'
@@ -98,19 +99,21 @@ async function Workspace({ params, searchParams }: RouteProps) {
 
 export default function WorkspacePage({ params, searchParams }: PageProps<'/[locale]/generate/[templateId]'>) {
   return (
-    <AppPage wide>
-      {/* While the server reads: a photo this tab has just queued is already developing
-          (WorkspacePending reads the route's template id on the client, hence its own boundary:
-          the prerendered shell keeps the empty nav row). */}
-      <Suspense
-        fallback={
-          <Suspense fallback={<Nav title="" />}>
-            <WorkspacePending />
-          </Suspense>
-        }
-      >
-        <Workspace params={params} searchParams={searchParams} />
-      </Suspense>
-    </AppPage>
+    <ClientMessages keys={ROUTE_MESSAGES.workspace}>
+      <AppPage wide>
+        {/* While the server reads: a photo this tab has just queued is already developing
+            (WorkspacePending reads the route's template id on the client, hence its own boundary:
+            the prerendered shell keeps the empty nav row). */}
+        <Suspense
+          fallback={
+            <Suspense fallback={<Nav title="" />}>
+              <WorkspacePending />
+            </Suspense>
+          }
+        >
+          <Workspace params={params} searchParams={searchParams} />
+        </Suspense>
+      </AppPage>
+    </ClientMessages>
   )
 }
