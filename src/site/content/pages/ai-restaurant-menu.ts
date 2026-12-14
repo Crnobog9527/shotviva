@@ -192,6 +192,7 @@ export const makeAiRestaurantMenu = (offers: OfferFacts) => defineContentPage({
     {
       question: 'What size should restaurant menu photos be?',
       answer: `DoorDash wants landscape ${doordash.ratio} at ${px(doordash.minW)} × ${px(doordash.minH)} px or more, Uber Eats ${uberEats.ratio}, Grubhub square. Printed menus and Instagram use 4:5 or 1:1. ${brand} exports PNG in ${tierList}, in ${sizeCountWord} sizes.`,
+      link: { href: '/blog/how-to-photograph-food', anchor: 'Before you upload: how to photograph food with your phone.' },
     },
     {
       question: 'How much does a food photographer cost?',
