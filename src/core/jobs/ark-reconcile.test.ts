@@ -1,12 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { arkHourlyOutputTokens, hourlyOutputTokens, hourOf } from '@/core/volc/ark-usage'
+import { arkHourlyImages, hourlyImages, hourOf } from '@/core/volc/ark-usage'
 
 import { compareDay, hintHours, previousBeijingDay, runArkReconcile } from './ark-reconcile'
-
-// One 2K image is 4096 tokens here, a 1K one 1024; the real sizes come from arkImageTokens.
-const imageTokens = (resolution: string) => (resolution === '1k' ? 1024 : 4096)
-const T = 4096
 
 type Row = { id: string; created_at: string; resolution: string; aspect_ratio: string; provider_usage: unknown }
 
@@ -39,35 +35,42 @@ describe('reading GetInferenceUsage (seedream recovery E)', () => {
     expect([hourOf('bad'), hourOf('25'), hourOf(null)]).toEqual([null, null, null])
   })
 
-  it('sums OutputTokens by hour, so error calls (no output) do not count as images', () => {
-    const body = { Result: { Fields: [{ Name: 'Hour' }, { Name: 'ReqCnt' }, { Name: 'OutputTokens' }], Data: [['20', 9, '8192'], ['20', 3, 0], [21, 1, 4096]] } }
-    expect([...hourlyOutputTokens(body)]).toEqual([[20, 8192], [21, 4096]])
+  it('sums ImageCount by hour, so error calls (no output) do not count as images', () => {
+    const body = { Result: { Fields: [{ Name: 'Hour' }, { Name: 'ReqCnt' }, { Name: 'ImageCount' }], Data: [['20', 9, '2'], ['20', 3, 0], [21, 1, 1]] } }
+    expect([...hourlyImages(body)]).toEqual([[20, 2], [21, 1]])
+  })
+
+  it('rejects invalid counts rather than treating them as zero', () => {
+    const Fields = [{ Name: 'Hour' }, { Name: 'ImageCount' }]
+    for (const count of [undefined, null, '', ' ', false, -1, 1.5, 'bad']) {
+      expect(() => hourlyImages({ Result: { Fields, Data: [['17', count]] } })).toThrow('not readable')
+    }
   })
 
   it('throws, never reads as an empty day, when rows cannot be read', () => {
-    const fields = [{ Name: 'Hour' }, { Name: 'OutputTokens' }]
-    expect(() => hourlyOutputTokens({ Result: { Fields: fields, Data: [['2026-12-09 at 8pm', 4096]] } })).toThrow('not readable')
-    expect(() => hourlyOutputTokens({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ReqCnt' }], Data: [['20', 1]] } })).toThrow('without Hour/OutputTokens')
-    expect([...hourlyOutputTokens({ Result: { Fields: fields, Data: [] } })]).toEqual([])
-    expect(() => hourlyOutputTokens({ Result: { Fields: fields, Data: [['20', 4096]], DataCount: 30 } })).toThrow('partial')
-    expect(() => hourlyOutputTokens({ Result: { Fields: fields, DataCount: 2 } })).toThrow('partial')
-    expect(() => hourlyOutputTokens({ ResponseMetadata: { Error: { Code: 'AccessDenied' } } })).toThrow()
+    const fields = [{ Name: 'Hour' }, { Name: 'ImageCount' }]
+    expect(() => hourlyImages({ Result: { Fields: fields, Data: [['2026-12-09 at 8pm', 1]] } })).toThrow('not readable')
+    expect(() => hourlyImages({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ReqCnt' }], Data: [['20', 1]] } })).toThrow('without Hour/ImageCount')
+    expect([...hourlyImages({ Result: { Fields: fields, Data: [] } })]).toEqual([])
+    expect(() => hourlyImages({ Result: { Fields: fields, Data: [['20', 1]], DataCount: 30 } })).toThrow('partial')
+    expect(() => hourlyImages({ Result: { Fields: fields, DataCount: 2 } })).toThrow('partial')
+    expect(() => hourlyImages({ ResponseMetadata: { Error: { Code: 'AccessDenied' } } })).toThrow()
   })
 
   it('reads a day without usage (Result with no Data, as production answered on 2026-12-11) as empty', () => {
-    const fields = [{ Name: 'Hour' }, { Name: 'OutputTokens' }]
-    expect([...hourlyOutputTokens({ Result: { Fields: fields } })]).toEqual([])
-    expect([...hourlyOutputTokens({ Result: { Fields: fields, Data: null, DataCount: 0 } })]).toEqual([])
-    expect([...hourlyOutputTokens({ Result: { Fields: [], Data: [] } }, ['doubao-seedream-5-5-261028'])]).toEqual([])
+    const fields = [{ Name: 'Hour' }, { Name: 'ImageCount' }]
+    expect([...hourlyImages({ Result: { Fields: fields } })]).toEqual([])
+    expect([...hourlyImages({ Result: { Fields: fields, Data: null, DataCount: 0 } })]).toEqual([])
+    expect([...hourlyImages({ Result: { Fields: [], Data: [] } }, ['doubao-seedream-5-5-261028'])]).toEqual([])
   })
 
   it('counts only our models, named with or without their version', () => {
-    const Fields = [{ Name: 'Hour' }, { Name: 'ModelName' }, { Name: 'ModelVersion' }, { Name: 'OutputTokens' }]
-    const Data = [['20', 'doubao-seedream-5-5', '261028', 4096], ['20', 'doubao-seedream-5-5-261028', '', 4096], ['21', 'doubao-seed-2-0', '260215', 999], ['21', 'doubao-seedream-5-5', '250101', 7]]
-    expect([...hourlyOutputTokens({ Result: { Fields, Data } }, ['doubao-seedream-5-5-261028'])]).toEqual([[20, 8192]])
-    expect([...hourlyOutputTokens({ Result: { Fields, Data } }, ['doubao-seedream-5-5'])]).toEqual([[20, 4096], [21, 7]])
-    expect([...hourlyOutputTokens({ Result: { Fields, Data } })]).toEqual([[20, 8192], [21, 1006]])
-    expect(() => hourlyOutputTokens({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'OutputTokens' }], Data: [['20', 1]] } }, ['m'])).toThrow('without ModelName')
+    const Fields = [{ Name: 'Hour' }, { Name: 'ModelName' }, { Name: 'ModelVersion' }, { Name: 'ImageCount' }]
+    const Data = [['20', 'doubao-seedream-5-5', '261028', 1], ['20', 'doubao-seedream-5-5-261028', '', 1], ['21', 'doubao-seed-2-0', '260215', 999], ['21', 'doubao-seedream-5-5', '250101', 7]]
+    expect([...hourlyImages({ Result: { Fields, Data } }, ['doubao-seedream-5-5-261028'])]).toEqual([[20, 2]])
+    expect([...hourlyImages({ Result: { Fields, Data } }, ['doubao-seedream-5-5'])]).toEqual([[20, 1], [21, 7]])
+    expect([...hourlyImages({ Result: { Fields, Data } })]).toEqual([[20, 2], [21, 1006]])
+    expect(() => hourlyImages({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ImageCount' }], Data: [['20', 1]] } }, ['m'])).toThrow('without ModelName')
   })
 })
 
@@ -75,9 +78,9 @@ describe('asking GetInferenceUsage', () => {
   it('filters on the key and pay-as-you-go only, and asks for the model columns unfiltered', async () => {
     const fetch = vi.fn(async (_url: string, init: { body: string }) => {
       void init
-      return new Response(JSON.stringify({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ModelName' }, { Name: 'OutputTokens' }] } }))
+      return new Response(JSON.stringify({ Result: { Fields: [{ Name: 'Hour' }, { Name: 'ModelName' }, { Name: 'ImageCount' }] } }))
     })
-    const hours = await arkHourlyOutputTokens(
+    const hours = await arkHourlyImages(
       { credentials: { accessKeyId: 'AK', secretAccessKey: 'SK' }, apikeyId: 'key-1', models: ['doubao-seedream-5-5-261028'], day: '2026-12-10' },
       { fetch: fetch as never, now: NOW })
     expect([...hours]).toEqual([])
@@ -93,66 +96,79 @@ describe('asking GetInferenceUsage', () => {
 
 describe('comparing the day', () => {
   it('nets an image counted on each side of an hour boundary: no alert, no hint', () => {
-    const ark = new Map([[20, 2 * T], [21, 3 * T]])
-    const ours = { tokens: new Map([[20, 3 * T], [21, 2 * T]]), images: 5 }
-    expect(compareDay('2026-12-09', ark, ours, T).over).toBe(false)
-    expect(hintHours(ark, ours.tokens, T)).toEqual([])
+    const ark = new Map([[20, 2], [21, 3]])
+    const ours = new Map([[20, 3], [21, 2]])
+    expect(compareDay('2026-12-09', ark, ours).over).toBe(false)
+    expect(hintHours(ark, ours)).toEqual([])
   })
 
   it('tolerates one image across midnight, alerts on a real shortfall with the hours as hints', () => {
-    const midnight = compareDay('2026-12-09', new Map([[0, T], [9, 40 * T]]), { tokens: new Map([[9, 40 * T]]), images: 40 }, T)
+    const midnight = compareDay('2026-12-09', new Map([[0, 1], [9, 40]]), new Map([[9, 40]]))
     expect(midnight.over).toBe(false)
-    const lost = compareDay('2026-12-09', new Map([[9, 40 * T], [20, 7 * T]]), { tokens: new Map([[9, 40 * T], [20, 4 * T]]), images: 44 }, T)
+    const lost = compareDay('2026-12-09', new Map([[9, 40], [20, 7]]), new Map([[9, 40], [20, 4]]))
     expect(lost).toEqual({ over: true, mismatched: false, result: { day: '2026-12-09', ark: 47, ours: 44, extra: 3, hours: [{ hour: 20, ark: 7, ours: 4 }] } })
   })
 })
 
 describe('runArkReconcile', () => {
+  it('counts billed images even when output tokens are zero, preserving the one-image tolerance', async () => {
+    const Fields = ['ModelName', 'ModelVersion', 'Hour', 'OutputTokens', 'ImageCount', 'ReqCnt', 'InputImageCount'].map(Name => ({ Name }))
+    const Data = [['model', 'v1', '17', '0', '5', '6', '10']]
+    const alert = vi.fn(async () => {})
+    const summary = await runArkReconcile({
+      db: db({ generation_jobs: [row('2026-12-09T09:10:00Z', 4)] }).client,
+      arkUsage: async () => hourlyImages({ Result: { Fields, Data, DataCount: 1 } }, ['model-v1']),
+      alert, now: NOW,
+    })
+    expect(summary).toMatchObject({ ark: 5, ours: 4, extra: 1, hours: [] })
+    expect(alert).not.toHaveBeenCalled()
+  })
+
   it('counts users’ jobs and admin test runs, paged by created_at then id, and alerts once', async () => {
     const alert = vi.fn(async () => {})
     const tables = db({
       generation_jobs: [row('2026-12-09T12:10:00Z'), row('2026-12-09T12:40:00Z', 2)],
       admin_test_runs: [row('2026-12-09T12:50:00Z', 1, '1k')],
     })
-    const summary = await runArkReconcile({ db: tables.client, arkUsage: async () => new Map([[20, 6 * T + 1024]]), imageTokens, alert, now: NOW })
+    const summary = await runArkReconcile({ db: tables.client, arkUsage: async () => new Map([[20, 7]]), alert, now: NOW })
     expect(tables.from.mock.calls.map(([table]) => table)).toEqual(['generation_jobs', 'admin_test_runs'])
     expect(tables.orders).toEqual(['created_at', 'id', 'created_at', 'id'])
-    expect(summary).toMatchObject({ day: '2026-12-09', ark: 7.7, ours: 4, extra: 3.7 })
+    expect(summary).toMatchObject({ day: '2026-12-09', ark: 7, ours: 4, extra: 3 })
     expect(alert).toHaveBeenCalledTimes(1)
     expect(alert).toHaveBeenCalledWith(expect.objectContaining({ kind: 'ark_reconcile', day: '2026-12-09', hours: [expect.objectContaining({ hour: 20 })] }))
   })
 
   it('is a no-op without credentials and stays quiet when the day matches', async () => {
     const alert = vi.fn(async () => {})
-    expect(await runArkReconcile({ db: db({}).client, arkUsage: null, imageTokens, alert, now: NOW })).toEqual({ skipped: 'not_configured' })
-    await runArkReconcile({ db: db({ generation_jobs: [row('2026-12-09T12:10:00Z')] }).client, arkUsage: async () => new Map([[20, T]]), imageTokens, alert, now: NOW })
+    expect(await runArkReconcile({ db: db({}).client, arkUsage: null, alert, now: NOW })).toEqual({ skipped: 'not_configured' })
+    await runArkReconcile({ db: db({ generation_jobs: [row('2026-12-09T12:10:00Z')] }).client, arkUsage: async () => new Map([[20, 1]]), alert, now: NOW })
     expect(alert).not.toHaveBeenCalled()
   })
 
   it('alerts once when Ark cannot be read (a broken key must not fail silently), and still fails the run', async () => {
     const alert = vi.fn(async () => {})
-    await expect(runArkReconcile({ db: db({}).client, arkUsage: async () => { throw new Error('GetInferenceUsage HTTP 401') }, imageTokens, alert, now: NOW })).rejects.toThrow('401')
+    await expect(runArkReconcile({ db: db({}).client, arkUsage: async () => { throw new Error('GetInferenceUsage HTTP 401') }, alert, now: NOW })).rejects.toThrow('401')
     expect(alert).toHaveBeenCalledWith({ kind: 'ark_reconcile', day: '2026-12-09', error: 'GetInferenceUsage HTTP 401' })
   })
 
   it('Ark far below us means the filters matched nothing: a mismatch alert, not "all good"', async () => {
     const alert = vi.fn(async () => {})
     const rows = [row('2026-12-09T12:10:00Z'), row('2026-12-09T12:20:00Z'), row('2026-12-09T12:30:00Z')]
-    await runArkReconcile({ db: db({ generation_jobs: rows }).client, arkUsage: async () => new Map(), imageTokens, alert, now: NOW })
+    await runArkReconcile({ db: db({ generation_jobs: rows }).client, arkUsage: async () => new Map(), alert, now: NOW })
     expect(alert).toHaveBeenCalledWith({ kind: 'ark_reconcile', day: '2026-12-09', mismatch: { ark: 0, ours: 3 } })
     alert.mockClear()
-    await runArkReconcile({ db: db({ generation_jobs: rows }).client, arkUsage: async () => new Map([[20, T]]), imageTokens, alert, now: NOW })
+    await runArkReconcile({ db: db({ generation_jobs: rows }).client, arkUsage: async () => new Map([[20, 1]]), alert, now: NOW })
     expect(alert).toHaveBeenCalledWith(expect.objectContaining({ mismatch: { ark: 1, ours: 3 } }))
     alert.mockClear()
     // Two of ours and nothing at Ark: too few to call it a mismatch.
-    await runArkReconcile({ db: db({ generation_jobs: rows.slice(0, 2) }).client, arkUsage: async () => new Map(), imageTokens, alert, now: NOW })
+    await runArkReconcile({ db: db({ generation_jobs: rows.slice(0, 2) }).client, arkUsage: async () => new Map(), alert, now: NOW })
     expect(alert).not.toHaveBeenCalled()
   })
 
   it('alerts once when our own read fails too', async () => {
     const alert = vi.fn(async () => {})
     const broken = { from: () => { throw new Error('database unavailable') } } as never
-    await expect(runArkReconcile({ db: broken, arkUsage: async () => new Map(), imageTokens, alert, now: NOW })).rejects.toThrow('database')
+    await expect(runArkReconcile({ db: broken, arkUsage: async () => new Map(), alert, now: NOW })).rejects.toThrow('database')
     expect(alert).toHaveBeenCalledWith({ kind: 'ark_reconcile', day: '2026-12-09', error: 'database unavailable' })
   })
 })
