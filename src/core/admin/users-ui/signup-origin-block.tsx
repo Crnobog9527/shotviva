@@ -7,7 +7,7 @@ import { USERS_COPY } from './copy'
 
 // 「注册来源」 on the user detail's 其他 tab (Owner 2026-12-14): the channel the browser first came
 // from (signup-source.ts keys, labelled as on the growth page), the referring site and landing
-// page, the campaign tags, and the place the sign-up IP is in.
+// page, the campaign tags, and the place the sign-up IP is in (no IP leaves for a lookup site).
 
 const COPY = USERS_COPY.extras.origin
 const SOURCES = GROWTH_COPY.sources
@@ -67,7 +67,7 @@ function TouchFacts({ touch }: { touch: SignupTouch }) {
   )
 }
 
-export function SignupOriginBlock({ origin, signupIp }: { origin: SignupOrigin | 'failed'; signupIp: string | null }) {
+export function SignupOriginBlock({ origin }: { origin: SignupOrigin | 'failed' }) {
   return (
     <section className="grid content-start gap-2 rounded-lg border border-border p-4 text-sm">
       <h2 className="font-semibold">{COPY.title}</h2>
@@ -78,11 +78,6 @@ export function SignupOriginBlock({ origin, signupIp }: { origin: SignupOrigin |
           {origin.touch ? <TouchFacts touch={origin.touch} /> : <Fact label={COPY.channel}><span className="text-muted-foreground">{COPY.touchNone}</span></Fact>}
           <Fact label={COPY.place}>
             {origin.geo ? placeText(origin.geo) : <span className="text-muted-foreground">{COPY.placeNone}</span>}
-            {signupIp ? (
-              <a className="ml-2 text-xs underline underline-offset-2" href={`https://ipinfo.io/${encodeURIComponent(signupIp)}`} target="_blank" rel="noopener noreferrer">
-                {COPY.lookup}
-              </a>
-            ) : null}
             <span className="block text-xs text-muted-foreground">{COPY.placeHelp}</span>
           </Fact>
         </dl>

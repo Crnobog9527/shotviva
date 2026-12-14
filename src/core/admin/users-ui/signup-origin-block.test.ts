@@ -26,15 +26,12 @@ describe('注册来源', () => {
   it('shows the facts, and says so when nothing was recorded', () => {
     const html = renderToStaticMarkup(createElement(SignupOriginBlock, {
       origin: { geo: { country: 'US', region: 'CA', city: 'San Jose' }, touch: touch({ key: 'ai:chatgpt', referrerHost: 'chatgpt.com', landingPath: '/zh/pricing?utm_source=chatgpt.com', utm: { source: 'chatgpt.com', medium: null, campaign: null, term: null, content: null } }) },
-      signupIp: '203.0.113.7',
     }))
     expect(html).toContain('AI 助手 · ChatGPT')
     expect(html).toContain('/zh/pricing?utm_source=chatgpt.com')
     expect(html).toContain('San Jose')
-    expect(html).toContain('https://ipinfo.io/203.0.113.7')
-    const none = renderToStaticMarkup(createElement(SignupOriginBlock, { origin: { geo: null, touch: null }, signupIp: null }))
+    const none = renderToStaticMarkup(createElement(SignupOriginBlock, { origin: { geo: null, touch: null } }))
     expect(none).toContain('2026-11-16 前注册')
-    expect(none).not.toContain('ipinfo')
-    expect(renderToStaticMarkup(createElement(SignupOriginBlock, { origin: 'failed', signupIp: null }))).toContain('没读出来')
+    expect(renderToStaticMarkup(createElement(SignupOriginBlock, { origin: 'failed' }))).toContain('没读出来')
   })
 })

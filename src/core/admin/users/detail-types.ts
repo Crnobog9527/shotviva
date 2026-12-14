@@ -47,6 +47,7 @@ export type SignupTouch = {
   // The footer-badge directory (footer_badges) the referrer belongs to, if any.
   backlink: { name: string; host: string } | null
   utm: { source: string | null; medium: string | null; campaign: string | null; term: string | null; content: string | null }
+  // A real promoter's ?ref= slug; null for other ?ref= values.
   affiliateSlug: string | null
   shareTemplateId: string | null
   graylum: boolean

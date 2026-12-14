@@ -179,7 +179,6 @@ export const USERS_COPY = {
       place: 'IP 归属地',
       placeNone: '没有记录（2026-12-14 前注册的账号没记）',
       placeHelp: '由 Vercel 按注册 IP 估算，到城市一级；用 VPN、iCloud 私密转发或 Cloudflare WARP 时显示的是转发节点的位置。',
-      lookup: '在 ipinfo 查运营商 ↗',
       referrer: '来源网站',
       backlink: (name: string) => `外链站「${name}」`,
       landing: '落地页',

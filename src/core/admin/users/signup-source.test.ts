@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { matchBacklink, sourceKeyOf, type TouchFacts } from './signup-source'
 
-const touch = (over: Partial<TouchFacts>): TouchFacts => ({ landingPath: '/', referrerHost: null, utmSource: null, utmMedium: null, affiliateSlug: null, ...over })
+const touch = (over: Partial<TouchFacts>): TouchFacts => ({ landingPath: '/', referrerHost: null, utmSource: null, utmMedium: null, promoter: false, ...over })
 
 describe('sourceKeyOf', () => {
   it('names search engines, AI assistants and social sites by referrer', () => {
@@ -19,7 +19,10 @@ describe('sourceKeyOf', () => {
     expect(sourceKeyOf(touch({ utmSource: 'newsletter-x' }))).toBe('other')
     expect(sourceKeyOf(touch({ landingPath: '/?gclid=abc', referrerHost: 'google.com' }))).toBe('ads:google')
     expect(sourceKeyOf(touch({ utmSource: 'facebook', utmMedium: 'cpc' }))).toBe('ads:meta')
-    expect(sourceKeyOf(touch({ affiliateSlug: 'anna', referrerHost: 'google.com' }))).toBe('affiliate')
+    expect(sourceKeyOf(touch({ promoter: true, landingPath: '/?ref=anna', referrerHost: 'google.com' }))).toBe('affiliate')
+    // A ?ref= that is not a promoter's slug is a tag, as on the growth page.
+    expect(sourceKeyOf(touch({ landingPath: '/?ref=producthunt' }))).toBe('social:producthunt')
+    expect(sourceKeyOf(touch({ landingPath: '/?ref=toolify' }))).toBe('other')
     expect(sourceKeyOf(touch({ landingPath: '/?ref=chatgpt.com' }))).toBe('ai:chatgpt')
   })
 

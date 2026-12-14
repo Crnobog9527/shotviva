@@ -62,7 +62,7 @@ export function UserDetailView({ data, actions, support, onLedgerPage, onCodesPa
           {COPY.refusalCount(extras.identityRefusals.total, extras.identityRefusals.last24h)}
         </p>
         <div className="grid gap-3 md:grid-cols-2">
-          <SignupOriginBlock origin={extras.signupOrigin} signupIp={extras.signupIp} />
+          <SignupOriginBlock origin={extras.signupOrigin} />
           <SameIpBlock signupIp={extras.signupIp} accounts={extras.sameIp} />
           <GraylumBlock link={extras.graylum} />
           <RequestsBlock requests={extras.requests} />

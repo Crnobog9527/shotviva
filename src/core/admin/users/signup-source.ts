@@ -10,7 +10,9 @@ export type TouchFacts = {
   referrerHost: string | null
   utmSource: string | null
   utmMedium: string | null
-  affiliateSlug: string | null
+  // The landing's ?ref= is a real promoter's slug (affiliates.slug). Any other ?ref= value is a
+  // tag like producthunt or toolify, read as the growth page reads it.
+  promoter: boolean
 }
 
 const regex = (literal: string) => new RegExp(literal.slice(1, -1))
@@ -52,7 +54,7 @@ function referrerKey(host: string, ref: string): string {
 }
 
 export function sourceKeyOf(touch: TouchFacts): string {
-  if (touch.affiliateSlug) return 'affiliate'
+  if (touch.promoter) return 'affiliate'
   const query = queryOf(touch.landingPath)
   const utm = (touch.utmSource ?? '').toLowerCase()
   const ref = (query.get('ref') ?? '').toLowerCase()
