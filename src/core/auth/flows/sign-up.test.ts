@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ signUp: vi.fn(), resend: vi.fn(), resetPasswordForEmail: vi.fn(), updateUser: vi.fn(), getUser: vi.fn(), rpc: vi.fn() }))
-const request = vi.hoisted(() => ({ host: 'localhost:3000', env: {} as Record<string, unknown>, ref: undefined as string | undefined, code: undefined as string | undefined }))
+const request = vi.hoisted(() => ({ host: 'localhost:3000', env: {} as Record<string, unknown>, ref: undefined as string | undefined, code: undefined as string | undefined, touch: undefined as string | undefined }))
+const recordTouch = vi.hoisted(() => vi.fn())
 
 vi.mock('server-only', () => ({}))
 vi.mock('../../i18n/server', () => ({
@@ -13,12 +14,14 @@ vi.mock('next/headers', () => ({
   cookies: async () => new Map([
     ...(request.ref ? [['sv_ref', { value: request.ref }] as const] : []),
     ...(request.code ? [['sv_code', { value: request.code }] as const] : []),
+    ...(request.touch ? [['sv_ft', { value: request.touch }] as const] : []),
   ]),
 }))
 vi.mock('../../env', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../env')>()
   return { ...actual, serverEnv: () => ({ ...actual.serverEnv(), ...request.env }) }
 })
+vi.mock('../../attribution/sign-in', () => ({ FIRST_TOUCH_COOKIE: 'sv_ft', recordFirstTouchAtSignIn: recordTouch }))
 vi.mock('../supabase-server', () => ({ createSessionSupabase: async () => ({ auth: mocks }) }))
 // orgs lookups for the staff link (core/auth/staff-signup): an active org.
 const orgChain = { select: () => orgChain, eq: () => orgChain, maybeSingle: async () => ({ data: { id: '11111111-2222-4333-8444-555555555555' }, error: null }) }
@@ -40,6 +43,7 @@ beforeEach(() => {
   request.env = {}
   request.ref = undefined
   request.code = undefined
+  request.touch = undefined
   mocks.rpc.mockResolvedValue({ data: 'ok', error: null })
 })
 
@@ -102,6 +106,20 @@ describe('signUpWithPassword', () => {
     mocks.signUp.mockResolvedValueOnce({ data: { user: null }, error: { code: 'weak_password' } })
     expect(await signUpWithPassword(form({ email: 'mei@example.com', password: 'hunter2x' }))).toEqual({ status: 'error', code: 'AUTH_WEAK_PASSWORD' })
     expect(await signUpWithPassword(form({ email: 'mei@example.com', password: 'short' }))).toEqual({ status: 'error', code: 'INVALID_INPUT' })
+  })
+})
+
+describe('signUpWithPassword first touch', () => {
+  it('copies the browser first touch onto a new account at sign-up, never onto a registered one', async () => {
+    request.touch = 'sealed.tag'
+    mocks.signUp.mockResolvedValueOnce({ data: { user: { id: 'u-new', identities: [{}] } }, error: null })
+    await signUpWithPassword(form({ email: 'mei@example.com', password: 'hunter2x' }))
+    expect(recordTouch).toHaveBeenCalledOnce()
+    expect(recordTouch.mock.calls[0]!.slice(1, 3)).toEqual(['u-new', 'sealed.tag'])
+    recordTouch.mockClear()
+    mocks.signUp.mockResolvedValueOnce({ data: { user: { id: 'u-old', identities: [] } }, error: null })
+    await signUpWithPassword(form({ email: 'mei@example.com', password: 'hunter2x' }))
+    expect(recordTouch).not.toHaveBeenCalled()
   })
 })
 
