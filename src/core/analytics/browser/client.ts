@@ -1,6 +1,5 @@
 'use client'
 
-import { localeOfPath } from '../../i18n/paths'
 import { logger } from '../../logger'
 import { publicEnv } from '../../public-env'
 import { cookiesAllowed, persistenceFor } from '../consent/decision'
@@ -10,7 +9,7 @@ import type { BrowserEventName, EventProps } from '../events'
 import { sentryOptions } from '../sentry-options'
 import { clearPosthogStorage, syncPosthog } from './consent-sync'
 import { posthogConfig } from './posthog-config'
-import { clearPvuvStorage, isPvuvExcluded, loadPvuv, pvuvEvent, pvuvIdentify, pvuvLoaded } from './pvuv'
+import { a7sEvent, clearA7sStorage, consumeSignupMark } from './a7s'
 import { afterLoad, loadedSdks, loadSdks, withSdks } from './sdk'
 
 let started = false
@@ -23,14 +22,11 @@ export function initBrowserAnalytics(): void {
   started = true
   const sentry = sentryOptions()
   const key = publicEnv.NEXT_PUBLIC_POSTHOG_KEY
-  const pvuvSite = publicEnv.NEXT_PUBLIC_PVUV_SITE
-  if (!sentry.enabled && !key && !pvuvSite) return
+  // A7s: the tag is in every page's <head> (core/analytics/a7s/head.tsx); its filter keeps out
+  // visitors whose cookies are not allowed, watchA7sConsent removes what it stored for them.
+  watchA7sConsent()
   afterLoad(() => {
-    // PVUV.ai: its own script tag, only where cookies are allowed (watchPvuvConsent for the rest).
-    if (pvuvSite && cookiesAllowed(readConsent())) {
-      loadPvuv(pvuvSite)
-      void loadNavTiming()
-    }
+    consumeSignup()
     void loadSdks({
       sentry: sentry.enabled
         ? async () => {
@@ -51,32 +47,32 @@ export function initBrowserAnalytics(): void {
     })
   })
   if (key) watchConsent()
-  if (pvuvSite) watchPvuvConsent(pvuvSite)
 }
 
-// The same answer rule as PostHog's persistence (ARCHITECTURE §16.1): "Accept" (or an open region)
-// lets the script in, even on a page opened before the answer. "Necessary only" removes what it
-// left and, if the script is running, reloads the page without it.
-function watchPvuvConsent(site: string): void {
-  // A visitor who answered "Necessary only" (or an EU visitor not yet asked) keeps nothing of PVUV's,
-  // also what a script wrote while the page was closing.
-  if (!cookiesAllowed(readConsent())) clearPvuvStorageSafely()
+// The same answer rule as PostHog's persistence (ARCHITECTURE §16.1). The script is in the HTML,
+// so it runs for everyone; for a visitor whose cookies are not allowed ("Necessary only", or an EU
+// visitor not yet asked) its filter sends nothing and its stored visitor id is removed here.
+function watchA7sConsent(): void {
+  if (!cookiesAllowed(readConsent())) clearA7sStorageSafely()
   onConsentChange((consent) => {
-    if (cookiesAllowed(consent)) {
-      if (document.readyState === 'complete') loadPvuv(site)
-      return
-    }
-    const running = pvuvLoaded()
-    clearPvuvStorageSafely()
-    // A script that is already running cannot be unloaded and would write its cookies again on
-    // the next navigation: reload, and the page comes back without it (consent rule: not allowed).
-    if (running) window.location.reload()
+    if (!cookiesAllowed(consent)) clearA7sStorageSafely()
   })
 }
 
-function clearPvuvStorageSafely(): void {
+// The sign-up mark is read on a full page load, when the signed-in layout mounts (identify) and
+// after any in-app navigation: a phone or form sign-in can finish through a Server Action
+// redirect without reloading the page (consumeSignupMark is a no-op once the mark is gone).
+function consumeSignup(): void {
   try {
-    clearPvuvStorage(document, [window.localStorage, window.sessionStorage])
+    consumeSignupMark(cookiesAllowed(readConsent()))
+  } catch {
+    // Analytics never breaks the page.
+  }
+}
+
+function clearA7sStorageSafely(): void {
+  try {
+    clearA7sStorage([window.localStorage, window.sessionStorage])
   } catch {
     // Storage blocked: there is nothing of ours in it either.
   }
@@ -106,23 +102,15 @@ function clearStorage(): void {
 }
 
 const posthogOn = () => started && Boolean(publicEnv.NEXT_PUBLIC_POSTHOG_KEY)
-// PVUV gets events and the sign-in id only where its script may run (cookies allowed, the same rule
-// as loading it); otherwise they are dropped, as PostHog's memory mode keeps nothing either.
-const pvuvOn = () => started && Boolean(publicEnv.NEXT_PUBLIC_PVUV_SITE) && cookiesAllowed(readConsent())
-const enabled = () => posthogOn() || pvuvOn()
+// A7s gets the plan's events only where cookies are allowed (the head filter says the same).
+const a7sOn = () => started && cookiesAllowed(readConsent())
+const enabled = () => posthogOn() || a7sOn()
 
 // The dictionary's zod schemas (about 30 KB gzip with zod) load with the first event, not with
 // the page: every marketing page used to carry them in its first-load JavaScript (mobile
 // Lighthouse, 2026-11-11). One shared import, so events keep the order they were tracked in.
 let events: Promise<typeof import('../events')> | null = null
 const loadEvents = () => (events ??= import('../events'))
-let navTiming: Promise<typeof import('./nav-timing')> | null = null
-let navTimingReady = false
-const loadNavTiming = () =>
-  (navTiming ??= import('./nav-timing').then((module) => {
-    navTimingReady = true
-    return module
-  }))
 
 // Browser events of the §16.2 dictionary only; money and credit events are server-side.
 // Checked before anything is sent; sent once PostHog is in (sdk.ts queues the first seconds).
@@ -135,8 +123,9 @@ export function track<E extends BrowserEventName>(event: E, props: EventProps<E>
       return
     }
     withSdks(({ posthog }) => posthog?.capture(event, checked.props))
-    // Not on the pages the script must not measure (/admin, the signed-in app, invite links).
-    if (pvuvOn() && !isPvuvExcluded(window.location.pathname)) pvuvEvent(event, { ...checked.props, locale: localeOfPath(window.location.pathname) })
+    // The plan's events only (a7s/config.ts A7S_EVENTS); on a private page the filter keeps the
+    // event and cuts its address to the section.
+    if (a7sOn()) a7sEvent(event, checked.props)
   })
 }
 
@@ -190,9 +179,21 @@ export function trackUploadError(reason: EventProps<'upload_error'>['reason']): 
   track('upload_error', { reason })
 }
 
+// Server events of the dictionary that A7s takes from the browser only (it accepts custom events
+// from the page, not from our server): sent here once the server has said yes. `generate` only for
+// a photo this tab saw succeed; `checkout_start` once the checkout address is back, right before
+// leaving for it (never awaited: checkout does not wait for analytics).
+export function trackGenerated(job: { templateId: string; resolution: string; batchSize: number }): void {
+  if (a7sOn()) a7sEvent('generate', { status: 'succeeded', template_id: job.templateId, resolution: job.resolution, batch_size: job.batchSize })
+}
+
+export function trackCheckoutStarted(props: { product_id: string; method: string }): void {
+  if (a7sOn()) a7sEvent('checkout_start', props)
+}
+
 // The Supabase user id, nothing else: no email or name as person properties (§16.1).
 export function identify(userId: string): void {
-  if (pvuvOn()) pvuvIdentify(userId)
+  if (started) consumeSignup()
   if (!posthogOn()) return
   withSdks(({ posthog }) => {
     if (posthog && posthog.get_distinct_id() !== userId) posthog.identify(userId)
@@ -201,7 +202,6 @@ export function identify(userId: string): void {
 
 // Call on sign-out before the redirect, so the next visitor on this tab is anonymous.
 export function resetIdentity(): void {
-  if (started && pvuvLoaded()) clearPvuvStorageSafely()
   if (posthogOn()) withSdks(({ posthog }) => posthog?.reset())
 }
 
@@ -209,15 +209,8 @@ export function resetIdentity(): void {
 // (tracing is off, sentry-options.ts), so navigations are not queued.
 // PostHog's replay is held off before /admin and /checkout are shown and let go after them.
 export function onRouterTransitionStart(href: string, navigationType: string): void {
-  // The move's duration for PVUV (nav-timing.ts); measured only when it can be sent. The start and
-  // the page it leaves are read now; the module itself is fetched after the page's load (above),
-  // so it is not in any page's first-load JavaScript.
-  if (pvuvOn()) {
-    const at = performance.now()
-    const address = window.location.pathname
-    const late = !navTimingReady
-    void loadNavTiming().then((m) => m.timeMove(href, navigationType, at, address, late, (timing) => track('nav_timing', timing)))
-  }
+  // After the move has landed (a Server Action redirect sets the mark with its response).
+  if (started) window.setTimeout(consumeSignup, 1500)
   const sdks = loadedSdks()
   sdks?.sentry?.captureRouterTransitionStart(href, navigationType)
   if (sdks?.posthog) syncPosthog(sdks.posthog, readConsent(), href)

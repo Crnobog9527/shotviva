@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import { getMessages } from 'next-intl/server'
 import { locale as rootLocale } from 'next/root-params'
 
+import { A7sHead } from '@/core/analytics/a7s/head'
 import { ConsentSlot } from '@/core/analytics/browser'
 import { SignupCodeResult } from '@/core/auth/signup-result'
 import { UpdateSlot } from '@/core/app-update'
@@ -57,6 +58,10 @@ export default async function RootLayout({ children }: LayoutProps<'/[locale]'>)
   const foodOffer = foodSwitchedOff(food)
   return (
     <html lang={htmlLang(lang)} className="h-full antialiased">
+      <head>
+        {/* A7s analytics, once for every page (core/analytics/a7s/head.tsx). */}
+        <A7sHead />
+      </head>
       <body className="flex min-h-full flex-col">
         {/* Geist and Instrument Serif faces on one host, with its preconnect (core/ui/geist-fonts.tsx). */}
         <GeistFonts />

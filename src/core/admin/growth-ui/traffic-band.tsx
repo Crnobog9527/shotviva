@@ -5,7 +5,7 @@ import { MetricLabel } from '../analytics-ui/parts'
 import { n, pct } from '../analytics-ui/format'
 import { RANGES, type Range } from '../analytics/range'
 import { logger } from '@/core/logger'
-import { overviewEnd, readGrowth, readOverviewPvuv, readPeople, readSources } from '../growth/load'
+import { overviewEnd, readGrowth, readOverviewA7s, readPeople, readSources } from '../growth/load'
 import type { GrowthPeriod } from '../growth/stats'
 import { funnelIsEmpty, trafficFunnel, type TrafficStep } from '../growth/traffic-funnel'
 import { GROWTH_COPY } from './copy'
@@ -49,12 +49,12 @@ type Loaded = { steps: TrafficStep[]; why: string | null; db: Parameters<typeof 
 
 async function readTraffic(range: Range): Promise<Loaded | null> {
   const end = overviewEnd()
-  const pvuv = readOverviewPvuv(range)
+  const a7s = readOverviewA7s(range)
   const db = await readGrowth(range, end)
   if (db.status !== 'ok') return null
-  const [people, pvuvOverview] = await Promise.all([readPeople(range, end, db.data), pvuv?.overview ?? null])
-  const visitors = visitorsOf(people, pvuvOverview)
-  const why = visitors ? null : visitorsMissingText(people, pvuvOverview)
+  const [people, a7sTop] = await Promise.all([readPeople(range, end, db.data), a7s])
+  const visitors = visitorsOf(people, a7sTop)
+  const why = visitors ? null : visitorsMissingText(people, a7sTop)
   return { steps: trafficFunnel(db.data.periods.current, visitors?.current ?? null), why, db: db.data, end }
 }
 

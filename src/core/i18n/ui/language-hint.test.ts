@@ -8,7 +8,6 @@ import LanguageHintBubble from './language-hint-bubble'
 
 const consent = vi.hoisted(() => ({ mode: 'hidden' }))
 vi.mock('../../analytics/consent-ui/use-consent', () => ({ useConsent: () => consent }))
-vi.mock('../../public-env', () => ({ publicEnv: { NEXT_PUBLIC_PVUV_SITE: 'site' } }))
 vi.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }))
 vi.mock('../navigation', () => ({ usePathname: () => '/' }))
 

@@ -76,7 +76,7 @@ describe('中国银行卡 (cn_card)', () => {
       [first.id, 'cn_card'],
       [renewal.id, 'cn_card'],
     ])
-    expect(h.trackBuy).toHaveBeenLastCalledWith(userId, expect.objectContaining({ form: 'subscription', method: 'cn_card' }), 'en', expect.any(String))
+    expect(h.trackBuy).toHaveBeenLastCalledWith(userId, expect.objectContaining({ form: 'subscription', method: 'cn_card' }), 'en', expect.any(String), { renewal: true })
   })
 
   it('the Managed Payments card still records card', async () => {

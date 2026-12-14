@@ -1,4 +1,4 @@
-import type { CollectionStats, Counted, PvuvCollections, TopCollection } from '../analytics/collections'
+import type { A7sCollections, CollectionStats, Counted, TopCollection } from '../analytics/collections'
 import { readCollections } from '../analytics/collections-load'
 import type { Range } from '../analytics/range'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table'
@@ -12,14 +12,14 @@ const num = (value: number | null) => (value === null ? '—' : n(value))
 type Line = { key: keyof typeof COPY.metrics; people: number | null; events: number | null; indent?: boolean }
 
 function linesOf(data: CollectionStats): Line[] {
-  const pvuv = data.pvuv.status === 'ok' ? data.pvuv : null
+  const a7s = data.a7s.status === 'ok' ? data.a7s : null
   const counted = (value: Counted | undefined) => ({ people: value?.visitors ?? null, events: value?.events ?? null })
   return [
     { key: 'links', people: data.creators, events: data.links },
     { key: 'revoked', people: null, events: data.revoked, indent: true },
-    { key: 'opens', ...counted(pvuv?.opens) },
-    { key: 'signupStarts', ...counted(pvuv?.signupStarts) },
-    { key: 'signups', people: pvuv ? pvuv.signups : null, events: null },
+    { key: 'opens', ...counted(a7s?.opens) },
+    { key: 'signupStarts', ...counted(a7s?.signupStarts) },
+    { key: 'signups', people: a7s ? a7s.signups : null, events: null },
   ]
 }
 
@@ -74,33 +74,33 @@ function TopTable({ rows }: { rows: readonly TopCollection[] }) {
   )
 }
 
-// Why the PVUV half is empty or partial, if it is.
-function PvuvNote({ pvuv }: { pvuv: PvuvCollections }) {
-  const text = pvuv.status === 'unconfigured' ? COPY.pvuvUnconfigured : pvuv.status === 'failed' ? COPY.pvuvFailed : pvuv.ready ? null : COPY.pvuvPending
+// Why the A7s half is empty, if it is.
+function A7sNote({ a7s }: { a7s: A7sCollections }) {
+  const text = a7s.status === 'unconfigured' ? COPY.a7sUnconfigured : a7s.status === 'failed' ? COPY.a7sFailed : null
   return text ? <p role="status" className="text-sm text-muted-foreground">{text}</p> : null
 }
 
 export function CollectionsView({ data }: { data: CollectionStats }) {
   return (
     <div className="grid gap-4">
-      <PvuvNote pvuv={data.pvuv} />
+      <A7sNote a7s={data.a7s} />
       <CollectionsTable data={data} />
-      {data.pvuv.status === 'ok' ? (
+      {data.a7s.status === 'ok' ? (
         <div className="grid gap-2">
           <h3 className="text-sm font-semibold">{COPY.topTitle}</h3>
           <p className="text-sm text-muted-foreground">{COPY.topHelp}</p>
-          <TopTable rows={data.pvuv.top} />
+          <TopTable rows={data.a7s.top} />
         </div>
       ) : null}
     </div>
   )
 }
 
-// Shown on 「明细」 whether PostHog is on or off: its numbers come from the database and PVUV.
+// Shown on 「明细」 whether PostHog is on or off: its numbers come from the database and A7s.
 export async function CollectionsBlock({ range }: { range: Range }) {
   const block = await readCollections(range)
   return (
-    <BlockFrame title={COPY.title} desc={COPY.desc} links={[{ href: COPY.pvuvHref, label: COPY.openPvuv }]}>
+    <BlockFrame title={COPY.title} desc={COPY.desc} links={[{ href: COPY.a7sHref, label: COPY.openA7s }]}>
       {block.status === 'ok' ? <CollectionsView data={block.data} /> : <Unavailable />}
     </BlockFrame>
   )

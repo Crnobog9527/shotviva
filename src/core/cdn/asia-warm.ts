@@ -40,7 +40,7 @@ export type { WarmResult, WarmTarget } from './warm-request'
 // opened from a link, never by a click inside the site): see share-warm.ts.
 
 // The pages scripts/html-budget.json tracks (the warm-production.yml list), plus the public
-// pages mainland visitors land on that it does not cover (PVUV entry pages, 30 days to
+// pages mainland visitors land on that it does not cover (analytics entry pages, 30 days to
 // 2026-11-29). Template pages (/t/…) had no mainland entries, so they wait until they do.
 export const ASIA_WARM_PATHS = [
   '/zh',

@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef } from 'react'
 
 import { useConsent } from '../../analytics/consent-ui/use-consent'
-import { publicEnv } from '../../public-env'
 import { rememberLocale } from '../locale-cookie'
 import { keepQuery } from './keep-query'
 import './language-hint-bubble.css'
@@ -43,7 +42,7 @@ function useStepAside() {
 // True while the cookie bar is wanted, from before its code loads: it has the toast's place.
 function useConsentAsking(): boolean {
   const { mode } = useConsent()
-  return Boolean(publicEnv.NEXT_PUBLIC_POSTHOG_KEY || publicEnv.NEXT_PUBLIC_PVUV_SITE) && mode !== 'hidden'
+  return mode !== 'hidden'
 }
 
 // The bubble under the globe (DESIGN §6.9 item 4); on a phone page with the row of pages right
