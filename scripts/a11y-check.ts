@@ -25,7 +25,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 
-import { scanUser, SCENARIOS, openWithKeyboard, type ScanKit, type ScanUser } from './a11y-app'
+import { ADMIN_SCENARIOS, makeAdmin, scanUser, SCENARIOS, openWithKeyboard, type ScanKit, type ScanUser } from './a11y-app'
 import { localStack } from './a11y-local'
 
 const PAGES = [
@@ -94,6 +94,25 @@ async function axeFindings(page: Page, label: string, width: number): Promise<Fi
   return findings
 }
 
+// Phone widths only: nothing may be wider than the screen, neither the page nor an open dialog
+// (a dialog clips what overflows, so the page alone never shows it). Scroll areas (tab strips,
+// tables) scroll on purpose and are not counted.
+async function overflowFindings(page: Page, label: string, width: number): Promise<Finding[]> {
+  if (width >= 768) return []
+  const wide = await page.evaluate(() => {
+    const out: string[] = []
+    const root = document.documentElement
+    if (root.scrollWidth > root.clientWidth + 1) out.push(`page ${root.scrollWidth}px > ${root.clientWidth}px`)
+    for (const layer of document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')) {
+      if (!layer.offsetParent && getComputedStyle(layer).position !== 'fixed') continue
+      if (/(auto|scroll)/.test(getComputedStyle(layer).overflowX)) continue
+      if (layer.scrollWidth > layer.clientWidth + 1) out.push(`dialog "${layer.querySelector('h2')?.textContent?.slice(0, 30) ?? '?'}" ${layer.scrollWidth}px > ${layer.clientWidth}px`)
+    }
+    return out
+  })
+  return wide.map((target) => ({ page: label, width, rule: 'overflow-x', target, help: 'Nothing may be wider than a phone screen (WCAG 1.4.10 reflow)' }))
+}
+
 async function newContext(browser: Browser, origin: string, viewport: (typeof WIDTHS)[number]): Promise<BrowserContext> {
   const { width, height, isMobile, hasTouch } = viewport
   const context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch, reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'en-US', timezoneId: 'America/New_York' })
@@ -122,7 +141,7 @@ async function scanPublic(browser: Browser, origin: string, viewport: (typeof WI
   for (const path of PAGES) {
     const landed = await open(path)
     if (landed !== path) throw new Error(`${path} redirected to ${landed}`)
-    findings.push(...(await axeFindings(page, path, viewport.width)))
+    findings.push(...(await axeFindings(page, path, viewport.width)), ...(await overflowFindings(page, path, viewport.width)))
   }
   await context.close()
   return findings
@@ -144,7 +163,7 @@ async function signIn(browser: Browser, origin: string, viewport: (typeof WIDTHS
   return page
 }
 
-async function scanSignedIn(page: Page, origin: string, width: number): Promise<Finding[]> {
+async function scanSignedIn(page: Page, origin: string, width: number, scenarios = SCENARIOS): Promise<Finding[]> {
   const findings: Finding[] = []
   const go = await visitor(page, origin)
   const kit: ScanKit = {
@@ -155,7 +174,7 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
     },
     async scan(label) {
       await settle(page)
-      findings.push(...(await axeFindings(page, label, width)))
+      findings.push(...(await axeFindings(page, label, width)), ...(await overflowFindings(page, label, width)))
     },
     async dialog(label, opener, inside) {
       await opener.waitFor()
@@ -183,7 +202,7 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
         })
         findings.push({ page: label, width, rule: 'focus-into', target: `${await page.evaluate(describe)} (dialogs: ${where})`, help: 'Opening a dialog must move focus into it (WCAG 2.4.3)' })
       }
-      findings.push(...(await axeFindings(page, label, width)))
+      findings.push(...(await axeFindings(page, label, width)), ...(await overflowFindings(page, label, width)))
       if (inside) await inside(page.locator('[role="dialog"]:visible').last())
       const handle = await opener.elementHandle()
       // Escape closes the top layer; a step inside may have left one above it (the paywall over
@@ -218,7 +237,7 @@ async function scanSignedIn(page: Page, origin: string, width: number): Promise<
       if (!back) findings.push({ page: label, width, rule: 'focus-return', target: await page.evaluate(describe), help: 'Closing the dialog must return focus to the control that opened it (WCAG 2.4.3)' })
     },
   }
-  for (const scenario of SCENARIOS) {
+  for (const scenario of scenarios) {
     try {
       await scenario.run(kit)
     } catch (error) {
@@ -235,21 +254,33 @@ async function main() {
   const started = Date.now()
   const stack = signedIn ? localStack(origin) : null
   const user = stack ? await scanUser(stack) : null
+  // A second account, an admin with a long address, for the admin dialogs (ADMIN_SCENARIOS).
+  const adminUser = stack ? await scanUser(stack, 'a11y-admin-with-a-long-address-for-reflow') : null
+  if (stack && adminUser) await makeAdmin(stack.dbUrl, adminUser.id)
   const browser = await chromium.launch({ channel: process.env.A11Y_BROWSER_CHANNEL || undefined, executablePath: process.env.A11Y_BROWSER_PATH || undefined })
   try {
     // One context per width, side by side.
     const signedIn: Page[] = []
     for (const viewport of user ? WIDTHS : []) signedIn.push(await signIn(browser, origin, viewport, user!))
-    const findings = (await Promise.all(user ? signedIn.map((page, at) => scanSignedIn(page, origin, WIDTHS[at]!.width)) : WIDTHS.map((viewport) => scanPublic(browser, origin, viewport)))).flat()
+    const admins: Page[] = []
+    for (const viewport of adminUser ? WIDTHS : []) admins.push(await signIn(browser, origin, viewport, adminUser!))
+    const runs = user
+      ? [
+          ...signedIn.map((page, at) => scanSignedIn(page, origin, WIDTHS[at]!.width)),
+          ...admins.map((page, at) => scanSignedIn(page, origin, WIDTHS[at]!.width, ADMIN_SCENARIOS(adminUser!.id))),
+        ]
+      : WIDTHS.map((viewport) => scanPublic(browser, origin, viewport))
+    const findings = (await Promise.all(runs)).flat()
     console.log(`scanned: ${[...scanned].join(' | ')}`)
     for (const found of findings) console.error(`${found.page} @${found.width}  ${found.rule}  ${found.target}\n    ${found.help}`)
     const seconds = Math.round((Date.now() - started) / 1000)
-    const scope = user ? `${SCENARIOS.length} signed-in scenarios` : `${PAGES.length} pages`
+    const scope = user ? `${SCENARIOS.length} signed-in and ${ADMIN_SCENARIOS('').length} admin scenarios` : `${PAGES.length} pages`
     console.log(`axe: ${scope} × ${WIDTHS.length} widths in ${seconds}s, ${findings.length} violation(s), ${ALLOWED.length} allowed`)
     if (findings.length > 0) process.exitCode = 1
   } finally {
     await browser.close()
     await user?.remove()
+    await adminUser?.remove()
   }
 }
 

@@ -64,17 +64,20 @@ export async function seedTemplates(dbUrl: string) {
   }
 }
 
-export type ScanUser = { email: string; link(next: string): Promise<string>; remove(): Promise<void> }
+export type ScanUser = { id: string; email: string; link(next: string): Promise<string>; remove(): Promise<void> }
 
 // A confirmed account with no password. Each browser context signs in with its own one-time link;
 // the first sign-in grants the signup credits through the real path.
-export async function scanUser(stack: LocalStack): Promise<ScanUser> {
+// `prefix` names the address: the admin scan uses a long one, as real addresses can be, so a
+// dialog header that cannot wrap it shows up as a phone-width overflow.
+export async function scanUser(stack: LocalStack, prefix = 'a11y'): Promise<ScanUser> {
   const admin = createClient(stack.apiUrl, stack.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: withDbTiers() } })
-  const email = `a11y-${randomUUID().slice(0, 8)}@example.com`
+  const email = `${prefix}-${randomUUID().slice(0, 8)}@example.com`
   const created = await admin.auth.admin.createUser({ email, email_confirm: true })
   if (created.error) throw new Error(`createUser: ${created.error.message}`)
   const id = created.data.user.id
   return {
+    id,
     email,
     async link(next) {
       const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
@@ -84,6 +87,18 @@ export async function scanUser(stack: LocalStack): Promise<ScanUser> {
     async remove() {
       await admin.auth.admin.deleteUser(id).catch(() => undefined)
     },
+  }
+}
+
+// The admin scan's account is an admin (role set directly on the local stack, as nothing in the app
+// grants it).
+export async function makeAdmin(dbUrl: string, userId: string) {
+  const db = new Client({ connectionString: dbUrl })
+  await db.connect()
+  try {
+    await db.query("update public.profiles set role = 'admin' where id = $1", [userId])
+  } finally {
+    await db.end()
   }
 }
 
@@ -209,6 +224,20 @@ export const SCENARIOS: { name: string; run(kit: ScanKit): Promise<void> }[] = [
       await scan('/pricing (signed in)')
       const buy = page.locator('main button').filter({ hasText: /Get |Choose|Buy|Subscribe|Start/ }).first()
       await dialog('/pricing payment method sheet', buy)
+    },
+  },
+]
+
+// The admin's user detail dialog (Owner 2026-12-16, PR 1137 validation found it 409px wide at 375):
+// its header with a long address, and the 其他 tab with 「注册来源」. Opened by its address, as the
+// list's row link would; the phone-width overflow check runs on every scan.
+export const ADMIN_SCENARIOS = (selfId: string): { name: string; run(kit: ScanKit): Promise<void> }[] => [
+  {
+    name: 'admin user detail',
+    async run({ page, visit, scan }) {
+      await visit(`/admin/users?user=${selfId}&utab=other`)
+      await page.locator('[role="dialog"]:visible').filter({ hasText: '注册来源' }).waitFor()
+      await scan('/admin/users user detail, 其他')
     },
   },
 ]
