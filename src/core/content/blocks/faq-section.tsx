@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl'
 
 import { Link } from '../../i18n/ui'
-import type { FaqItem, FaqTable } from '../page-content'
+import { faqLinkGap, type FaqItem, type FaqTable } from '../page-content'
 
 type Props = {
   faq: readonly FaqItem[]
@@ -43,9 +43,6 @@ export function FaqTableView({ table }: { table: FaqTable }) {
   )
 }
 
-// No space between a Chinese full stop and the link that follows it.
-const gapAfter = (text: string) => (/[。！？」）]$/.test(text) ? '' : ' ')
-
 function Answer({ item, enabled }: { item: FaqItem; enabled: (href: string) => boolean }) {
   return (
     <>
@@ -53,7 +50,7 @@ function Answer({ item, enabled }: { item: FaqItem; enabled: (href: string) => b
         {item.answer}
         {item.link && enabled(item.link.href) && (
           <>
-            {gapAfter(item.answer)}
+            {faqLinkGap(item.answer)}
             <Link href={item.link.href}>{item.link.anchor}</Link>
           </>
         )}

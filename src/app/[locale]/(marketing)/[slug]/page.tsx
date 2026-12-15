@@ -88,7 +88,7 @@ export default async function ContentRoute({ params }: PageProps<'/[locale]/[slu
   ]
   const meta = { path: localizePath(path, locale), title: page.title, description: page.description }
   const ldCrumbs = crumbs.map((crumb) => ({ ...crumb, path: localizePath(crumb.path, locale) }))
-  const ld = [breadcrumbListLd(site, ldCrumbs), faqPageLd(page.faq)]
+  const ld = [breadcrumbListLd(site, ldCrumbs), faqPageLd(site, locale, page.faq, isLinkEnabled)]
   if (page.landing.steps) ld.push(howToLd(page.landing.steps))
   // Offers: only the plans and packs this page's copy shows, price and credits (03-S2).
   if (page.module) ld.push(softwareApplicationLd(site, meta, offersShownIn(page, products), free))

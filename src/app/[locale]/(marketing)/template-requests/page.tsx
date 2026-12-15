@@ -34,7 +34,7 @@ export default async function TemplateRequestsPage() {
   ]
   return (
     <>
-      <JsonLdScript data={[breadcrumbListLd(site, crumbs), faqPageLd(text.faq)]} />
+      <JsonLdScript data={[breadcrumbListLd(site, crumbs), faqPageLd(site, locale, text.faq)]} />
       <TemplateRequestsView text={text} shipped={open ? shipped : []} open={open} />
     </>
   )

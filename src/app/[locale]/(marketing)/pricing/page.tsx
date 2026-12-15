@@ -63,7 +63,7 @@ export default async function PricingPage() {
           data={[
             breadcrumbListLd(site, crumbs),
             softwareApplicationLd(site, { path, title: page.title, description: page.description }, products.filter((p) => p.interval !== 'year'), fillCredits(freeImagesIn(locale), credits)),
-            faqPageLd(faq),
+            faqPageLd(site, locale, faq),
           ]}
         />
         <CheckoutCancelToast />

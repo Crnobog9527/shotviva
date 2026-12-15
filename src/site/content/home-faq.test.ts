@@ -7,12 +7,12 @@ import { usdPerHundredCredits } from '@/core/config'
 import { FaqSection, type FaqItem } from '@/core/content'
 import type { Locale } from '@/core/i18n'
 import { TranslatedPathsProvider } from '@/core/i18n/ui'
-import { faqPageLd } from '@/core/seo'
+import { faqPageLd, serializeJsonLd } from '@/core/seo'
 
 import { loadMessages } from '../i18n/messages'
 import { site } from '../site.config'
 import { FALLBACK_CREDITS, fillCredits } from './credits'
-import { homePage } from './home'
+import { contentPagesIn, homePage, homePageIn, isLinkEnabled } from './index'
 import { hundredCreditsFrom, freeImagesLabel, fromCredits, perHundredCredits, planFrom, product, tierList, tierPixels, usd } from './offer'
 import { zhHomePage } from './zh/home'
 import { zhFromCredits, zhTierPixels } from './zh/offer'
@@ -42,7 +42,7 @@ const byLetterIn = (faq: readonly FaqItem[], letter: string, order: string) => f
 const byLetter = (faq: readonly FaqItem[], letter: string) => byLetterIn(faq, letter, EN_ORDER)
 
 async function render(faq: readonly FaqItem[], locale: Locale, variant: 'list' | 'accordion' = 'list') {
-  const section = createElement(FaqSection, { faq, heading: 'FAQ', variant })
+  const section = createElement(FaqSection, { faq, heading: 'FAQ', variant, isLinkEnabled })
   const paths: ComponentProps<typeof TranslatedPathsProvider> = { paths: site.locales.zhPaths, children: section }
   const provider: ComponentProps<typeof NextIntlClientProvider> = {
     locale,
@@ -114,15 +114,37 @@ describe('home FAQ, English (建站规格 G6)', () => {
     expect(html.indexOf('<table>')).toBeGreaterThan(html.indexOf(byLetter(faq, 'D').answer))
     expect(html.indexOf('<table>')).toBeLessThan(html.indexOf(byLetter(faq, 'E').question))
   })
+})
 
-  it('puts the same questions and answers in the FAQPage structured data, without the table', () => {
-    const ld = faqPageLd(faq)
-    const entities = ld.mainEntity as { name: string; acceptedAnswer: { text: string } }[]
-    expect(entities.map((entity) => [entity.name, entity.acceptedAnswer.text])).toEqual(
-      faq.map((item) => [item.question, item.answer]),
-    )
-    expect(JSON.stringify(ld)).not.toContain('Starts from')
-  })
+describe.each(['en', 'zh'] as const)('%s FAQPage matches the rendered accordion', (locale) => {
+  for (const page of [homePageIn(locale), ...contentPagesIn(locale)]) {
+    it(`matches every question, full paragraph and link on ${page.label}`, async () => {
+      const html = await render(page.faq, locale, 'accordion')
+      const questions = [...html.matchAll(/<h3>([\s\S]*?)<\/h3>/g)].map(([, q]) => decode(q!))
+      const answers = [...html.matchAll(/<p>([\s\S]*?)<\/p>/g)].map(([, p]) => p!)
+      const ld = faqPageLd(site, locale, page.faq, isLinkEnabled)
+      expect(ld.mainEntity.map((entry) => entry.name)).toEqual(questions)
+      const visible = (value: string) => decode(value.replace(/<[^>]+>/g, ''))
+      expect(ld.mainEntity).toHaveLength(answers.length)
+      ld.mainEntity.forEach(({ acceptedAnswer: { text } }, i) => {
+        const paragraph = answers[i]!
+        expect(visible(text)).toBe(visible(paragraph))
+        const href = paragraph.match(/<a [^>]*href="([^"]+)"/)?.[1]
+        const link = page.faq[i]?.link
+        expect(Boolean(href)).toBe(Boolean(link && isLinkEnabled(link.href)))
+        expect(text.match(/<a href="([^"]+)"/)?.[1]).toBe(href && `https://${site.brand.domain}${href}`)
+      })
+      expect(serializeJsonLd(ld)).not.toContain('<')
+    })
+  }
+})
+
+it('omits disabled links and escapes content inside linked answers', () => {
+  const faq = [{ question: 'Q', answer: 'A & B.', link: { href: '/terms', anchor: '<read>' } }] as const
+  expect(faqPageLd(site, 'zh', faq, () => false).mainEntity[0]?.acceptedAnswer.text).toBe('A & B.')
+  expect(faqPageLd(site, 'zh', faq).mainEntity[0]?.acceptedAnswer.text).toBe(
+    `A &amp; B. <a href="https://${site.brand.domain}/terms">&lt;read&gt;</a>`,
+  )
 })
 
 describe('home FAQ accordion (T36)', () => {
@@ -196,7 +218,7 @@ describe('home FAQ, Chinese (建站规格 G6, G13)', () => {
   })
 
   it('lists the FAQPage structured data in the page order, the brand question first', () => {
-    const entities = faqPageLd(faq).mainEntity as { name: string }[]
+    const entities = faqPageLd(site, 'zh', faq, isLinkEnabled).mainEntity
     expect(entities.map((entity) => entity.name)).toEqual(faq.map((item) => item.question))
     expect(entities[0]?.name).toBe('Shotviva 是什么？')
   })

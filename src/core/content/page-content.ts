@@ -52,6 +52,9 @@ export type Fact = { label: string; value: string; brief?: boolean }
 // the FAQPage structured data carries only the question and the answer text.
 export type FaqTableRow = readonly [label: string, ...cells: string[]]
 export type FaqTable = { caption: string; headers: FaqTableRow; rows: readonly [FaqTableRow, ...FaqTableRow[]] }
+// No space between a Chinese full stop and the link that follows it.
+export const faqLinkGap = (text: string) => (/[。！？」）]$/.test(text) ? '' : ' ')
+
 export type FaqItem = {
   question: string
   answer: string
