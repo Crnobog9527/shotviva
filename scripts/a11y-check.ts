@@ -170,7 +170,8 @@ async function scanSignedIn(page: Page, origin: string, width: number, scenarios
     page,
     async visit(path) {
       const landed = await go(path)
-      if (landed !== path) throw new Error(`${path} redirected to ${landed} while signed in`)
+      // A query (the admin dialog's ?user=) stays out of the comparison: only the page counts.
+      if (landed !== new URL(path, origin).pathname) throw new Error(`${path} redirected to ${landed} while signed in`)
     },
     async scan(label) {
       await settle(page)
