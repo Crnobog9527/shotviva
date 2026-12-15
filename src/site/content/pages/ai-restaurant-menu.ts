@@ -17,7 +17,7 @@ import {
   usd,
   usdRange,
 } from '../offer'
-import { PLATFORM_SPECS, px } from '../platform-specs'
+import { PLATFORM_SPECS, PLATFORM_SPECS_CHECKED, px } from '../platform-specs'
 
 // /ai-restaurant-menu (建站规格 §4 第一批: "工具页 + 菜单模板 + 尺寸事实", keyword "ai restaurant
 // menu"; a vertical page, so "restaurant" may sit in its Title and H1). Layout from the v3-b
@@ -31,8 +31,9 @@ const { doordash, uberEats, grubhub } = PLATFORM_SPECS
 function menuBills({ planFrom }: OfferFacts): CostBills {
   const plan = planFrom ? usd(planFrom.priceUsd) : 'Monthly plans unavailable'
   return {
-    heading: `What Menu Photos Cost: Food Photographer vs ${brand}`,
-    intro: `${MENU_DISHES} dishes for a menu and a delivery app. The same job, two bills.`,
+    heading: `How Much Do Menu Photos Cost: Food Photographer vs ${brand}?`,
+    // Answer first (SEO request #08); the plan price stays on the bill, not here.
+    intro: `A food photographer charges about ${usdRange(foodShootUsd)} a session to shoot ${MENU_DISHES} dishes for a menu and a delivery app; ${brand} makes each one from your phone photo in about ${photoSeconds} seconds.`,
     photographer: {
       title: "A food photographer's quote",
       total: { amount: usdRange(foodShootUsd), when: 'one shoot, plus edits' },
@@ -96,7 +97,7 @@ const shoot: ShootDemo = {
 // for /ai-food-photography). Two Western cases, each a real phone photo and its result.
 const menuCases: EditCases = {
   heading: 'Menu Photography for Restaurants: From Phone Photo to Menu-Ready Image',
-  intro: `Menu photography usually means booking a shoot. With ${brand} it starts from the phone photo you take on the pass: the dish stays as you plate it, and the template sets the light, the surface and the mood in about ${photoSeconds} seconds.`,
+  intro: `Menu photography for restaurants can start from the phone photo you take on the pass, with no photographer booked. With ${brand} the dish stays as you plate it, and the template sets the light, the surface and the mood in about ${photoSeconds} seconds.`,
   labels: { before: 'Real phone photo', after: 'Real example', reference: 'Real phone photo' },
   items: [
     {
@@ -115,20 +116,38 @@ const menuCases: EditCases = {
 }
 
 // A new photo goes to the apps and the website; the printed menu does not change. Every app reviews
-// new uploads, so the page says to check the rules, never that a photo will pass.
+// new uploads, so the page says to check the rules, never that a photo will pass. Its size table
+// moved into the page's one size table (SEO request #08): the section keeps its H2 and paragraph.
 const reprint = {
   heading: 'Editing a Menu Photo Without Reprinting the Menu',
-  intro: `A better dish photo can replace the old one in your delivery apps and on your website without reprinting the menu. DoorDash food photography, Uber Eats and Grubhub each ask for a different shape and size, and each app reviews new uploads, so check its current rules before you upload. ${brand} exports every size below as a PNG.`,
+  intro: `A better dish photo can replace the old one in your delivery apps and on your website without reprinting the menu. DoorDash food photography, Uber Eats and Grubhub each ask for a different shape and size, and each app reviews new uploads, so check its current rules before you upload. The size each app needs, and the size to pick in ${brand}, are in the size table above.`,
+}
+
+// The page's one size table (SEO request #08): every delivery-app figure appears here once; the
+// fact cards below it explain the rules without repeating the numbers.
+const sizes = {
+  intro: `DoorDash needs landscape ${doordash.ratio} photos of at least ${px(doordash.minW)} × ${px(doordash.minH)} px, Uber Eats ${uberEats.ratio} at ${px(uberEats.minW)} × ${px(uberEats.minH)} px or more, and Grubhub a square of at least ${px(grubhub.minPx)} × ${px(grubhub.minPx)} px. ${brand} exports every size below as a PNG in ${tierList}.`,
   table: {
-    caption: 'Where the photo goes, the size it needs, and the size to pick',
-    headers: ['Where', 'Shape and minimum size', `Size to pick in ${brand}`],
+    caption: `Menu photo sizes by app, from each app's merchant help page, checked ${PLATFORM_SPECS_CHECKED.en}`,
+    headers: ['Where', 'Shape', 'Minimum pixels', `Size to pick in ${brand}`],
     rows: [
-      ['DoorDash', `Landscape ${doordash.ratio}, at least ${px(doordash.minW)} × ${px(doordash.minH)} px`, 'Banner 16:9'],
-      ['Uber Eats', `${uberEats.ratio}, at least ${px(uberEats.minW)} × ${px(uberEats.minH)} px`, 'Rental 3:2'],
-      ['Grubhub', `Square, at least ${px(grubhub.minPx)} × ${px(grubhub.minPx)} px`, 'Listing 1:1'],
-      ['Printed menu and Instagram', '4:5 or square', 'Post 4:5 or Listing 1:1'],
+      ['DoorDash', `Landscape ${doordash.ratio}`, `${px(doordash.minW)} × ${px(doordash.minH)} px`, 'Banner 16:9'],
+      ['Uber Eats', uberEats.ratio, `${px(uberEats.minW)} × ${px(uberEats.minH)} px`, 'Rental 3:2'],
+      ['Grubhub', 'Square', `${px(grubhub.minPx)} × ${px(grubhub.minPx)} px`, 'Listing 1:1'],
+      ['Printed menu and Instagram', '4:5 or square', 'None set', 'Post 4:5 or Listing 1:1'],
     ],
   },
+} as const
+
+// Question, answer, three steps (SEO request #08; HowTo structured data). Template names as live.
+const steps = {
+  heading: 'How Do I Turn a Phone Photo Into a Menu Photo?',
+  answer: `Upload one phone photo of the dish, pick a menu template and download the size your delivery app needs, in about ${photoSeconds} seconds a photo.`,
+  items: [
+    'Shoot the plated dish with your phone, as you serve it.',
+    'Upload it and pick Delivery Menu Photo, Moody Dining or Promo Poster.',
+    'Download Banner 16:9 for DoorDash, Rental 3:2 for Uber Eats or Listing 1:1 for Grubhub.',
+  ],
 } as const
 
 const copy = {
@@ -140,7 +159,7 @@ const copy = {
   description: `AI restaurant menu photos from the dish photo you already took: delivery-app, menu and promo shots with the plate kept as served. ${FreeImagesShort}.`,
   h1: 'AI Restaurant Menu Photos From One Phone Shot',
   subtitle: 'Your real phone photo of a dish you serve, with new light and a new setting. No dish is invented.',
-  answerBlock: `AI restaurant menu photos start from your own photo of a dish you serve: the food stays as served; only the light, the setting and sometimes the plate change. With ${brand} you upload one phone photo, pick Delivery Menu, Dark Dining or Promo Poster, and download it in ${tierList}. New users get ${freeImagesLabel}.`,
+  answerBlock: `AI restaurant menu photos start from your own photo of a dish you serve: the food stays as served; only the light, the setting and sometimes the plate change. With ${brand} you upload one phone photo, pick Delivery Menu Photo, Moody Dining or Promo Poster, and download it in ${tierList}. New users get ${freeImagesLabel}.`,
   hero: {
     before: withFirstFrame(steakPhone),
     after: steakBoard,
@@ -149,12 +168,12 @@ const copy = {
   },
   facts: [
     {
-      label: `DoorDash: Landscape ${doordash.ratio}, ${px(doordash.minW)} × ${px(doordash.minH)} px or More`,
-      value: `DoorDash asks for landscape ${doordash.ratio} photos of at least ${px(doordash.minW)} × ${px(doordash.minH)} px that show the actual item served. Banner 16:9 at ${hd.name} is ${px(hd.px)} × ${px(Math.round((hd.px * 9) / 16))} px.`,
+      label: 'DoorDash Banner Photos',
+      value: `DoorDash asks for landscape photos that show the actual item served. Pick Banner 16:9 at ${hd.name} or larger to clear its minimum size.`,
     },
     {
-      label: 'Uber Eats and Grubhub',
-      value: `Uber Eats recommends ${uberEats.ratio} at ${px(uberEats.minW)} × ${px(uberEats.minH)} px or more, one item per photo; Grubhub uses square photos of at least ${px(grubhub.minPx)} × ${px(grubhub.minPx)} px. Rental 3:2 suits Uber Eats, Listing 1:1 suits Grubhub; all ${sizeCountWord} sizes are PNG.`,
+      label: 'Uber Eats and Grubhub Listings',
+      value: `Uber Eats wants one item per photo in a slightly wide frame; Grubhub uses square photos. Rental 3:2 suits Uber Eats, Listing 1:1 suits Grubhub; all ${sizeCountWord} sizes are PNG.`,
     },
     {
       label: 'The Dish Stays the Dish',
@@ -162,12 +181,14 @@ const copy = {
     },
   ],
   headings: {
-    facts: 'Menu and Delivery-App Photo Sizes',
+    facts: 'What Size Should Menu Photos Be for DoorDash, Uber Eats and Grubhub?',
     faq: 'AI Restaurant Menu Photo FAQ',
     related: `More From ${brand}`,
   },
   landing: {
-    factsNote: 'From the apps\' own merchant help pages (DoorDash, Uber Eats, Grubhub), checked November 2026. Apps change their rules; check before you upload.',
+    factsNote: `From the apps' own merchant help pages (DoorDash, Uber Eats, Grubhub), checked ${PLATFORM_SPECS_CHECKED.en}. Apps change their rules; check before you upload.`,
+    steps,
+    factsTable: sizes,
     shoot,
     edits: menuCases,
     templates: {
@@ -186,7 +207,11 @@ export const makeAiRestaurantMenu = (offers: OfferFacts) => defineContentPage({
   faq: [
     {
       question: 'Can I use AI photos on my delivery-app menu?',
-      answer: `Delivery apps ask for photos that show the dish you actually serve. ${brand} starts from your own phone photo and keeps the food as served, changing the plate or bowl, the light and the setting, so the photo is still of your food. Check your app's current photo rules before you upload.`,
+      // Answer first (SEO request #08) without claiming an app allows AI photos: none of their help
+      // pages mentions AI, so the answer states the rule they do publish.
+      answer: `Delivery apps' photo rules ask for the dish you actually serve and do not mention AI, so an edit of your own photo of that dish fits the rule they publish. ${brand} starts from your own phone photo and keeps the food as served, changing the plate or bowl, the light and the setting, so the photo is still of your food. Check your app's current photo rules before you upload.`,
+      // SEO request #07: a body link to the transparent background page with its keyword.
+      link: { href: '/transparent-background', anchor: 'Need a dish cut out on white for a delivery app? Try the transparent background maker.' },
     },
     {
       question: 'What size should restaurant menu photos be?',
@@ -199,7 +224,7 @@ export const makeAiRestaurantMenu = (offers: OfferFacts) => defineContentPage({
     },
     {
       question: 'Do I need to write prompts?',
-      answer: `${brand} needs no prompts. Pick Delivery Menu, Dark Dining or Promo Poster and the template carries the light and the styling. One optional line, "Anything to change?", takes a note like "keep the chilli oil visible".`,
+      answer: `${brand} needs no prompts: pick Delivery Menu Photo, Moody Dining or Promo Poster and the template carries the light and the styling. One optional line, "Anything to change?", takes a note like "keep the chilli oil visible".`,
       link: { href: '/', anchor: 'See every template in our image to image AI studio.' },
     },
     {

@@ -52,6 +52,9 @@ export type Fact = { label: string; value: string; brief?: boolean }
 // the FAQPage structured data carries only the question and the answer text.
 export type FaqTableRow = readonly [label: string, ...cells: string[]]
 export type FaqTable = { caption: string; headers: FaqTableRow; rows: readonly [FaqTableRow, ...FaqTableRow[]] }
+// No space between a Chinese full stop and the link that follows it.
+export const faqLinkGap = (text: string) => (/[。！？」）]$/.test(text) ? '' : ' ')
+
 export type FaqItem = {
   question: string
   answer: string
@@ -110,13 +113,24 @@ export type PageBasics = {
 // templates cache refreshes. The words are the page's, per dish; the pictures are the template's.
 export type LiveHeroPair = { templateId: string; phone: string; ai: string; caption: string }
 
+// A question H2 answered by its first sentence, then three short numbered steps (SEO request #08,
+// Owner g-shotviva#700: every question's first sentence is its answer, so AI crawlers can lift
+// it whole). The page also publishes it as HowTo structured data with the same words.
+export type AnswerSteps = { heading: string; answer: string; items: readonly [string, string, string] }
+
+// The page's one authoritative size table, under the facts H2 (SEO request #08): `intro` gives
+// every number in its first sentence; the fact cards under the table then carry no pixel figures.
+export type FactsTable = { intro: string; table: FaqTable }
+
 export type LandingParts = {
   // The first screen's pair from a template's live covers; the static `hero` pictures stay as the
   // fallback for when that template is not live.
   liveHero?: LiveHeroPair
   factsNote: string
+  steps?: AnswerSteps
+  factsTable?: FactsTable
   templates?: { heading: string; intro: string; categoryKeys: readonly [string, ...string[]]; defaultId?: string; source?: 'featured' | 'category' }
-  compare?: { heading: string; intro: string; table: FaqTable }
+  compare?: { heading: string; intro: string; table?: FaqTable }
   shoot?: ShootDemo
   edits?: EditCases
 }

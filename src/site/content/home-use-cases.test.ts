@@ -28,7 +28,7 @@ describe('home use cases', () => {
     expect(html).toContain('<a href="/ai-restaurant-menu">AI restaurant menu photos</a>.')
     expect(html).toContain('<a href="/commercial-photography">commercial photography</a>.')
     expect(html).toContain('<a href="/image-to-image-generator">image to image generator</a>.')
-    expect(html).toContain('<a href="/transparent-background">transparent PNG maker</a>.')
+    expect(html).toContain('<a href="/transparent-background">transparent background maker</a>.')
   })
 })
 

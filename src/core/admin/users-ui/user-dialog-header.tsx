@@ -24,7 +24,8 @@ export function UserDialogHeader({ userId, data, actions }: { userId: string; da
   const user = data?.user
   return (
     <header className="flex items-start gap-3 border-b border-border px-4 pt-[max(env(safe-area-inset-top),12px)] pb-3 md:px-6 md:py-4">
-      <div className="grid min-w-0 flex-1 gap-1.5">
+      {/* One shrinkable column: an auto column would grow to the longest unbroken address (PR 1137, 409px at 375). */}
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <DialogPrimitive.Title className="min-w-0 truncate text-lg font-semibold">{user ? accountLabel(user) : USERS_COPY.title}</DialogPrimitive.Title>
           {user ? <TierBadge tier={asTier(data.extras.subscription.tier)} paidUntil={user.paidUntil} className="flex items-center gap-2" /> : null}

@@ -1,8 +1,9 @@
 import { SiteImage as Image } from '@/core/ui/site-image'
 import { useTranslations } from 'next-intl'
 
-import type { Fact, HomePage } from '../page-content'
+import type { Fact, FactsTable, HomePage } from '../page-content'
 import { CardVisual } from './card-visual'
+import { FaqTableView } from './faq-section'
 
 // H2-1: "How ... Works in 3 Steps", one H3 per step (建站规格 §4), each with what the step
 // looks like under its line of text (under the text on phones, across the step's width when the
@@ -112,12 +113,20 @@ export function FreeOfferSection({ offer, brand }: { offer: HomePage['freeOffer'
 
 // A landing page's verifiable facts (建站规格 R10 ②, G4) as three cards, with where the numbers
 // come from under them (design/comps-v3-b/landing.html).
-export function FactCards({ facts, heading, note }: { facts: readonly Fact[]; heading: string; note: string }) {
+// `sizes`: the page's one size table (SEO request #08), its first sentence giving every number,
+// above the cards; the cards then explain the rules without repeating the figures.
+export function FactCards({ facts, heading, note, sizes }: { facts: readonly Fact[]; heading: string; note: string; sizes?: FactsTable }) {
   return (
     <section className="mk-block mk-reveal" aria-labelledby="facts-h">
       <h2 className="mk-h2" id="facts-h">
         {heading}
       </h2>
+      {sizes ? <p className="mk-intro">{sizes.intro}</p> : null}
+      {sizes ? (
+        <div className="mk-faq mk-sizes">
+          <FaqTableView table={sizes.table} />
+        </div>
+      ) : null}
       <div className="mk-free">
         {facts.map((fact) => (
           <article key={fact.label}>

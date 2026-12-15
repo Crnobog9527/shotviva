@@ -80,7 +80,7 @@ export async function HomeContent({ heroOption }: { heroOption?: string }) {
   return (
     <>
       {/* Offers: the plans this page shows (the three monthly cards), never the whole catalog (03-S2). */}
-      <JsonLdScript data={[softwareApplicationLd(site, ldMeta, offersShownIn(page, products), free), organizationLd(site), faqPageLd(page.faq)]} />
+      <JsonLdScript data={[softwareApplicationLd(site, ldMeta, offersShownIn(page, products), free), organizationLd(site), faqPageLd(site, locale, page.faq, isLinkEnabled)]} />
       {/* Reports the visitor's hero experiment group to analytics (ARCHITECTURE §16.5). */}
       <ExperimentBeacon />
       <HomeIdlePrefetch locale={locale} />

@@ -1,5 +1,7 @@
 import { type SiteProduct, type PostalAddress, type SiteConfig } from '../config'
-import type { FaqItem } from '../content/page-content'
+import { faqLinkGap, type AnswerSteps, type FaqItem } from '../content/page-content'
+import type { Locale } from '../i18n/locales'
+import { localizePath, matchesPaths } from '../i18n/paths'
 import { absoluteUrl, siteOrigin } from './site-url'
 
 // Schema.org builders (建站规格 R7). All numbers come from the site config (G3).
@@ -80,15 +82,39 @@ export function organizationLd(site: SiteConfig): JsonLd {
   }
 }
 
-export function faqPageLd(faq: readonly FaqItem[]): JsonLd {
+// Escape the content inside the Answer's HTML separately from the outer JSON-LD script.
+function escapeHtml(text: string) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+export function faqPageLd(site: SiteConfig, locale: Locale, faq: readonly FaqItem[], isLinkEnabled: (href: string) => boolean = () => true) {
+  function answerText({ answer, link }: FaqItem) {
+    if (!link || !isLinkEnabled(link.href)) return answer
+    const path = matchesPaths(link.href, site.locales.zhPaths) ? localizePath(link.href, locale) : link.href
+    const url = escapeHtml(absoluteUrl(site, path))
+    return `${escapeHtml(answer)}${faqLinkGap(answer)}<a href="${url}">${escapeHtml(link.anchor)}</a>`
+  }
+
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     mainEntity: faq.map((item) => ({
       '@type': 'Question',
       name: item.question,
-      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      acceptedAnswer: { '@type': 'Answer', text: answerText(item) },
     })),
+  }
+}
+
+// The page's question-and-steps block (SEO request #08), word for word as shown: the H2 is the
+// name, its first sentence the description, each list item a step.
+export function howToLd(steps: AnswerSteps): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: steps.heading,
+    description: steps.answer,
+    step: steps.items.map((text, i) => ({ '@type': 'HowToStep', position: i + 1, name: text, text })),
   }
 }
 
