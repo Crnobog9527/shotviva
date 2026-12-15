@@ -3,7 +3,7 @@ import { defineContentPage, type CostBills, type EditCases } from '@/core/conten
 
 import { site } from '../../site.config'
 import { caseImage, CATEGORY, sizeCountWord, withFirstFrame } from '../landing-shared'
-import { baselineOffers, giftCredits, packshotUsd, photoSeconds, plansSentence, product, tierPixels, uploadLimits, usd, usdRange, type OfferFacts } from '../offer'
+import { baselineOffers, giftCredits, OUTPUT_TIERS, packshotUsd, photoSeconds, plansSentence, product, tierList, tierPixels, uploadLimits, usd, usdRange, type OfferFacts } from '../offer'
 import { PLATFORM_SPECS, PLATFORM_SPECS_CHECKED, px } from '../platform-specs'
 import { pricingRelated } from '../shared'
 
@@ -21,6 +21,7 @@ const CUT_OUT_TEMPLATE = 'white-background'
 // A catalogue of this many products: the bulk bill below.
 const CATALOG_PRODUCTS = 10
 const { pro, max } = TIER_LIMITS
+const [, hd, top] = OUTPUT_TIERS
 
 const dressPhone = caseImage('white-dress-before', 'Real phone photo: an ivory tiered maxi dress with folk flower embroidery hanging on a bedroom door, a bed and a laundry basket in frame')
 const dressWhite = caseImage('white-dress-after', 'Real example: the same embroidered dress on a pure white background')
@@ -53,7 +54,8 @@ function catalogBills({ products }: OfferFacts): CostBills {
   const price = plan ? usd(plan.priceUsd) : 'Monthly plans unavailable'
   return {
     heading: 'Bulk Background Removal for Product Catalogs',
-    intro: `${CATALOG_PRODUCTS} products on white for a store catalogue. The same job, two bills.`,
+    // Answer first (SEO request #08): the batch sizes, then the bill.
+    intro: `Pro uploads up to ${pro.batchMax} product photos at once and Max up to ${max.batchMax}, and each comes back cut out on transparent or white. Below, ${CATALOG_PRODUCTS} products on white for a store catalogue: the same job, two bills.`,
     photographer: {
       title: 'A studio packshot quote',
       total: { amount: usdRange({ low: packshotUsd.low * CATALOG_PRODUCTS, high: packshotUsd.high * CATALOG_PRODUCTS }), when: 'delivered in days' },
@@ -76,6 +78,32 @@ function catalogBills({ products }: OfferFacts): CostBills {
   }
 }
 
+// The page's one marketplace size table (SEO request #08). The H2 stays the handbook's keyword
+// heading; its first sentence gives every number, and the fact cards below carry none.
+const sizes = {
+  intro: `Amazon needs a pure white main image (RGB 255, 255, 255) of ${px(amazon.minPx)} to ${px(amazon.maxPx)} px on the longest side, over ${px(amazon.zoomPx)} px for zoom; Etsy asks for at least ${px(etsy.minPx)} px wide and tall; and Shopify shows ${px(shopify.squarePx)} × ${px(shopify.squarePx)} px squares best. ${brand} exports ${tierPixels} for a square photo.`,
+  table: {
+    caption: `Marketplace photo sizes, from Amazon, Etsy and Shopify's own help pages, checked ${PLATFORM_SPECS_CHECKED.en}`,
+    headers: ['Platform', 'Background', 'Size rule', `${brand} size`],
+    rows: [
+      ['Amazon', 'Pure white, RGB 255, 255, 255 (main image)', `${px(amazon.minPx)}–${px(amazon.maxPx)} px on the longest side; over ${px(amazon.zoomPx)} px for zoom`, `${tierList}`],
+      ['Etsy', 'Any', `At least ${px(etsy.minPx)} px wide and tall`, `${hd.name} or ${top.name}`],
+      ['Shopify', 'Any', `${px(shopify.squarePx)} × ${px(shopify.squarePx)} px square displays best`, `${hd.name} or ${top.name}`],
+    ],
+  },
+} as const
+
+// Question, answer, three steps (SEO request #08; HowTo structured data).
+const steps = {
+  heading: 'How Do I Remove a Background and Make It Transparent?',
+  answer: `Upload a phone photo, pick Studio Product Shot and download the cut-out as a transparent PNG or on pure white, in about ${photoSeconds} seconds.`,
+  items: [
+    'Take a phone photo with one clear subject.',
+    'Upload it and pick Studio Product Shot.',
+    'Download the transparent PNG, or the pure white JPG for Amazon, Etsy and Shopify.',
+  ],
+} as const
+
 const copy = {
   slug: 'transparent-background',
   keyword: 'transparent png maker',
@@ -94,12 +122,12 @@ const copy = {
   },
   facts: [
     {
-      label: `Amazon: Pure White, ${px(amazon.zoomPx)} px for Zoom`,
-      value: `Amazon wants the main image on pure white (RGB 255, 255, 255) and ${px(amazon.minPx)} to ${px(amazon.maxPx)} px on the longest side; over ${px(amazon.zoomPx)} px lets shoppers zoom. ${brand}'s white-background version is pure white.`,
+      label: 'Amazon: Pure White Main Image',
+      value: `Amazon wants the main image on pure white, and a photo large enough that shoppers can zoom in. ${brand}'s white-background version is pure white, so it can go straight in as the main image.`,
     },
     {
-      label: `Etsy and Shopify: ${px(etsy.minPx)} px and Up`,
-      value: `Etsy asks for photos at least ${px(etsy.minPx)} px wide and tall; Shopify says ${px(shopify.squarePx)} × ${px(shopify.squarePx)} px usually displays best for square images. ${brand} exports ${tierPixels} for a square photo.`,
+      label: 'Etsy and Shopify Listings',
+      value: `Etsy asks for large photos, wide and tall; Shopify displays square product images best. Pick ${brand}'s ${hd.name} or ${top.name} size for both.`,
     },
     {
       label: 'Transparent PNG or Pure White, From One Photo',
@@ -113,6 +141,8 @@ const copy = {
   },
   landing: {
     factsNote: `From the platforms' own help pages (Amazon, Etsy, Shopify), checked ${PLATFORM_SPECS_CHECKED.en}. Platforms change their rules; check before you list.`,
+    steps,
+    factsTable: sizes,
     edits: cutOuts,
     templates: {
       heading: 'White Background for Product Photos',
@@ -146,16 +176,16 @@ export const makeTransparentBackground = (offers: OfferFacts) => defineContentPa
     },
     {
       question: `Is ${brand} a transparent picture maker for any photo?`,
-      answer: `${brand} works best on a photo with one clear subject: a product, a garment, a person or a pet. As a transparent background maker it keeps the subject's shape, colours, label and texture, and soft edges such as hair or fur come through as see-through strands rather than a hard outline. Very busy or low-light photos are the hardest; check each cut-out before you use it.`,
+      answer: `${brand} cuts out most photos, and works best on one with one clear subject: a product, a garment, a person or a pet. As a transparent background maker it keeps the subject's shape, colours, label and texture, and soft edges such as hair or fur come through as see-through strands rather than a hard outline. Very busy or low-light photos are the hardest; check each cut-out before you use it.`,
       link: { href: '/commercial-photography', anchor: 'See more commercial photography examples.' },
     },
     {
       question: 'What is the difference between a PNG transparent maker and a background remover?',
-      answer: `Both cut the subject out. A PNG transparent maker saves the result as a PNG with no background, so it can sit on any colour or layout; a background remover may only give you a white or flattened image. ${brand} gives you both from one generation: the transparent PNG and the same cut-out on pure white as a JPG for marketplace main images.`,
+      answer: `A PNG transparent maker saves the cut-out as a PNG with no background at all, so it can sit on any colour or layout, while a background remover may only give you a white or flattened image. ${brand} gives you both from one generation: the transparent PNG and the same cut-out on pure white as a JPG for marketplace main images.`,
     },
     {
       question: 'Can I use the transparent PNG commercially?',
-      answer: `Photos made with paid ${brand} credits are private, have no watermark and can be used commercially, and Pro and Max plans upload in batches. The ${giftCredits} free credits new users get once make photos that are public, carry a watermark and are for personal, non-commercial use. ${plansSentence(offers)}`,
+      answer: `Transparent PNGs made with paid ${brand} credits can be used commercially: those photos are private and have no watermark, and Pro and Max plans upload in batches. The ${giftCredits} free credits new users get once make photos that are public, carry a watermark and are for personal, non-commercial use. ${plansSentence(offers)}`,
     },
     {
       question: 'What sizes does the PNG come in?',

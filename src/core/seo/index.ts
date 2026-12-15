@@ -15,6 +15,7 @@ export { appShellMetadata, pageMetadata, rootMetadata, type PageMetaInput } from
 export {
   breadcrumbListLd,
   faqPageLd,
+  howToLd,
   organizationLd,
   serializeJsonLd,
   softwareApplicationLd,

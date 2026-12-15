@@ -72,7 +72,8 @@ describe('landing pages', () => {
   })
 
   it('quotes the platforms\' published figures from platform-specs.ts, with a source note', () => {
-    const facts = (page: ContentPage) => page.facts.map((fact) => `${fact.label} ${fact.value}`).join(' ')
+    // The menu pages' figures sit in their one size table (SEO request #08), the others' in the cards.
+    const facts = (page: ContentPage) => [...page.facts.map((fact) => `${fact.label} ${fact.value}`), page.landing.factsTable?.intro ?? '', ...(page.landing.factsTable?.table.rows.flat() ?? [])].join(' ')
     expect(facts(commercialPhotography)).toContain(`${PLATFORM_SPECS.amazon.zoomPx.toLocaleString('en-US')} px`)
     expect(facts(commercialPhotography)).toContain('2,000 px')
     expect(facts(commercialPhotography)).toContain('2,048 × 2,048 px')
