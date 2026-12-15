@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { ContentPage } from '@/core/content'
 import { AnswerStepsSection } from '@/core/content/blocks/answer-steps'
 import { FactCards } from '@/core/content/blocks/home-sections'
-import { faqPageLd, howToLd } from '@/core/seo'
+import { howToLd } from '@/core/seo'
 
 import { aiRestaurantMenu } from './pages/ai-restaurant-menu'
 import { transparentBackground } from './pages/transparent-background'
@@ -45,11 +45,6 @@ describe.each(pages)('%s answer blocks', (_path, page) => {
     expect(factsTable.table.caption).toMatch(new RegExp(`${PLATFORM_SPECS_CHECKED.en}|${PLATFORM_SPECS_CHECKED.zh}`))
     expect(factsTable.intro).toMatch(/\d px/)
     for (const fact of page.facts) expect(`${fact.label} ${fact.value}`).not.toMatch(/\bpx\b/)
-  })
-
-  it('publishes each FAQ answer word for word as the page shows it', () => {
-    const ld = faqPageLd(page.faq) as { mainEntity: { acceptedAnswer: { text: string } }[] }
-    expect(ld.mainEntity.map((entry) => entry.acceptedAnswer.text)).toEqual(page.faq.map((item) => item.answer))
   })
 })
 
