@@ -113,7 +113,7 @@ const copy = {
   description: `AI菜单配图：用你已经拍好的菜品照片，做成菜单、外卖平台和促销图，盘里的菜保持原样。新用户送 ${zhFreeImages}。`,
   h1: 'AI菜单配图：手机拍一张，菜单图就有了',
   subtitle: '用你自己拍的菜品照片，更换器皿、光线和环境，不会生成店里没有的菜。',
-  answerBlock: `AI菜单配图，一键将你手机里随手拍的菜品图变成专业的美食大片，菜品始终是你实际出餐的那一道，无需担心走样或变形。在 ${brand} 上传一张手机照片，选择「外卖菜单」「暗调氛围」或「促销海报」模板，即可下载 ${zhTierList} 的成图。新用户赠送 ${zhFreeImages}。`,
+  answerBlock: `AI菜单配图，一键将你手机里随手拍的菜品图变成专业的美食大片，菜品始终是你实际出餐的那一道，无需担心走样或变形。在 ${brand} 上传一张手机照片，选择「外卖菜单图」「氛围美食图」或「促销海报」模板，即可下载 ${zhTierList} 的成图。新用户赠送 ${zhFreeImages}。`,
   // The static fish is the fallback; the first screen is 剁椒鱼头's live covers (landing.liveHero).
   hero: {
     before: withFirstFrame(fishPhone),
