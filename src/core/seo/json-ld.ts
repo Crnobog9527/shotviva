@@ -1,5 +1,5 @@
 import { type SiteProduct, type PostalAddress, type SiteConfig } from '../config'
-import type { FaqItem } from '../content/page-content'
+import type { AnswerSteps, FaqItem } from '../content/page-content'
 import { absoluteUrl, siteOrigin } from './site-url'
 
 // Schema.org builders (建站规格 R7). All numbers come from the site config (G3).
@@ -89,6 +89,18 @@ export function faqPageLd(faq: readonly FaqItem[]): JsonLd {
       name: item.question,
       acceptedAnswer: { '@type': 'Answer', text: item.answer },
     })),
+  }
+}
+
+// The page's question-and-steps block (SEO request #08), word for word as shown: the H2 is the
+// name, its first sentence the description, each list item a step.
+export function howToLd(steps: AnswerSteps): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: steps.heading,
+    description: steps.answer,
+    step: steps.items.map((text, i) => ({ '@type': 'HowToStep', position: i + 1, name: text, text })),
   }
 }
 

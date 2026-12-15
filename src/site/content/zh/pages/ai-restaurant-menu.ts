@@ -7,7 +7,7 @@ import { defineContentPage, type CostBills, type ShootDemo } from '@/core/conten
 import { site } from '../../../site.config'
 import { caseImage, CATEGORY, SIZE_COUNT, withFirstFrame } from '../../landing-shared'
 import { foodShootUsd, MENU_DISHES, photoSeconds, usd, usdRange } from '../../offer'
-import { PLATFORM_SPECS, px } from '../../platform-specs'
+import { PLATFORM_SPECS, PLATFORM_SPECS_CHECKED, px } from '../../platform-specs'
 import { planLabel, ZH_TIERS, zhFreeImages, zhPlansSentence, zhTierList, zhTierNames } from '../offer'
 
 // /zh/ai-restaurant-menu (T44, ARCHITECTURE §17): noindex (中文口径主词表: 「暂不建」, keyword
@@ -20,8 +20,9 @@ const { doordash, uberEats, grubhub } = PLATFORM_SPECS
 function menuBills({ planFrom }: OfferFacts): CostBills {
   const plan = planFrom ? usd(planFrom.priceUsd) : '暂无月付套餐'
   return {
-    heading: `菜单配图要花多少钱：请美食摄影师和用 ${brand} 对比`,
-    intro: `以 ${MENU_DISHES} 道菜的菜单和外卖平台配图为例，对比请美食摄影师和使用 ${brand} 的实际花费。`,
+    heading: `菜单配图要花多少钱？请美食摄影师和用 ${brand} 对比`,
+    // 第一句直接给答案（SEO 需求单 #08）；套餐价只在账单卡里。
+    intro: `给 ${MENU_DISHES} 道菜拍菜单和外卖平台配图，请美食摄影师一次大约 ${usdRange(foodShootUsd)}；用 ${brand}，每道菜一张手机照，每张 ${photoSeconds} 秒左右做好。`,
     photographer: {
       title: '美食摄影师报价',
       total: { amount: usdRange(foodShootUsd), when: '拍一次，另加修图' },
@@ -77,6 +78,32 @@ const shoot: ShootDemo = {
   ],
 }
 
+// 全页唯一一张尺寸表（SEO 需求单 #08）：外卖平台的数字只在这里出现一次，下面的卡片只讲规则。
+const sizes = {
+  intro: `DoorDash 要横版 ${doordash.ratio}、至少 ${px(doordash.minW)} × ${px(doordash.minH)} px，Uber Eats 要 ${uberEats.ratio}、至少 ${px(uberEats.minW)} × ${px(uberEats.minH)} px，Grubhub 要方图、至少 ${px(grubhub.minPx)} × ${px(grubhub.minPx)} px。${brand} 下表每种尺寸都导出 PNG，分 ${zhTierNames} 三档。`,
+  table: {
+    caption: `各外卖平台的菜单图尺寸，来自各平台商家帮助页面，${PLATFORM_SPECS_CHECKED.zh}核对`,
+    headers: ['用在哪', '比例', '最小像素', `在 ${brand} 里选`],
+    rows: [
+      ['DoorDash', `横版 ${doordash.ratio}`, `${px(doordash.minW)} × ${px(doordash.minH)} px`, '横幅 16:9'],
+      ['Uber Eats', uberEats.ratio, `${px(uberEats.minW)} × ${px(uberEats.minH)} px`, '房源 3:2'],
+      ['Grubhub', '方图', `${px(grubhub.minPx)} × ${px(grubhub.minPx)} px`, '商品主图 1:1'],
+      ['印刷菜单和社交媒体', '4:5 或方图', '无要求', '帖子 4:5 或商品主图 1:1'],
+    ],
+  },
+} as const
+
+// 问题、答案、三步（SEO 需求单 #08，同时输出 HowTo 结构化数据）。模板名按线上中文名。
+const steps = {
+  heading: '手机拍的菜品照怎么变成菜单图？',
+  answer: `上传一张菜品手机照，选一个菜单模板，下载外卖平台要的尺寸，一张约 ${photoSeconds} 秒。`,
+  items: [
+    '用手机拍下出餐时的整盘菜。',
+    '上传后选「外卖菜单图」「氛围美食图」或「促销海报」。',
+    'DoorDash 选横幅 16:9、Uber Eats 选房源 3:2、Grubhub 选商品主图 1:1，下载即可。',
+  ],
+} as const
+
 const copy = {
   slug: 'ai-restaurant-menu',
   keyword: 'ai菜单',
@@ -96,12 +123,12 @@ const copy = {
   },
   facts: [
     {
-      label: `DoorDash：横版 ${doordash.ratio}，至少 ${px(doordash.minW)} × ${px(doordash.minH)} px`,
-      value: `DoorDash 要求横版 ${doordash.ratio}、至少 ${px(doordash.minW)} × ${px(doordash.minH)} px，而且必须是实际出餐的那道菜。16:9 横版选择${hd?.name ?? ''}时为 ${px(hd?.px ?? 0)} × ${px(Math.round(((hd?.px ?? 0) * 9) / 16))} px。`,
+      label: 'DoorDash 横幅图',
+      value: `DoorDash 要横版图，而且必须是实际出餐的那道菜。选横幅 16:9、${hd?.name ?? ''}或更大一档，就能达到它的最小尺寸。`,
     },
     {
-      label: 'Uber Eats 和 Grubhub',
-      value: `Uber Eats 建议 ${uberEats.ratio}、至少 ${px(uberEats.minW)} × ${px(uberEats.minH)} px，一张图只放一道菜；Grubhub 用方图，至少 ${px(grubhub.minPx)} × ${px(grubhub.minPx)} px。3:2 适合 Uber Eats，1:1 适合 Grubhub；${SIZE_COUNT} 种尺寸都导出 PNG。`,
+      label: 'Uber Eats 和 Grubhub 商品图',
+      value: `Uber Eats 要略宽的横图，一张图只放一道菜；Grubhub 用方图。房源 3:2 适合 Uber Eats，商品主图 1:1 适合 Grubhub；${SIZE_COUNT} 种尺寸都导出 PNG。`,
     },
     {
       label: '菜还是那道菜',
@@ -109,7 +136,7 @@ const copy = {
     },
   ],
   headings: {
-    facts: '菜单和外卖平台的图片尺寸',
+    facts: 'DoorDash、Uber Eats、Grubhub 的菜单图要多大？',
     faq: 'AI菜单配图常见问题',
     related: `${brand} 的其他页面`,
   },
@@ -121,7 +148,9 @@ const copy = {
       ai: '真实案例：同一盘剁椒鱼头放在竹编垫上，旁边几个小碟，热气升起，暖色侧光',
       caption: '你的手机照片 → 菜单主图：还是这盘剁椒鱼头，换了布景和光线',
     },
-    factsNote: '以上来自各外卖平台自己的商家帮助页面（DoorDash、Uber Eats、Grubhub），2026 年 11 月核对。平台规则会变，上传前请再确认。',
+    factsNote: `以上来自各外卖平台自己的商家帮助页面（DoorDash、Uber Eats、Grubhub），${PLATFORM_SPECS_CHECKED.zh}核对。平台规则会变，上传前请再确认。`,
+    steps,
+    factsTable: sizes,
     shoot,
     templates: {
       heading: '菜单配图模板：外卖平台、菜单和海报',
@@ -150,12 +179,12 @@ export const makeZhAiRestaurantMenu = (offers: OfferFacts) => defineContentPage(
     },
     {
       question: '要自己写提示词吗？',
-      answer: `${brand} 不用写提示词。选「外卖菜单」「暗调氛围」或「促销海报」，光线和造型由模板决定。只有一行选填的「有什么想改的？」，比如写「辣椒油要看得见」。`,
+      answer: `${brand} 不用写提示词。选「外卖菜单图」「氛围美食图」或「促销海报」，光线和造型由模板决定。只有一行选填的「有什么想改的？」，比如写「辣椒油要看得见」。`,
       link: { href: '/', anchor: '看看 AI改图 的全部模板。' },
     },
     {
       question: '能直接做整张菜单吗？',
-      answer: `${brand} 做的是菜单里的照片，不排菜单版面。专业版一批最多上传 ${TIER_LIMITS.pro.batchMax} 张菜品照，旗舰版一批最多出 ${TIER_LIMITS.max.batchMax} 张、可同时用 ${MAX_BATCH_TEMPLATES} 个模板，40 道菜的菜单用同一个模板在旗舰版分两批就能做完。海报模板可以在生成前填好标题、菜名和价格；生成的是一整张图片，不是可再编辑文字的设计文件，菜单排版仍需用你自己的排版工具完成。`,
+      answer: `${brand} 不能直接排整张菜单，做的是菜单里的照片。专业版一批最多上传 ${TIER_LIMITS.pro.batchMax} 张菜品照，旗舰版一批最多出 ${TIER_LIMITS.max.batchMax} 张、可同时用 ${MAX_BATCH_TEMPLATES} 个模板，40 道菜的菜单用同一个模板在旗舰版分两批就能做完。海报模板可以在生成前填好标题、菜名和价格；生成的是一整张图片，不是可再编辑文字的设计文件，菜单排版仍需用你自己的排版工具完成。`,
     },
   ],
   related: [

@@ -973,6 +973,12 @@
 
 @layer components {
   .mk-facts-note { margin-top: 12px; font-size: 14px; line-height: 1.4; color: var(--muted-foreground); }
+  /* SEO request #08: the question-and-steps block and the size table above the fact cards */
+  .mk-howto { margin-top: 16px; padding-left: 1.5em; list-style: decimal; }
+  .mk-howto li { margin-top: 8px; font-size: 16px; line-height: 1.5; color: var(--bone-dim); }
+  .mk-howto li::marker { font-weight: 600; color: var(--foreground); }
+  .mk-block > .mk-faq.mk-sizes { margin-top: 16px; overflow-x: auto; }
+  .mk-sizes + .mk-free { margin-top: 8px; }
 }
 
 /* Signed in (DESIGN §6.9 item 4): "Open app" is the bar's primary on every width, next to an
