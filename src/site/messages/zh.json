@@ -1395,6 +1395,13 @@
       "wantThisAria": "我也想要，{count} 票",
       "shipped": "已上线",
       "imageAlt": "参考图 {index} / {count}",
+      "detail": {
+        "title": "许愿详情",
+        "photos": "参考图",
+        "prev": "上一张",
+        "next": "下一张",
+        "count": "{n} / {total}"
+      },
       "showMore": "查看更多",
       "loading": "加载中…",
       "loadFailed": "没能加载更多，请重试。",
