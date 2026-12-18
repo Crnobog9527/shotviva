@@ -141,7 +141,7 @@ describe.each(['en', 'zh'] as const)('enterprise block (%s)', (locale) => {
       { kind: 'mainland_agent', details: { account_name: 'Example Agent', currency: 'CNY' } },
       { kind: 'overseas_us', details: { account_name: 'Sample Holdings', bank_name: 'Example Bank', account_number: '0000 0000', empty: '' } },
     ]
-    const shown = render(locale, createElement(PurchasingView, { data: owner({}, { paymentAccounts: groups }) }))
+    const shown = render(locale, createElement(PurchasingView, { data: owner({}, { paymentAccounts: groups }), affiliate: true }))
     expect(shown.errors).toEqual([])
     expect(shown.text).toContain(locale === 'en' ? 'US company business account' : '美国公司对公账户')
     expect(shown.text).toContain(locale === 'en' ? 'Account number / IBAN' : '账号 / IBAN')
@@ -153,7 +153,7 @@ describe.each(['en', 'zh'] as const)('enterprise block (%s)', (locale) => {
     expect(shown.text).toContain(locale === 'en' ? 'Put this number in your payment reference' : '汇款时请在附言中填写企业编号')
     expect(shown.html).toContain('data-slot="org-ref-code"')
     expect(shown.html).not.toContain('org-payment-accounts-pending')
-    const pending = render(locale, createElement(PurchasingView, { data: owner() }))
+    const pending = render(locale, createElement(PurchasingView, { data: owner(), affiliate: true }))
     expect(pending.html).toContain('data-slot="org-payment-accounts-pending"')
   })
 
@@ -278,7 +278,7 @@ describe.each(['en', 'zh'] as const)('purchasing and the staff link (%s)', (loca
 
   it('opens the China region contact instead of a ticket when the site names one (Owner 2026-11-22)', () => {
     const contact = { name: 'Sample Manager', email: 'sales@example.test', wechat: 'sample-wechat' }
-    const { html, text, errors } = render(locale, createElement(PurchasingView, { data: owner(), contact }))
+    const { html, text, errors } = render(locale, createElement(PurchasingView, { data: owner(), contact, affiliate: true }))
     expect(errors).toEqual([])
     expect(text).toMatch(locale === 'en' ? /Contact us to arrange a transfer/ : /联系我们转账/)
     expect(html).not.toContain('/account?help=new')
@@ -287,7 +287,7 @@ describe.each(['en', 'zh'] as const)('purchasing and the staff link (%s)', (loca
   })
 
   it('shows USD packages with the transfer note on the purchasing page', () => {
-    const { text, html, errors } = render(locale, createElement(PurchasingView, { data: owner() }))
+    const { text, html, errors } = render(locale, createElement(PurchasingView, { data: owner(), affiliate: true }))
     expect(errors).toEqual([])
     expect(text).toContain('$1,234')
     expect(text).toContain('98,765')

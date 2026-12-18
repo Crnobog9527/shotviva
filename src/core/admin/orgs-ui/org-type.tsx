@@ -8,13 +8,19 @@ import type { OrgSort } from '../orgs/pools'
 import { ORG_SETUPS, orgListHref, type OrgSetupCounts } from '../orgs/setup-filter'
 import { StatusBadge } from '../ui/status-badge'
 
-// What the org has switched on, one label each; an org with neither says so in grey.
-export function OrgTypeBadges({ setup }: { setup: OrgSetup }) {
+// What the org has switched on, one label each; an org with neither says so in grey. While the
+// site-wide program switch is off (`programOn` false) an org's affiliate switch does nothing, so its
+// label turns grey and says why (Owner 2026-12-18).
+export function OrgTypeBadges({ setup, programOn = true }: { setup: OrgSetup; programOn?: boolean }) {
   if (setup === 'off') return <StatusBadge tone="idle">{COPY.typeOff}</StatusBadge>
   return (
     <span className="inline-flex flex-wrap gap-1">
       {setup !== 'affiliate' ? <StatusBadge tone="info">{COPY.typeWorkspace}</StatusBadge> : null}
-      {setup !== 'workspace' ? <StatusBadge tone="info">{COPY.typeAffiliate}</StatusBadge> : null}
+      {setup !== 'workspace'
+        ? programOn
+          ? <StatusBadge tone="info">{COPY.typeAffiliate}</StatusBadge>
+          : <span title={COPY.typeAffiliatePausedHint}><StatusBadge tone="idle">{COPY.typeAffiliatePaused}</StatusBadge></span>
+        : null}
     </span>
   )
 }

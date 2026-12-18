@@ -15,7 +15,7 @@ vi.mock('@/core/analytics/replay', () => ({ REPLAY_BLOCK_CLASS: 'sv-replay-block
 const { OwnerConsoleView, OwnerEntryRow } = await import('@/core/org/ui/owner-console')
 const { PoolPanel } = await import('@/core/org/ui/owner-panels')
 const { PerformancePanel } = await import('@/core/org/ui/performance-panel')
-const { orgSetup } = await import('@/core/org/ui/org-setup')
+const { orgSetup, ownerEntrySetup } = await import('@/core/org/ui/org-setup')
 
 // The ways an org can be set up (Owner 2026-11-28): affiliate only, workspace only, both, neither.
 // Fake data only: no real company, account or price.
@@ -49,6 +49,17 @@ describe('orgSetup', () => {
   })
 })
 
+// Owner 2026-12-18: the owner's row on /account goes away once both are off; the affiliate side
+// counts only while it runs (the site-wide program switch included).
+describe('ownerEntrySetup', () => {
+  it('hides the row only when the workspace and the running affiliate program are both off', () => {
+    expect(ownerEntrySetup('active', true)).toBe('both')
+    expect(ownerEntrySetup('active', false)).toBe('workspace')
+    expect(ownerEntrySetup('suspended', true)).toBe('affiliate')
+    expect(ownerEntrySetup('suspended', false)).toBeNull()
+  })
+})
+
 describe.each(['en', 'zh'] as const)('owner, by setup (%s)', (locale) => {
   const row = (setup: 'both' | 'workspace' | 'affiliate' | 'off') =>
     render(locale, createElement(OwnerEntryRow, { name: 'Acme Studio', pool: '120,000', setup, affiliate: setup === 'affiliate' || setup === 'both' }))
@@ -67,6 +78,12 @@ describe.each(['en', 'zh'] as const)('owner, by setup (%s)', (locale) => {
     for (const org of [owner(), owner({ affiliateEnabled: false })]) {
       expect(render(locale, createElement(OwnerConsoleView, { data: org, actions, report: null, affiliate: org.org.affiliateEnabled })).html).not.toContain('role="status" class="hairline')
     }
+  })
+
+  it('reads the affiliate side from whether it runs, not from the org switch alone', () => {
+    // The org switch is on but the site-wide program is off: nothing runs, so the company is inactive.
+    const { text } = render(locale, createElement(OwnerConsoleView, { data: owner({ status: 'suspended', affiliateEnabled: true }), actions, report: null, affiliate: false }))
+    expect(text).toContain(say(locale, 'This company account is inactive', '企业已停用：'))
   })
 
   it('says the company is inactive when both are off', () => {
