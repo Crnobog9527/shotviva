@@ -24,6 +24,8 @@ export const ORGS_COPY = {
   typeLabel: '按类型筛选',
   typeWorkspace: '工作台',
   typeAffiliate: '联盟',
+  typeAffiliatePaused: '联盟（总开关关着）',
+  typeAffiliatePausedHint: '这家企业开着企业联盟营销，但「联盟营销」总开关关着，现在不生效',
   typeOff: '都未开通',
   typeAll: '全部',
   types: { both: '工作台+联盟', workspace: '只开工作台', affiliate: '只开联盟', off: '都未开通' },

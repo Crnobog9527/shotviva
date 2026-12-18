@@ -20,7 +20,7 @@ async function Purchasing() {
   const [{ view, affiliate }, t] = await Promise.all([readOwnerArea('/account/enterprise/purchasing'), getTranslations('app.org.area')])
   return (
     <EnterpriseFrame orgName={view.org.name} current="purchasing" affiliate={affiliate} intro={t('purchasingIntro')}>
-      <PurchasingView data={view} contact={site.enterprise?.transferContact} />
+      <PurchasingView data={view} contact={site.enterprise?.transferContact} affiliate={affiliate} />
     </EnterpriseFrame>
   )
 }
