@@ -18,8 +18,16 @@ function Row({ label, state, children }: { label: string; state: ReactNode; chil
   )
 }
 
-function AffiliateState({ org, affiliate }: { org: OrgRow; affiliate: OrgAffiliate | null }) {
+function AffiliateState({ org, affiliate, programOn }: { org: OrgRow; affiliate: OrgAffiliate | null; programOn: boolean }) {
   if (!org.affiliateEnabled) return <StatusBadge tone="idle">{COPY.notOn}</StatusBadge>
+  if (!programOn) {
+    return (
+      <>
+        <StatusBadge tone="idle">{COPY.programOff}</StatusBadge>
+        <span className="text-sm text-muted-foreground">{COPY.programOffNote}</span>
+      </>
+    )
+  }
   return (
     <>
       <StatusBadge tone="ok">{COPY.on}</StatusBadge>
@@ -33,9 +41,18 @@ function AffiliateState({ org, affiliate }: { org: OrgRow; affiliate: OrgAffilia
   )
 }
 
+// While the program is off the member page is hidden: point at the switch instead.
+function AffiliateLink({ org, affiliate, programOn }: { org: OrgRow; affiliate: OrgAffiliate | null; programOn: boolean }) {
+  if (!programOn) return org.affiliateEnabled ? <Link className={LINK} href="/admin/affiliates">{COPY.programOpen} →</Link> : null
+  return affiliate ? <Link className={LINK} href={`/admin/affiliates?tab=affiliates&id=${affiliate.userId}`}>{COPY.accountOpen} →</Link> : null
+}
+
 // 设置 › 这家企业开了什么 (Owner 2026-12-03): the workspace, the enterprise affiliate program and the
 // channel partner mark seen from one screen, each with where it is changed today. Read-only.
-export function SetupOverview({ org, affiliate, partner }: { org: OrgRow; affiliate: OrgAffiliate | null; partner: boolean }) {
+// `programOn` is the site-wide program switch (affiliate_settings.enabled): while it is off the
+// org's affiliate switch does nothing and the affiliate admin pages are hidden, so the row says so
+// and links to the switch instead of to the hidden member page (Owner 2026-12-18).
+export function SetupOverview({ org, affiliate, partner, programOn }: { org: OrgRow; affiliate: OrgAffiliate | null; partner: boolean; programOn: boolean }) {
   const promoHref = `/admin/orgs?${new URLSearchParams({ tab: 'promo', q: org.name })}`
   return (
     <Card title={COPY.overviewTitle} hint={COPY.overviewHint}>
@@ -43,11 +60,11 @@ export function SetupOverview({ org, affiliate, partner }: { org: OrgRow; affili
         <Row label={COPY.workspace} state={<StatusBadge tone={org.status === 'active' ? 'ok' : 'idle'}>{org.status === 'active' ? COPY.on : COPY.off}</StatusBadge>}>
           <span className="text-sm text-muted-foreground">{COPY.editBelow}</span>
         </Row>
-        <Row label={COPY.affiliate} state={<AffiliateState org={org} affiliate={affiliate} />}>
-          {affiliate ? <Link className={LINK} href={`/admin/affiliates?tab=affiliates&id=${affiliate.userId}`}>{COPY.accountOpen} →</Link> : null}
+        <Row label={COPY.affiliate} state={<AffiliateState org={org} affiliate={affiliate} programOn={programOn} />}>
+          <AffiliateLink org={org} affiliate={affiliate} programOn={programOn} />
         </Row>
         <Row label={COPY.partner} state={<StatusBadge tone={partner ? 'ok' : 'idle'}>{partner ? COPY.on : COPY.notOn}</StatusBadge>}>
-          {org.affiliateEnabled && affiliate
+          {programOn && org.affiliateEnabled && affiliate
             ? <Link className={LINK} href={promoHref}>{COPY.partnerOpen} →</Link>
             : <span className="text-sm text-muted-foreground">{COPY.partnerNeedsAffiliate}</span>}
         </Row>

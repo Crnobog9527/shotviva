@@ -17,6 +17,9 @@ export const SETTINGS_COPY = {
   partnerOpen: '去月度发放单修改',
   partnerNeedsAffiliate: '要先开企业联盟营销才能设为渠道商',
   accountOpen: '去联盟会员详情改比例、结算',
+  programOff: '已开，但不生效',
+  programOffNote: '「联盟营销」总开关关着，所有企业联盟和个人推广员现在都不生效。只想关这一家企业：在下方「企业设置」取消勾选「开启企业联盟营销」并保存。',
+  programOpen: '去联盟营销开总开关',
   // 停用确认框
   suspendTitle: (org: string) => `停用 ${org} 的工作台（企业用量与积分池）`,
   suspendStatus: '工作台',

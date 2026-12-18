@@ -17,7 +17,7 @@ import { lastMembership, readMemberSince, readSubscriptionSummary } from '@/core
 import { listMonthWorks } from '@/core/jobs'
 import { serverEnv } from '@/core/env'
 import { readOrgView } from '@/core/org/console'
-import { CustomerLinkRow, MemberEntry, MemberLinkCallout, orgSetup, OwnerEntryRow } from '@/core/org/ui'
+import { CustomerLinkRow, MemberEntry, MemberLinkCallout, OwnerEntryRow, ownerEntrySetup } from '@/core/org/ui'
 import { readLinkStatus } from '@/core/partner'
 import { graylumIntroLinks } from '@/core/partner/ui'
 import { formatMoney, hasUnreadReply, listPaymentOptions, paymentChoices, PICKER_LIMIT, ReplyTime } from '@/core/support'
@@ -78,7 +78,7 @@ async function Account() {
     <>
       <AccountView data={data} actions={actions} site={{ brand: site.brand.name, products: offers, freeCredits: signupGift.granted }}>
         {claimOptions ? <GiftClaimCard credits={claimCredits} options={claimOptions} actions={claimActions} /> : null}
-        <OrgBlock view={org} memberLink={memberLinkFor(org, user.id)} customerLink={org.kind === 'owner' && org.org.affiliateEnabled && affiliate ? <Suspense fallback={null}><OwnerCustomerLink user={user.id} /></Suspense> : null} />
+        <OrgBlock view={org} ownerAffiliate={ownerAffiliateRuns(org, affiliate)} memberLink={memberLinkFor(org, user.id)} customerLink={ownerAffiliateRuns(org, affiliate) ? <Suspense fallback={null}><OwnerCustomerLink user={user.id} /></Suspense> : null} />
         <StoreCard actions={storeActions} />
         {/* 2032: an org staff code earns no personal invite rewards; members promote with the org link above. */}
         {!orgInvites(org) && <InviteCard load={loadMyInvites} />}
@@ -95,6 +95,12 @@ async function Account() {
 // the org's links instead.
 // Staff of an org whose workspace is on buy nothing for themselves (ORG_MEMBER_CHECKOUT); with the
 // workspace off they buy and spend their own credits (2034).
+// Whether the owner's enterprise affiliate program runs now: the org's switch, plus `dashboard`
+// (hasAffiliateDashboard: the affiliate account active and the site-wide program switch on).
+function ownerAffiliateRuns(view: Awaited<ReturnType<typeof readOrgView>>, dashboard: boolean) {
+  return view.kind === 'owner' && view.org.affiliateEnabled && dashboard
+}
+
 function buysThroughOrg(view: Awaited<ReturnType<typeof readOrgView>>) {
   return view.kind === 'member' && view.status === 'active'
 }
@@ -114,16 +120,21 @@ function orgInvites(view: Awaited<ReturnType<typeof readOrgView>>) {
 
 // The enterprise block (ARCHITECTURE §6.5, card E4): the owner gets a row into their console, a
 // member this month's org credits, 企业作品 and (affiliate orgs) their customers, then their
-// promotion link (Owner 2026-11-28); everyone else sees nothing.
-function OrgBlock({ view, customerLink, memberLink }: { view: Awaited<ReturnType<typeof readOrgView>>; customerLink: ReactNode; memberLink: ReactNode }) {
+// promotion link (Owner 2026-11-28); everyone else sees nothing. The owner's row is hidden once
+// the workspace and the enterprise affiliate program are both off (ownerEntrySetup, Owner
+// 2026-12-18); `ownerAffiliate` is the org's switch and hasAffiliateDashboard (its affiliate
+// account active and the site-wide program switch on).
+function OrgBlock({ view, ownerAffiliate, customerLink, memberLink }: { view: Awaited<ReturnType<typeof readOrgView>>; ownerAffiliate: boolean; customerLink: ReactNode; memberLink: ReactNode }) {
   const t = useTranslations('app.org.entry')
   const format = useFormatter()
   if (view.kind === 'owner') {
+    const setup = ownerEntrySetup(view.org.status, ownerAffiliate)
+    if (!setup) return null
     const pool = format.number(view.org.poolCredits)
     return (
       <Group title={t('title')}>
         <RowsPanel>
-          <OwnerEntryRow name={view.org.name} pool={pool} setup={orgSetup(view.org.status, view.org.affiliateEnabled)} affiliate={customerLink !== null} />
+          <OwnerEntryRow name={view.org.name} pool={pool} setup={setup} affiliate={customerLink !== null} />
         </RowsPanel>
         {customerLink}
       </Group>

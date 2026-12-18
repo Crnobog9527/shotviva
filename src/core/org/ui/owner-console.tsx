@@ -21,7 +21,7 @@ import { StaffLinkPanel } from './staff-link-panel'
 export function OwnerConsoleView({ data, actions, report, affiliate }: { data: OwnerConsole; actions: OwnerActions; report: OwnerReport | null; affiliate: boolean }) {
   return (
     <>
-      <SuspendedBanner data={data} />
+      <SuspendedBanner data={data} affiliate={affiliate} />
       <StaffLinkPanel data={data} actions={actions} affiliate={affiliate} />
       <PoolPanel data={data} actions={actions} />
       <PoolMonthPanel month={data.poolMonth} promo={monthShowsPromo(data.org, data.poolMonth)} />
@@ -32,10 +32,10 @@ export function OwnerConsoleView({ data, actions, report, affiliate }: { data: O
 }
 
 // /account/enterprise/purchasing, 「企业集采信息」: package prices and how to pay for them.
-export function PurchasingView({ data, contact }: { data: OwnerConsole; contact?: EnterpriseContact }) {
+export function PurchasingView({ data, contact, affiliate }: { data: OwnerConsole; contact?: EnterpriseContact; affiliate: boolean }) {
   return (
     <>
-      <SuspendedBanner data={data} />
+      <SuspendedBanner data={data} affiliate={affiliate} />
       <PackagesPanel packages={data.packages} contact={contact} />
       <PaymentAccountsPanel groups={data.paymentAccounts} orgName={data.org.name} refCode={data.org.refCode} />
     </>
@@ -44,10 +44,11 @@ export function PurchasingView({ data, contact }: { data: OwnerConsole; contact?
 
 // With the workspace off, the pool and staff tools pause. An org that still runs the affiliate
 // program is not in trouble (Owner 2026-11-28): a plain note that names what still works; only an
-// org with both off reads as inactive.
-function SuspendedBanner({ data }: { data: OwnerConsole }) {
+// org with both off reads as inactive. `affiliate` is whether the enterprise affiliate program runs
+// now: the org's switch and the site-wide program switch (affiliate_settings.enabled) both on.
+function SuspendedBanner({ data, affiliate }: { data: OwnerConsole; affiliate: boolean }) {
   const t = useTranslations('app.org')
-  const setup = orgSetup(data.org.status, data.org.affiliateEnabled)
+  const setup = orgSetup(data.org.status, affiliate)
   if (setup === 'affiliate') return <p role="status" className="hairline rounded-panel bg-card p-4 text-label text-muted-foreground">{t('workspaceOffBanner')}</p>
   if (setup !== 'off') return null
   return <p role="status" className="hairline rounded-panel bg-card p-4 text-label text-destructive">{t('suspendedBanner')}</p>

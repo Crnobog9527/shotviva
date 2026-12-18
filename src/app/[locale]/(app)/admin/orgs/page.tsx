@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { AdminPage } from '@/core/admin'
+import { isAffiliateEnabled } from '@/core/affiliate/feature'
 import { countOrgSetups, filterOrgs, listOrgs, listPackages, listPaymentAccounts, loadPickerUser, ORGS_COPY as COPY, parseOrgSetup, parseOrgSort, sortOrgs, type OrgSort } from '@/core/admin/orgs'
 import { CreateOrgForm, OrgSearch, OrgTable, OrgTypeChips, PackageEditor, PaymentAccounts } from '@/core/admin/orgs-ui'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
@@ -29,14 +30,14 @@ type ListProps = { db: SupabaseClient; owner: string | undefined; q: string; sor
 // and the table of the kind picked (?type=).
 async function OrgList({ db, owner, q, sort, type }: ListProps) {
   // ?owner=<user id>: opened from a user's dossier with that account filled in as the owner.
-  const [initialOwner, found] = await Promise.all([owner ? loadPickerUser(db, owner) : null, listOrgs(db, q)])
+  const [initialOwner, found, programOn] = await Promise.all([owner ? loadPickerUser(db, owner) : null, listOrgs(db, q), isAffiliateEnabled()])
   const setup = parseOrgSetup(type)
   return (
     <>
       <CreateOrgForm key={initialOwner?.id ?? 'new'} create={createOrgAction} search={searchUsersAction} initialOwner={initialOwner} ownerMissing={Boolean(owner) && !initialOwner} />
       <OrgSearch q={q} type={setup} />
       {found.length > 0 ? <OrgTypeChips counts={countOrgSetups(found)} current={setup} q={q} sort={sort} /> : null}
-      <OrgTable orgs={sortOrgs(filterOrgs(found, setup), sort)} searching={q.trim() !== ''} sort={sort} q={q} type={found.length > 0 ? setup : null} />
+      <OrgTable orgs={sortOrgs(filterOrgs(found, setup), sort)} searching={q.trim() !== ''} sort={sort} q={q} type={found.length > 0 ? setup : null} programOn={programOn} />
     </>
   )
 }

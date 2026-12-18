@@ -62,7 +62,7 @@ function PromoPoolCell({ org, now }: { org: OrgListItem; now: Date }) {
   )
 }
 
-type TableProps = { orgs: OrgListItem[]; searching?: boolean; sort?: OrgSort; q?: string; type?: OrgSetup | null; now?: Date }
+type TableProps = { orgs: OrgListItem[]; searching?: boolean; sort?: OrgSort; q?: string; type?: OrgSetup | null; now?: Date; programOn?: boolean }
 
 // Why the table has no rows: a kind with nothing under it, a search with no match, or no org yet.
 function OrgTableEmpty({ searching, q, sort, type }: { searching: boolean; q: string; sort: OrgSort; type: OrgSetup | null }) {
@@ -83,7 +83,7 @@ function OrgTableEmpty({ searching, q, sort, type }: { searching: boolean; q: st
   )
 }
 
-export function OrgTable({ orgs, searching = false, sort = 'created', q = '', type = null, now = new Date() }: TableProps) {
+export function OrgTable({ orgs, searching = false, sort = 'created', q = '', type = null, now = new Date(), programOn = true }: TableProps) {
   if (orgs.length === 0) return <OrgTableEmpty searching={searching} q={q} sort={sort} type={type} />
   return (
     <div className="rounded-lg border border-border bg-card">
@@ -108,7 +108,7 @@ export function OrgTable({ orgs, searching = false, sort = 'created', q = '', ty
               </TableCell>
               <TableCell className="font-mono whitespace-nowrap select-all">{org.refCode}</TableCell>
               <TableCell className="[overflow-wrap:anywhere]">{org.ownerAccount ?? '—'}</TableCell>
-              <TableCell><OrgTypeBadges setup={setupOf(org)} /></TableCell>
+              <TableCell><OrgTypeBadges setup={setupOf(org)} programOn={programOn} /></TableCell>
               <TableCell className="text-right font-mono tabular-nums">{num(org.poolCredits)}</TableCell>
               <PromoPoolCell org={org} now={now} />
               <TableCell className="text-right font-mono tabular-nums">{org.memberCount}</TableCell>
