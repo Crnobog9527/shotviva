@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+
 import { Button } from '@/core/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/core/ui/dialog'
 
@@ -26,7 +28,37 @@ function Figure({ label, url, missing }: { label: string; url: string | null; mi
   )
 }
 
-// Both images side by side: the input as uploaded and the clean output, as signed links only.
+// The output as the user gets it: a marked work opens on its marked copy, with the clean original one
+// tap away and named as admin-only; a clean work says the user got this very file (Owner 2026-12-18).
+function OutputFigure({ links }: { links: WorkLinks }) {
+  const [showOriginal, setShowOriginal] = useState(false)
+  if (!links.mark) return <Figure label={COPY.outputClean} url={links.output} missing={COPY.noOutput} />
+  if (!links.output) return <Figure label={COPY.outputMarked(links.mark)} url={null} missing={COPY.noOutput} />
+  if (!links.served) {
+    return (
+      <div className="grid gap-2">
+        <p className="text-sm text-muted-foreground">{COPY.servedMissing}</p>
+        <Figure label={COPY.originalTab} url={links.output} missing={COPY.noOutput} />
+      </div>
+    )
+  }
+  const original = showOriginal
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={COPY.outputMarked(links.mark)}>
+        <Button size="sm" variant={original ? 'outline' : 'default'} aria-pressed={!original} onClick={() => setShowOriginal(false)}>
+          {COPY.servedTab}
+        </Button>
+        <Button size="sm" variant={original ? 'default' : 'outline'} aria-pressed={original} onClick={() => setShowOriginal(true)}>
+          {COPY.originalTab}
+        </Button>
+      </div>
+      <Figure label={original ? COPY.originalTab : COPY.outputMarked(links.mark)} url={original ? links.output : links.served} missing={COPY.noOutput} />
+    </div>
+  )
+}
+
+// Both images side by side: the input as uploaded and the output as the user gets it, as signed links only.
 export function WorkDialog({ links, onClose }: { links: WorkLinks; onClose: () => void }) {
   const isEdit = links.userInput.isEdit
   const inputMissing = links.inputExpired ? COPY.inputExpired : COPY.noInput
@@ -48,7 +80,7 @@ export function WorkDialog({ links, onClose }: { links: WorkLinks; onClose: () =
               ) : (
                 <Figure label={COPY.input} url={links.input} missing={inputMissing} />
               )}
-              <Figure label={COPY.output} url={links.output} missing={COPY.noOutput} />
+              <OutputFigure key={links.output ?? "none"} links={links} />
             </div>
             <UserInputSection input={links.userInput} />
           </>
