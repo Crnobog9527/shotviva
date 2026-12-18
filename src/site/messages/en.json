@@ -1395,6 +1395,13 @@
       "wantThisAria": "I want this too, {count, plural, one {# vote} other {# votes}}",
       "shipped": "Shipped",
       "imageAlt": "Reference photo {index} of {count}",
+      "detail": {
+        "title": "Request",
+        "photos": "Reference photos",
+        "prev": "Previous photo",
+        "next": "Next photo",
+        "count": "{n} / {total}"
+      },
       "showMore": "Show more",
       "loading": "Loading…",
       "loadFailed": "Couldn't load more. Try again.",
