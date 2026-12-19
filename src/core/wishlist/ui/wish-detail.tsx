@@ -10,6 +10,7 @@ import { Link } from '../../i18n/ui'
 import { ResponsiveSheet } from '../../ui/responsive-sheet'
 import type { VoteResult, WallCard as WallCardData } from '../types'
 import { ChevronIcon } from './icons'
+import { stepPhoto } from './photo-navigation'
 import { VoteButton, VoteCount } from './vote-button'
 
 type Props = { card: WallCardData; start: number | null; onClose(): void; canVote: boolean; now: Date; onVote(result: VoteResult): void }
@@ -67,12 +68,8 @@ function PhotoViewer({ urls, start }: { urls: readonly string[]; start: number }
     if (node) node.scrollLeft = start * node.clientWidth
   }, [start])
   if (count === 0) return null
-  const go = (to: number) => {
-    const node = track.current
-    if (!node || to < 0 || to >= count) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    node.scrollTo({ left: to * node.clientWidth, behavior: reduce ? 'auto' : 'smooth' })
-    setIndex(to)
+  const step = (by: number) => {
+    if (track.current) setIndex(stepPhoto(track.current, index, count, by))
   }
   const settle = () => {
     const node = track.current
@@ -82,7 +79,7 @@ function PhotoViewer({ urls, start }: { urls: readonly string[]; start: number }
     const by = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
     if (!by) return
     event.preventDefault()
-    go(index + by)
+    step(by)
   }
   return (
     <div role="group" aria-roledescription={t('detail.photos')} aria-label={t('detail.photos')} onKeyDown={keys} className="relative">
@@ -93,10 +90,10 @@ function PhotoViewer({ urls, start }: { urls: readonly string[]; start: number }
       </div>
       {count > 1 && (
         <>
-          <StepButton side="left" label={t('detail.prev')} disabled={index === 0} onClick={() => go(index - 1)}>
+          <StepButton side="left" label={t('detail.prev')} disabled={index === 0} onClick={() => step(-1)}>
             <ChevronLeft className="size-5" aria-hidden />
           </StepButton>
-          <StepButton side="right" label={t('detail.next')} disabled={index === count - 1} onClick={() => go(index + 1)}>
+          <StepButton side="right" label={t('detail.next')} disabled={index === count - 1} onClick={() => step(1)}>
             <ChevronRight className="size-5" aria-hidden />
           </StepButton>
           <span className="wl-count" aria-live="polite">
