@@ -76,5 +76,7 @@ export const ROUTE_MESSAGES = {
   connect: [...paywall, 'locale', 'partner', 'footer'],
   newWish: ['app.wishlist', 'app.errors', 'app.workspace'],
   tickets: ['app.support', 'app.errors'],
+  // 需求审核: 标记已做出's template picker is batch create's (search, category chips, sheet).
+  wishReview: ['app.matrix', 'app.create', 'app.sheet', 'app.favorites'],
   templatePreview: [...options, 'app.series', 'app.template', 'app.favorites', 'app.share', 'app.balance', 'app.poster'],
 } as const satisfies Record<string, readonly string[]>

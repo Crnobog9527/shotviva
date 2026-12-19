@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   listAdminRequests: vi.fn(),
+  loadTemplateChoices: vi.fn(),
   site: { features: { wishlist: true } },
 }))
 
@@ -15,7 +16,10 @@ vi.mock('@/core/wishlist', () => ({
   listAdminRequests: () => mocks.listAdminRequests(),
   listTemplateOptions: async () => [],
 }))
-vi.mock('@/core/wishlist/admin-ui', () => ({ RequestsReview: () => null, REQUESTS_COPY: { title: '需求审核' } }))
+vi.mock('@/core/wishlist/admin-ui', () => ({ REQUESTS_COPY: { title: '需求审核' } }))
+vi.mock('@/core/i18n/server', () => ({ currentLocale: async () => 'zh', ClientMessages: () => null }))
+vi.mock('@/modules/image', () => ({ loadTemplateChoices: () => mocks.loadTemplateChoices() }))
+vi.mock('./requests-review-with-picker', () => ({ RequestsReviewWithPicker: () => null }))
 vi.mock('./actions', () => ({ reviewRequestAction: vi.fn() }))
 
 const { default: AdminRequestsPage } = await import('./page')
@@ -27,6 +31,7 @@ describe('admin requests page', () => {
     mocks.site.features.wishlist = true
     mocks.requireAdmin.mockReset().mockResolvedValue({ id: 'admin', email: null })
     mocks.listAdminRequests.mockReset().mockResolvedValue([])
+    mocks.loadTemplateChoices.mockReset().mockResolvedValue({ templates: [], browse: null })
   })
 
   it('404s while the wishlist is switched off, before any admin check or query', async () => {
@@ -40,10 +45,12 @@ describe('admin requests page', () => {
     mocks.requireAdmin.mockImplementation(() => notFound())
     await expect(AdminRequestsPage()).rejects.toMatchObject(is404)
     expect(mocks.listAdminRequests).not.toHaveBeenCalled()
+    expect(mocks.loadTemplateChoices).not.toHaveBeenCalled()
   })
 
   it('loads requests for admins', async () => {
     await AdminRequestsPage()
     expect(mocks.listAdminRequests).toHaveBeenCalledOnce()
+    expect(mocks.loadTemplateChoices).toHaveBeenCalledOnce()
   })
 })
