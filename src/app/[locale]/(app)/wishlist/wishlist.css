@@ -71,8 +71,8 @@
     background: var(--muted);
   }
   .wl-refs::-webkit-scrollbar { display: none; }
-  .wl-refs > button { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
-  .wl-refs > button + button { flex-basis: 88%; }
+  .wl-refs > :is(button, span:not(.wl-count)) { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+  .wl-refs > :is(button, span:not(.wl-count)) + :is(button, span:not(.wl-count)) { flex-basis: 88%; }
   .wl-refs img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
   .wl-count {
     position: absolute;
@@ -91,6 +91,22 @@
     -webkit-backdrop-filter: blur(8px);
     pointer-events: none;
   }
+
+  /* a request opened (wish-detail.tsx): one photo at a time in a snapping track, shown whole on
+     the photo ground; the note unclamped; the vote keeps its words on phones too */
+  .wl-detail-track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    border-radius: 6px;
+    background: var(--photo-ground);
+  }
+  .wl-detail-track::-webkit-scrollbar { display: none; }
+  .wl-detail-track > img { flex: 0 0 100%; min-width: 0; height: min(56dvh, 440px); object-fit: contain; scroll-snap-align: start; scroll-snap-stop: always; }
+  .wl-detail .wl-text { display: block; overflow: visible; -webkit-line-clamp: none; white-space: pre-line; }
+  .wl-detail .wl-vote .wl-w { display: inline; }
 
   /* the note itself: the serif italic is the handwriting on the print (no italics in Chinese) */
   .wl-text {
