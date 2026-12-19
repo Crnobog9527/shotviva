@@ -9,17 +9,18 @@ import { RejectDialog } from './reject-dialog'
 import { RequestsTable } from './requests-table'
 import { RequestsToolbar } from './requests-toolbar'
 import { ShipDialog } from './ship-dialog'
-import type { ReviewActions, TemplateOption } from './types'
+import type { RenderTemplateField, ReviewActions, TemplateOption } from './types'
 import { useReview } from './use-review'
 
 type Props = {
   requests: AdminRequest[]
   templates: readonly TemplateOption[]
   actions: ReviewActions
+  renderTemplateField?: RenderTemplateField
 }
 
 // The request review page (ARCHITECTURE §10 page 2): one tab per status, search, sort by votes.
-export function RequestsReview({ requests, templates, actions }: Props) {
+export function RequestsReview({ requests, templates, actions, renderTemplateField }: Props) {
   const [filter, setFilter] = useState<RequestFilter>({ status: 'pending', sort: 'newest', query: '' })
   const [rejecting, setRejecting] = useState<AdminRequest | null>(null)
   const [shipping, setShipping] = useState<AdminRequest | null>(null)
@@ -59,6 +60,7 @@ export function RequestsReview({ requests, templates, actions }: Props) {
       <ShipDialog
         request={shipping}
         templates={templates}
+        renderTemplateField={renderTemplateField}
         pending={pending}
         onCancel={() => setShipping(null)}
         onConfirm={(request, templateId) => run({ id: request.id, action: 'ship', templateId }, () => setShipping(null))}

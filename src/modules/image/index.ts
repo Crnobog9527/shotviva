@@ -30,6 +30,9 @@ export { TemplateUnavailable } from './workspace/template-unavailable'
 export { MatrixWorkspaceLazy as MatrixWorkspace } from './matrix/matrix-lazy'
 export type { MatrixWorkspaceProps } from './matrix/matrix-workspace'
 export { loadBatchCatalogue } from './matrix/batch-catalogue'
+// One template from batch create's picker, for admin forms (the wishlist's 标记已做出); the
+// field itself is the client entry '@/modules/image/template-choice'.
+export { loadTemplateChoices, type TemplateChoices } from './matrix/template-choices'
 export { GatedFeatures, TEMPLATES_ANCHOR } from './gated/gated-features'
 export { GuideButton } from './gated/guide-button'
 // Make again (T40): server only; reads the work and copies its kept photos back.

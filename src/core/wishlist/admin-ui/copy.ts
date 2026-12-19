@@ -30,7 +30,14 @@ export const COPY = {
       confirm: '确认下架',
     },
   },
-  ship: { title: '标记已做出', template: '关联模板', choose: '选择模板', cancel: '取消', confirm: '确认' },
+  ship: {
+    title: '标记已做出',
+    template: '关联模板',
+    choose: '选择模板',
+    pickerLine: '点一个模板关联到这条需求，用户的卡片会跳到它。可搜索或按分类筛选。',
+    cancel: '取消',
+    confirm: '确认',
+  },
   errors: {
     CONFLICT: '这条需求的状态已经变了，请刷新页面再试。',
     NOT_FOUND: '这条需求或模板已不存在，请刷新页面。',
