@@ -38,7 +38,12 @@ export const SUPPORT_COPY = {
     button: '查看',
     title: '查看作品',
     body: '链接 5 分钟内有效。这次查看已写入审计日志。',
-    output: '成品（无水印原图）',
+    // Owner 2026-12-18: an admin must not read the clean original as what the user got.
+    outputClean: '成品：付费作品没有水印，用户拿到的就是这张',
+    outputMarked: (mark: 'corner' | 'sample') => (mark === 'sample' ? '成品：企业推广积分作品，用户拿到的是带水印的样片' : '成品：免费积分作品，用户拿到的带水印'),
+    servedTab: '用户拿到的（带水印）',
+    originalTab: '无水印原图（仅后台可见）',
+    servedMissing: '带水印的版本这次没能生成，下面是无水印原图，用户拿到的仍带水印。',
     input: '上传的原图',
     inputExpired: '已过期：这是原图随作品保留之前的老作品，上传的原图 7 天后已自动删除。',
     noInput: '这一单没有上传图片。',

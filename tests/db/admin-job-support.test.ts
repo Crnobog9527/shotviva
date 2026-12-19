@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
 import type { Client } from 'pg'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { compensateJob, listJobs, listStuckJobs, refundStuckJobs, viewWork } from '@/core/admin'
 import { adminAdjustCredits } from '@/core/billing'
 import { confirmJob, reserveJob } from '@/core/jobs'
+import { protectedCopyKeyFor } from '@/core/storage'
 
 import { createMemoryStore } from '../fakes/memory-store'
 import { connectAdmin, createPricedTemplate, createUser, ledgerOf, profileOf } from './helpers'
@@ -178,6 +180,8 @@ describe('view work', () => {
     const links = await viewWork({ db: service, store: memory.store }, jobId)
     expect(links).toEqual({
       output: `memory://get/${outputKey}?expires=300`,
+      mark: null,
+      served: null,
       input: `memory://get/${inputKey}?expires=300`,
       inputExpired: false,
       deleted: false,
@@ -185,6 +189,34 @@ describe('view work', () => {
       userInput: { isEdit: false, entries: [], options: [] },
       sourceWork: null,
     })
+    expect(await auditOf(user)).toEqual([{ action: 'view_work', target_id: jobId }])
+  })
+
+  it('signs a free work\'s marked copy beside its clean original: what its owner gets', async () => {
+    const user = await createUser(db, { freeCredits: 5 })
+    const jobId = await job(user, null, '1k')
+    const outputKey = `outputs/${user}/${jobId}.png`
+    await confirmJob(service, { jobId, outputKey })
+    const memory = createMemoryStore()
+    const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#a0785a' } }).png().toBuffer()
+    memory.upload(outputKey, new Uint8Array(png), 'image/png')
+    const links = await viewWork({ db: service, store: memory.store }, jobId)
+    const marked = protectedCopyKeyFor(user, jobId, 'corner')
+    expect(links).toMatchObject({ output: `memory://get/${outputKey}?expires=300`, mark: 'corner', served: `memory://get/${marked}?expires=300` })
+    expect(memory.objects.get(marked)?.contentType).toBe('image/jpeg')
+    // The stored original stays clean.
+    expect(memory.objects.get(outputKey)?.body).toEqual(new Uint8Array(png))
+  })
+
+  it('still opens a free work when its marked copy cannot be made, with the original only', async () => {
+    const user = await createUser(db, { freeCredits: 5 })
+    const jobId = await job(user, null, '1k')
+    const outputKey = `outputs/${user}/${jobId}.png`
+    await confirmJob(service, { jobId, outputKey })
+    const memory = createMemoryStore()
+    memory.upload(outputKey, new Uint8Array([1, 2, 3]), 'image/png')
+    const links = await viewWork({ db: service, store: memory.store }, jobId)
+    expect(links).toMatchObject({ output: `memory://get/${outputKey}?expires=300`, mark: 'corner', served: null })
     expect(await auditOf(user)).toEqual([{ action: 'view_work', target_id: jobId }])
   })
 

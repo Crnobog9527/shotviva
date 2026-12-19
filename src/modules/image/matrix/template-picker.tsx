@@ -27,6 +27,8 @@ type Props = {
   onToggle(id: string): void
   // Where focus goes back on close: there is no Dialog trigger to return it to.
   onCloseAutoFocus(event: Event): void
+  // The line under the title, for a caller outside batch create (the wishlist's 标记已做出).
+  description?: string
 }
 
 function availableFilters(nodes: readonly FilterNode[], entries: readonly GridEntry[], parent: string[] = []): FilterNode[] {
@@ -40,7 +42,7 @@ function availableFilters(nodes: readonly FilterNode[], entries: readonly GridEn
 // Choosing the batch's templates (T107): every template that takes a photo, as a grid of covers
 // with a check; up to the plan's number, the rest wait greyed once it is reached. One Done
 // closes it. On a plan that holds one template a tap chooses it, so nothing waits greyed.
-export function TemplatePicker({ open, onOpenChange, templates, browse, chosen, max, onToggle, onCloseAutoFocus }: Props) {
+export function TemplatePicker({ open, onOpenChange, templates, browse, chosen, max, onToggle, onCloseAutoFocus, description }: Props) {
   const t = useTranslations('app.matrix')
   const create = useTranslations('app.create')
   const locale = useLocale()
@@ -60,7 +62,7 @@ export function TemplatePicker({ open, onOpenChange, templates, browse, chosen, 
       onCloseAutoFocus={onCloseAutoFocus}
       wide
       title={t(max > 1 ? 'pickerTitle' : 'pickerTitleOne')}
-      description={max > 1 ? t('pickerLine', { count: chosen.length, max }) : t('pickerLineOne')}
+      description={description ?? (max > 1 ? t('pickerLine', { count: chosen.length, max }) : t('pickerLineOne'))}
       footer={
         <button type="button" onClick={() => onOpenChange(false)} className={buttonVariants({ variant: 'cta', size: 'cta' })}>
           {t('pickerDone', { count: chosen.length })}
