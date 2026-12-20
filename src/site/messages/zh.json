@@ -2501,6 +2501,7 @@
     "finePlanWallet": "一次性支付 {period, select, year {1 年} other {30 天}} · 不自动续费 · 美元",
     "finePack": "一次性支付 {price} · 美元",
     "redirecting": "正在打开安全付款页…",
+    "readingOffer": "正在读取你的优惠…",
     "error": "付款页没能打开，请稍后再试。",
     "choose": "选择{tier}",
     "upgradeTo": "升级到{tier}",

@@ -2501,6 +2501,7 @@
     "finePlanWallet": "One-time payment for {period, select, year {1 year} other {30 days}} · no auto-renew · USD",
     "finePack": "One-time payment of {price} · USD",
     "redirecting": "Opening secure checkout…",
+    "readingOffer": "Checking your discount…",
     "error": "Checkout did not open. Please try again in a moment.",
     "choose": "Choose {tier}",
     "upgradeTo": "Upgrade to {tier}",
