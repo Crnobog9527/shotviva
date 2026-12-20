@@ -93,3 +93,14 @@ it('shortens a saved discounted request to the hold that is left, and refuses on
   const plain = { expiresInSeconds: 1800, metadata: {} } as unknown as WaffoSessionRequest
   expect(capDiscountSession(plain)).toBe(plain)
 })
+
+it('sizes every prefill fallback send to the hold left at that moment', async () => {
+  const { deps, create } = harness()
+  vi.useFakeTimers({ now: Date.now() })
+  try {
+    create.mockImplementationOnce(async () => { vi.advanceTimersByTime(18_000); throw new WaffoHttpError('create-session', 422) })
+    await createWaffoCheckout(deps, { ...input('card'), buyerEmail: 'buyer@example.com' })
+    const [first, second] = create.mock.calls.map(([request]) => request.expiresInSeconds)
+    expect(second).toBeLessThanOrEqual(first! - 18)
+  } finally { vi.useRealTimers() }
+})

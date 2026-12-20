@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { logger } from '../../logger'
 import { buyerBillingDetail } from './billing-detail'
+import { capDiscountSession } from './checkout-discount'
 import { buyerPrefillEmail } from './contact-email'
 import { isWaffoRejection, type WaffoApi, type WaffoBillingDetail, type WaffoSessionRequest } from './client'
 
@@ -44,7 +45,8 @@ type Waffo = Pick<WaffoApi, 'createCheckoutSession'>
 
 async function send(waffo: Waffo, plain: WaffoSessionRequest, [extra, ...less]: Extra[]): Promise<unknown> {
   try {
-    return await waffo.createCheckoutSession({ ...plain, ...extra })
+    // Each send, a fallback after a slow refusal too, is sized to what is left of a code's hold.
+    return await waffo.createCheckoutSession(capDiscountSession({ ...plain, ...extra }))
   } catch (error) {
     if (!less.length || !isWaffoRejection(error)) throw error
     // Status and which fields were sent; never their values.
