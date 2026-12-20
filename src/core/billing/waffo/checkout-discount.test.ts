@@ -7,6 +7,7 @@ import { MEMBERSHIP_PRODUCT_IDS, type MembershipProductId } from '../../waffo-en
 import { createWaffoCheckout, type WaffoCheckoutDeps } from './checkout'
 import { WaffoHttpError, type WaffoSessionRequest } from './client'
 import { resetWaffoCouponCache } from './coupons'
+import { capDiscountSession } from './checkout-discount'
 
 const USER = '00000000-0000-4000-8000-000000000001'
 const CODE = '5b1d4e7a-9c3f-4d6b-8e1a-4c700f8e2a9c'
@@ -49,7 +50,8 @@ it('locks our coupon on a card subscription with the code and its periods in the
   expect(rpc).toHaveBeenCalledWith('reserve_checkout_discount', { p_user: USER, p_product_id: 'starter_monthly', p_token: TOKEN })
   const sent = create.mock.calls[0]![0]
   expect(sent).toMatchObject({ couponId: 'CPN_spring', priceSnapshot: { amount: '19.90' }, productId: 'PROD_substartermonthly',
-    metadata: { code_id: CODE, code: 'SPRING', discount_percent: '25', discount_periods: '3', quoted_net_cents: '1493', checkout_token: TOKEN } })
+    metadata: { code_id: CODE, code: 'SPRING', discount_percent: '25', discount_periods: '3', quoted_net_cents: '1493', checkout_token: TOKEN,
+      discount_hold_until: expect.stringMatching(/^\d+$/) } })
   expect(sent).not.toHaveProperty('allowPromotionCodes')
   expect(sent.expiresInSeconds).toBeLessThanOrEqual(1790)
   expect(coupons.createCoupon.mock.calls[0]![0]).toMatchObject({ duration: 'repeating', durationInPeriods: 3 })
@@ -80,4 +82,14 @@ it('frees the code when the coupon cannot be found or made', async () => {
   await expect(createWaffoCheckout(deps, input('card'))).rejects.toThrow()
   expect(rpc).toHaveBeenCalledWith('release_checkout_discount', { p_user: USER, p_token: TOKEN })
   expect(create).not.toHaveBeenCalled()
+})
+
+it('shortens a saved discounted request to the hold that is left, and refuses one too close to it', () => {
+  const saved = { couponId: 'CPN_x', expiresInSeconds: 1790, metadata: { discount_hold_until: '10000' } } as unknown as WaffoSessionRequest
+  expect(capDiscountSession(saved, 10000 - 1805).expiresInSeconds).toBe(1790)
+  expect(capDiscountSession(saved, 10000 - 615).expiresInSeconds).toBe(600)
+  expect(() => capDiscountSession(saved, 10000 - 70)).toThrow('expired')
+  expect(() => capDiscountSession({ ...saved, metadata: {} } as unknown as WaffoSessionRequest)).toThrow('hold')
+  const plain = { expiresInSeconds: 1800, metadata: {} } as unknown as WaffoSessionRequest
+  expect(capDiscountSession(plain)).toBe(plain)
 })

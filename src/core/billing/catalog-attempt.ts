@@ -12,6 +12,7 @@ import type { StripeApi } from './stripe/client'
 import { expireAndRelease } from './stripe/checkout-discount'
 import type { WaffoApi, WaffoSessionRequest } from './waffo/client'
 import { createWithPrefill, type WaffoPrefill } from './waffo/prefill'
+import { capDiscountSession } from './waffo/checkout-discount'
 
 export type Attempt = { token: string; hash: string; revision: number; body: CheckoutBody; quote: BuyerQuote }
 type Saved = z.infer<typeof saved>
@@ -159,6 +160,9 @@ export async function finishWaffo(
   prefill?: WaffoPrefill,
 ) {
   if (row.session_url) return { url: row.session_url }
+  // A saved discounted request may be sent long after it was saved: shorten it to the code's hold,
+  // before claiming the send, so an expired hold leaves the attempt as it was.
+  const params = capDiscountSession(row.params as unknown as WaffoSessionRequest)
   const claim = await callRpc(
     db,
     'claim_waffo_catalog_session',
@@ -167,7 +171,7 @@ export async function finishWaffo(
   )
   if ('url' in claim) return { url: claim.url }
   if ('pending' in claim) throw new AppError('INTERNAL', 'Waffo checkout is still pending')
-  const result = waffoResult.parse(await createWithPrefill(waffo, row.params as unknown as WaffoSessionRequest, prefill))
+  const result = waffoResult.parse(await createWithPrefill(waffo, params, prefill))
   await attach(db, user, token, result.sessionId, result.checkoutUrl)
   return { url: result.checkoutUrl }
 }

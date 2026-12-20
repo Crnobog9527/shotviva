@@ -37,7 +37,6 @@ export async function applyWaffoDiscount(deps: WaffoDiscountDeps, input: Input, 
     const couponId = await ensureWaffoCoupon(deps.coupons, deps.store, claim.code_id, terms)
     delete request.allowPromotionCodes
     request.couponId = couponId
-    request.expiresInSeconds = Math.min(request.expiresInSeconds, claim.expiresAt - Math.floor(Date.now() / 1000) - SESSION_MARGIN_SECONDS)
     Object.assign(request.metadata, {
       code_id: claim.code_id,
       code: claim.code,
@@ -46,13 +45,31 @@ export async function applyWaffoDiscount(deps: WaffoDiscountDeps, input: Input, 
       // What Waffo will take before tax for a discounted period: its own rounding (codes/discount.ts).
       quoted_net_cents: String(discountedPriceCents(input.listCents, claim.percent, 'floor')),
       checkout_token: claim.token,
+      // When the hold ends (unix seconds). A saved attempt can be sent later, so the session's
+      // relative lifetime is worked out from this just before each send (capDiscountSession).
+      discount_hold_until: String(claim.expiresAt),
     })
+    request.expiresInSeconds = capDiscountSession(request).expiresInSeconds
     return claim
   } catch (error) {
     // A prepared claim may belong to a session a concurrent retry already opened.
     if (!claim.prepared) await releaseDiscount(deps.codes, input.userId, input.token)
     throw error
   }
+}
+
+// Waffo's shortest recommended session life; a hold with less left is treated as expired.
+const MIN_SESSION_SECONDS = 60
+
+// A discounted session must close before the code's hold does, or a second checkout could take
+// the same code while the first is still payable. Waffo only takes a relative lifetime.
+export function capDiscountSession(request: WaffoSessionRequest, now = Math.floor(Date.now() / 1000)): WaffoSessionRequest {
+  if (!request.couponId) return request
+  const hold = Number(request.metadata.discount_hold_until)
+  if (!Number.isSafeInteger(hold)) throw new AppError('INTERNAL', 'Discounted Waffo session without its hold')
+  const seconds = Math.min(request.expiresInSeconds, hold - now - SESSION_MARGIN_SECONDS)
+  if (seconds < MIN_SESSION_SECONDS) throw new AppError('CONFLICT', 'This checkout attempt has expired')
+  return { ...request, expiresInSeconds: seconds }
 }
 
 export const releaseWaffoDiscount = (codes: RpcClient, userId: string, token: string) => releaseDiscount(codes, userId, token)
