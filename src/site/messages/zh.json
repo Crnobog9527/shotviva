@@ -2524,7 +2524,6 @@
     "upgradeNote": "立即生效，积分一次到账，已有积分保留。",
     "upgradeNoteCancels": "立即生效，积分一次到账；原订阅今天取消，已有积分保留。",
     "guestDiscount": "注册后可用优惠。",
-    "waffoNoDiscount": "当前付款通道暂不支持优惠码，你的优惠会保留。",
     "codeEntry": "有优惠码？",
     "codeOnce": "仅本次付款",
     "codeFirstMonth": "首月",
@@ -2537,6 +2536,7 @@
     "orgPoolNote": "本次购买的积分将存入企业积分池。",
     "codeCheckoutChanged": "价格或优惠已更新，请确认最新价格后重试。",
     "codeCheckoutInUse": "这个优惠码正在另一个付款页面使用中。请回到原页面完成或取消付款后再试。",
+    "codeCheckoutInUseWaffo": "这个优惠正被另一个付款页面占用。请回到那个页面完成付款，或 30 分钟后再试。",
     "fineDiscount": "{term} {price}，之后每{period, select, year {年} other {月}} {original} · 可随时取消 · 美元"
   },
   "announcement": {

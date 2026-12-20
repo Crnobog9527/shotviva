@@ -1,4 +1,4 @@
-import { discountedPriceCents } from '../codes/discount'
+import { discountedPriceCents, type DiscountRounding } from '../codes/discount'
 import type { MembershipTier, SiteProduct } from '../config'
 
 type PackTerms = Pick<SiteProduct, 'id' | 'priceUsd' | 'packMemberPayPct'>
@@ -25,11 +25,11 @@ export function packPriceCents(product: PackTerms, tier: MembershipTier | null):
 }
 
 // A campaign and a membership each discount the list price. Leave the code unused on a tie.
-export function bestPackOffer(product: PackTerms, tier: MembershipTier | null, codePercent: number | null) {
+export function bestPackOffer(product: PackTerms, tier: MembershipTier | null, codePercent: number | null, rounding: DiscountRounding = 'half_up') {
   const cents = packPriceCents(product, tier)
   if (!codePercent) return { cents, useCode: false }
   const list = packPriceCents(product, null)
-  // Stripe rounds the coupon's discount to cents, then subtracts it from the price.
-  const couponCents = discountedPriceCents(list, codePercent)
+  // The channel rounds the coupon's discount to cents (codes/discount.ts), then subtracts it.
+  const couponCents = discountedPriceCents(list, codePercent, rounding)
   return couponCents < cents ? { cents: couponCents, useCode: true } : { cents, useCode: false }
 }

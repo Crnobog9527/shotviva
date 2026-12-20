@@ -15,7 +15,7 @@ import type { RefuseEnded } from '../subscription/ended-order'
 import { recordWaffoFees } from '../fees/waffo'
 import { callRpc, type RpcClient } from '../rpc'
 import { recordBuyerContactEmail } from './contact-email'
-import { paymentFacts, readWaffoOrder, type WaffoOrder, type WaffoPaymentFacts } from './payment-facts'
+import { discountCents, orderDiscount, paymentFacts, readWaffoOrder, type WaffoOrder, type WaffoPaymentFacts } from './payment-facts'
 import { settleQuotedRenewal } from './renewal'
 import { isoOf } from './subscription-sync'
 
@@ -160,7 +160,10 @@ async function settleCharge(deps: WaffoFulfilDeps, order: WaffoOrder, product: S
 async function afterSettlement(deps: WaffoFulfilDeps, order: WaffoOrder, product: SiteProduct, paymentId: string, form: WaffoChargeForm) {
   const { user_id: userId, locale } = order.orderMetadata
   if (form === 'one_time' || order.periodNumber === 1) {
-    await deps.applyCodes({ channel: 'waffo', reference: paymentId, userId, productId: product.id, locale, codeId: null, amountDiscount: 0 })
+    // The code the session carried (checkout-discount.ts): marked used, and its discount recorded.
+    const discount = orderDiscount(order)
+    await deps.applyCodes({ channel: 'waffo', reference: paymentId, userId, productId: product.id, locale,
+      codeId: discount?.codeId ?? null, amountDiscount: discount ? discountCents(order) : 0 })
   }
   // A membership's charge (first payment or renewal): any other renewing subscription is the
   // plan this one upgraded from (T66). A renewal finds nothing to cancel. Replays too, as on Stripe.
@@ -183,6 +186,6 @@ function boundOrder(db: RpcClient, order: WaffoOrder, payment: string, form: Waf
   return catalogReceipt(db, meta, {
     channel: 'waffo', priceId: order.productId ?? meta.catalog_price ?? '', unitCents: Number(meta.quoted_usd_cents),
     reference: payment, contract: form === 'subscription' ? order.orderId : null,
-    renewal: form === 'subscription' && (order.periodNumber ?? 0) > 1, net: null, discounted: false,
+    renewal: form === 'subscription' && (order.periodNumber ?? 0) > 1, net: null, discounted: orderDiscount(order) !== null,
   })
 }

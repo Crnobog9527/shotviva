@@ -238,12 +238,13 @@ it('T71 calculates full clawback against the discounted amount and leaves the di
   expect(await lookup(buyer)).toBeNull()
 })
 
-it('rejects client access, forged payment ownership and Waffo discount metadata', async () => {
+it('rejects client access and forged payment ownership; a Waffo payment may carry its code (2074)', async () => {
   const buyer = await createUser(db)
   const outsider = await createUser(db)
   const code = await addDiscount(buyer)
   const order = await buy(buyer, 990, 'waffo')
   expect((await anonClient().rpc('reserve_checkout_discount', { p_user: buyer, p_product_id: 'pack_s', p_token: randomUUID() })).error).toBeTruthy()
   await expect(effects({ ...order, buyer: outsider })).rejects.toThrow('PAYMENT_NOT_FOUND')
-  await expect(effects(order, code, 198)).rejects.toThrow('INVALID_INPUT')
+  expect(await effects(order, code, 198)).toMatchObject({ applied: true, conflict: false })
+  expect(await lookup(buyer)).toBeNull()
 })

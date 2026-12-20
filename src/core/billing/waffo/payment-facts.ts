@@ -26,6 +26,9 @@ export const metadataSchema = z.preprocess(
   z.object({ user_id: z.uuid(), product_id: productIdSchema,
     catalog_revision:z.string().optional(), catalog_attempt:z.string().optional(), catalog_price:z.string().optional(),
     quoted_credits: z.string().optional(), pricing_version: z.string().optional(), quoted_usd_cents: z.string().optional(), pack_member_tier: z.string().optional(),
+    // A campaign code on the session (checkout-discount.ts). All five or none.
+    code_id: z.uuid().optional(), discount_percent: z.string().regex(/^[1-9]\d?$/).optional(),
+    discount_periods: z.string().regex(/^([1-9]\d{0,3}|forever)$/).optional(), quoted_net_cents: z.string().regex(/^[1-9]\d{0,8}$/).optional(),
     locale: z.enum(['en', 'zh']).catch('en').default('en') }),
 )
 const money = z.string().regex(/^\d{1,7}(\.\d{1,2})?$/)
@@ -47,6 +50,38 @@ const orderSchema = z.object({
   listPrice: z.object({ total: money.optional(), subtotal: money.optional(), taxAmount: money.optional() }).optional(),
 })
 export type WaffoOrder = z.infer<typeof orderSchema>
+
+// The code an order was opened with: which billing periods it discounts and what Waffo takes
+// before tax for each of them (its own rounding, worked out at checkout).
+export type OrderDiscount = { codeId: string; percent: number; periods: number | 'forever'; netCents: number }
+
+export function orderDiscount(order: WaffoOrder): OrderDiscount | null {
+  const { code_id: codeId, discount_percent: percent, discount_periods: periods, quoted_net_cents: net } = order.orderMetadata
+  if (codeId === undefined && percent === undefined && periods === undefined && net === undefined) return null
+  if (!codeId || !percent || !periods || !net) throw new AppError('INVALID_INPUT', 'Incomplete Waffo discount metadata')
+  return { codeId, percent: Number(percent), periods: periods === 'forever' ? 'forever' : Number(periods), netCents: Number(net) }
+}
+
+// What this charge should take before tax: the discounted amount while the coupon lasts.
+export function expectedNetCents(quoted: number, discount: OrderDiscount | null, period: number): number {
+  if (!discount) return quoted
+  return discount.periods === 'forever' || period <= discount.periods ? discount.netCents : quoted
+}
+
+// Waffo works a discount out on its own and we only know its rule from tests; a tax line can move
+// the split of a tax-inclusive discount by a cent. A discounted amount within one cent of ours is
+// accepted as charged; anything further off is refused (or sent to review on a renewal).
+export const acceptedNet = (charged: number, expected: number, quoted: number): boolean =>
+  charged === expected || (expected !== quoted && Math.abs(charged - expected) <= 1)
+
+// The discount actually given before tax, for payments.amount_discount (Stripe's basis):
+// Waffo keeps `subtotal` at the list price and discounts `total` and `taxAmount`.
+export function discountCents(order: WaffoOrder): number {
+  const list = order.listPrice
+  if (!list?.subtotal || !order.chargedAmount) return 0
+  const net = toCents(order.chargedAmount) - toCents(list.taxAmount ?? '0')
+  return Math.max(0, toCents(list.subtotal) - net)
+}
 
 export type WaffoPaymentFacts = {
   orderId: string
@@ -104,11 +139,16 @@ export function paymentFacts(order: WaffoOrder, product: SiteProduct, quote?: Ch
     amountTax,
     currency: (order.currency ?? 'usd').toLowerCase(),
     method: chargedMethod(order),
-    subtotalUsd: subtotal / 100,
+    subtotalUsd: revenueCents(order, subtotal, amountTotal - amountTax) / 100,
   }
 }
 
+// Revenue for analytics is what was taken before tax: on a discounted order Waffo keeps the
+// subtotal at the list price, so the discounted net stands in for it.
+const revenueCents = (order: WaffoOrder, subtotal: number, net: number) => (orderDiscount(order) ? net : subtotal)
+
 function verifyCharge(order: WaffoOrder, quoted: number, subtotal: number, net: number) {
+  const expected = expectedNetCents(quoted, orderDiscount(order), order.periodNumber ?? 1)
   if (!order.chargedAmount || order.currency?.toLowerCase() !== 'usd') throw new AppError('INVALID_INPUT', 'Missing USD charge for quoted order')
-  if (net !== quoted || subtotal !== quoted) throw new AppError('INVALID_INPUT', 'Paid Waffo amount differs from quoted price')
+  if (!acceptedNet(net, expected, quoted) || subtotal !== quoted) throw new AppError('INVALID_INPUT', 'Paid Waffo amount differs from quoted price')
 }
