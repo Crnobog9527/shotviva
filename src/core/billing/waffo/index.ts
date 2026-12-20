@@ -1,7 +1,7 @@
 // Waffo hosted checkout, the fallback channel (T13; card subscriptions T50, ARCHITECTURE §6.3). Routes in app/
 // wire these with the site's products; core never imports site.
 export { WAFFO_SESSION_TTL_SECONDS, createWaffoCheckout, isRecurring, waffoSessionRequest, type WaffoCheckoutDeps } from './checkout'
-export { WAFFO_API_ORIGIN, signWaffoRequest, waffoClient, type WaffoApi, type WaffoBillingDetail, type WaffoCancelResult, type WaffoSessionRequest } from './client'
+export { WAFFO_API_ORIGIN, signWaffoRequest, waffoClient, waffoCouponClient, type WaffoApi, type WaffoCouponApi, type WaffoBillingDetail, type WaffoCancelResult, type WaffoSessionRequest } from './client'
 export { buyerBillingDetail, waffoBillingDetail } from './billing-detail'
 export { buyerPrefill, type WaffoPrefill } from './prefill'
 export { lookupWaffoOrders, waffoExternalId, type WaffoOrderRef } from './order-lookup'

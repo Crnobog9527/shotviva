@@ -2524,7 +2524,6 @@
     "upgradeNote": "Starts now. You get all its credits at once and keep the ones you have.",
     "upgradeNoteCancels": "Starts now, all its credits at once; your current subscription ends today and your credits stay.",
     "guestDiscount": "Sign up to use your code.",
-    "waffoNoDiscount": "Promo codes are unavailable with this payment provider. Your discount is saved for later.",
     "codeEntry": "Have a promo code?",
     "codeOnce": "This payment only",
     "codeFirstMonth": "First month",
@@ -2537,6 +2536,7 @@
     "orgPoolNote": "These credits will be added to your organisation's credit pool.",
     "codeCheckoutChanged": "The price or your discount has changed. Check the updated price before trying again.",
     "codeCheckoutInUse": "This discount is in use in another checkout. Return to that checkout to finish or cancel it, then try again.",
+    "codeCheckoutInUseWaffo": "This discount is held by another checkout page. Finish paying there, or try again after 30 minutes.",
     "fineDiscount": "{term} at {price}, then {original} per {period, select, year {year} other {month}} · cancel anytime · USD"
   },
   "announcement": {

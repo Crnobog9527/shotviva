@@ -23,7 +23,7 @@ import { assertPricingVersions, buyerQuote, type BuyerQuote } from '@/core/billi
 import { configuredPricing } from '@/core/billing/checkout-price'
 import { assertCanBuy } from '@/core/billing/subscription'
 import { assertNotOrgMember } from '@/core/billing/org-member-guard'
-import { buyerPrefill, createWaffoCheckout, paymentChannel, waffoClient, waffoConfig, waffoWechatPayEnabled } from '@/core/billing/waffo'
+import { buyerPrefill, createWaffoCheckout, paymentChannel, waffoClient, waffoConfig, waffoCouponClient, waffoWechatPayEnabled } from '@/core/billing/waffo'
 import { AppError } from '@/core/errors'
 import { isWechatBrowser } from '@/core/billing/wechat-browser'
 import { requestOrigin } from '@/core/request-origin'
@@ -102,10 +102,12 @@ function startStripe(origin: string, products: SiteProduct[], user: Buyer, body:
 // Waffo's page is pre-filled (prefill.ts): the buyer's email and, for an org's primary admin, the
 // org's 开票信息 on the invoice. Stripe gets neither from here.
 async function startWaffo(origin: string, products: SiteProduct[], user: Buyer, body: CheckoutBody, quote?: BuyerQuote, attempt?: Attempt, inWechat = false) {
-  if (body.expected_code) throw new AppError('CODE_CHECKOUT_OFFER_CHANGED', 'Discount is unavailable on this payment channel')
+  // A code needs the v2 quote: it carries the price and percent the Waffo coupon is checked against.
+  if (body.expected_code && !quote) throw new AppError('CODE_CHECKOUT_OFFER_CHANGED', 'Discount is unavailable on this payment channel')
   const config = waffoConfig()
   const db = createAdminSupabase()
-  const deps = { origin, returnToHosts, products, waffo: waffoClient(), productIds: config.productIds, subscriptionProductIds: config.subscriptionProductIds, wechatPay: waffoWechatPayEnabled() }
+  const deps = { origin, returnToHosts, products, waffo: waffoClient(), productIds: config.productIds, subscriptionProductIds: config.subscriptionProductIds, wechatPay: waffoWechatPayEnabled(),
+    discount: { codes: db, coupons: waffoCouponClient(), store: { storeId: config.storeId, merchantId: config.merchantId } } }
   const { billingDetail: billing, buyerEmail } = await buyerPrefill(db, user)
-  return createWaffoCheckout(deps, { bound:attempt ? {attempt,db,store:config} : undefined, userId: user.id, body, quote: quote?.price, billing, buyerEmail, inWechat })
+  return createWaffoCheckout(deps, { bound:attempt ? {attempt,db,store:config} : undefined, userId: user.id, body, quote: quote?.price, selectedCode: quote?.selectedCode, billing, buyerEmail, inWechat })
 }

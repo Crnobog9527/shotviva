@@ -43,7 +43,7 @@ vi.mock('@/core/billing/stripe', async (original) => ({
 }))
 vi.mock('@/core/billing/waffo', () => ({
   paymentChannel: mocks.channel,
-  waffoClient: () => ({}),
+  waffoClient: () => ({}), waffoCouponClient: () => ({}),
   waffoConfig: () => ({ productIds: {}, subscriptionProductIds: {} }),
   waffoWechatPayEnabled: () => false,
   createWaffoCheckout: mocks.createWaffoCheckout,

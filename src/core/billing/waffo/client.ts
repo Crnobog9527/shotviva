@@ -47,7 +47,10 @@ export type WaffoSessionRequest = {
   // A blacklist (mutually exclusive with the whitelist); methods the currency lacks are ignored.
   excludePaymentMethods?: readonly string[]
   withTrial?: false
+  // Exactly one of these on a quoted session: no code field, or our own campaign coupon locked
+  // on the page (coupons.ts). Waffo refuses the two together.
   allowPromotionCodes?: false
+  couponId?: string
   billingDetail?: WaffoBillingDetail
   // Pre-fills the email field (contact-email.ts). Waffo's one-page checkout locks a pre-filled
   // email unless lockBuyerEmail is false, so the two are always sent together (prefill.ts).
@@ -100,7 +103,7 @@ function errorCodes(envelope: Envelope | null): string[] {
     .filter((code) => /^[A-Za-z0-9_.-]{1,64}$/.test(code))
 }
 
-async function post(request: typeof fetch, path: string, payload: unknown, label: string): Promise<unknown> {
+async function post(request: typeof fetch, path: string, payload: unknown, label: string, idempotencyKey?: string): Promise<unknown> {
   const config = waffoConfig()
   const body = JSON.stringify(payload)
   const timestamp = Math.floor(Date.now() / 1000).toString()
@@ -110,7 +113,8 @@ async function post(request: typeof fetch, path: string, payload: unknown, label
     body,
     redirect: 'error',
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { 'Content-Type': 'application/json', 'X-Merchant-Id': config.merchantId, 'X-Timestamp': timestamp, 'X-Signature': signature },
+    headers: { 'Content-Type': 'application/json', 'X-Merchant-Id': config.merchantId, 'X-Timestamp': timestamp, 'X-Signature': signature,
+      ...(idempotencyKey && { 'X-Idempotency-Key': idempotencyKey }) },
   })
   const envelope = (await response.json().catch(() => null)) as Envelope | null
   if (!response.ok || !envelope?.data || envelope.errors?.length) {
@@ -130,6 +134,26 @@ export function waffoClient(request: typeof fetch = fetch): WaffoApi {
       if (!parsed.success) throw new AppError('INTERNAL', 'Waffo cancel-order answered an unexpected shape')
       return parsed.data
     },
+  }
+}
+
+// The coupon calls (coupons.ts): create one coupon, idempotent on our key, and read coupons back
+// by name. docs.waffo.ai api-reference/endpoints/coupons.
+export type WaffoCouponApi = {
+  createCoupon(payload: Record<string, unknown>, idempotencyKey: string): Promise<unknown>
+  findCoupons(storeId: string, name: string): Promise<unknown>
+}
+
+const COUPONS_BY_NAME = `query Coupons($store: String!, $name: String!) {
+  coupons(storeId: $store, limit: 20, offset: 0, filter: { name: { eq: $name }, status: { eq: active } }) {
+    id name status discountType percentOff duration durationInPeriods productIds redeemBy
+  }
+}`
+
+export function waffoCouponClient(request: typeof fetch = fetch): WaffoCouponApi {
+  return {
+    createCoupon: (payload, key) => post(request, '/v1/actions/coupon/create-coupon', payload, 'create-coupon', key),
+    findCoupons: (store, name) => post(request, '/v1/graphql', { query: COUPONS_BY_NAME, variables: { store, name } }, 'coupons'),
   }
 }
 
