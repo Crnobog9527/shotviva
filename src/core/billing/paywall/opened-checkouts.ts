@@ -41,3 +41,9 @@ export function rememberOpened(attempt: CheckoutAttempt, now = Date.now()) {
 export function forgetOpened(attempt: CheckoutAttempt, now = Date.now()) {
   write(read(now).filter(a => a.id !== attempt.id))
 }
+
+// The checkout return page: whatever this tab opened has been paid (or is being confirmed), so
+// buying the same thing again must open a new page, never the paid one.
+export function forgetAllOpened() {
+  write([])
+}

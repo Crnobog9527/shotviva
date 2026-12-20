@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
-import { forgetOpened, recallOpened, rememberOpened } from './opened-checkouts'
+import { forgetAllOpened, forgetOpened, recallOpened, rememberOpened } from './opened-checkouts'
 
 beforeEach(() => {
   const store = new Map<string, string>()
@@ -24,4 +24,10 @@ it('forgets an attempt the server refused, and survives storage that throws', ()
   vi.stubGlobal('window', { sessionStorage: { getItem: () => { throw new Error('off') }, setItem: () => { throw new Error('off') } } })
   expect(() => rememberOpened(card, 0)).not.toThrow()
   expect(recallOpened('card', 1)).toBeNull()
+})
+
+it('forgets every opened page once the buyer is back from a payment', () => {
+  rememberOpened({ body: 'pack', id: 'a', created: 0 }, 0)
+  forgetAllOpened()
+  expect(recallOpened('pack', 1)).toBeNull()
 })
