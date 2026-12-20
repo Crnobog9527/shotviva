@@ -32,6 +32,8 @@ it('accepts the discounted first payment and records the code with its pre-tax d
   await expect(fulfilWaffoOrder(deps, { eventId: 'PAY_1', data: paid(1, '16.12', '1.19') }, 'subscription')).resolves.toBe('applied')
   expect(deps.db.rpc).toHaveBeenCalledWith('settle_waffo_order_v2', expect.objectContaining({ p_amount_total: 1612, p_amount_tax: 119 }))
   expect(deps.applyCodes).toHaveBeenCalledWith(expect.objectContaining({ codeId: CODE, amountDiscount: 497 }))
+  // Analytics revenue is the discounted pre-tax charge, not Waffo's list-price subtotal.
+  expect(deps.trackBuy).toHaveBeenCalledWith(USER, expect.objectContaining({ amount_usd: 14.93 }), 'en', 'PAY_1', expect.anything())
 })
 
 it('takes a one-cent difference from a tax line but refuses a full-price or wrong first charge', async () => {

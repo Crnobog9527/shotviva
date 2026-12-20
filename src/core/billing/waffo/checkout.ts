@@ -174,11 +174,16 @@ async function openUnbound(deps: WaffoCheckoutDeps, user: string, request: Waffo
   try {
     return checkoutUrl(await createWithPrefill(deps.waffo, request, request))
   } catch (error) {
-    const refusedCoupon = error instanceof WaffoHttpError && error.httpStatus === 409
-    if (refusedCoupon) resetWaffoCouponCache()
-    if (discount && deps.discount && (isWaffoRejection(error) || refusedCoupon)) await releaseWaffoDiscount(deps.discount.codes, user, discount.token)
+    if (discount && deps.discount && refusedSession(error)) await releaseWaffoDiscount(deps.discount.codes, user, discount.token)
     throw error
   }
+}
+
+// True when Waffo answered that it created no session; forgets our coupon ids on a 409.
+function refusedSession(error: unknown): boolean {
+  const refusedCoupon = error instanceof WaffoHttpError && error.httpStatus === 409
+  if (refusedCoupon) resetWaffoCouponCache()
+  return isWaffoRejection(error) || refusedCoupon
 }
 
 // Refusals that save no attempt release the code, as on Stripe (stripe/catalog-checkout.ts).
@@ -207,5 +212,10 @@ async function openBound(waffo: WaffoCheckoutDeps['waffo'], user: string, bound:
       throw error
     })
   const prefill = { billingDetail: request.billingDetail, buyerEmail: request.buyerEmail }
-  return (await finishWaffo(db, waffo, user, attempt.token, saved, prefill)).url
+  try {
+    return (await finishWaffo(db, waffo, user, attempt.token, saved, prefill)).url
+  } catch (error) {
+    if (discount && refusedSession(error)) await releaseWaffoDiscount(db, user, attempt.token)
+    throw error
+  }
 }

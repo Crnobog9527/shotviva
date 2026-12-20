@@ -139,9 +139,13 @@ export function paymentFacts(order: WaffoOrder, product: SiteProduct, quote?: Ch
     amountTax,
     currency: (order.currency ?? 'usd').toLowerCase(),
     method: chargedMethod(order),
-    subtotalUsd: subtotal / 100,
+    subtotalUsd: revenueCents(order, subtotal, amountTotal - amountTax) / 100,
   }
 }
+
+// Revenue for analytics is what was taken before tax: on a discounted order Waffo keeps the
+// subtotal at the list price, so the discounted net stands in for it.
+const revenueCents = (order: WaffoOrder, subtotal: number, net: number) => (orderDiscount(order) ? net : subtotal)
 
 function verifyCharge(order: WaffoOrder, quoted: number, subtotal: number, net: number) {
   const expected = expectedNetCents(quoted, orderDiscount(order), order.periodNumber ?? 1)
