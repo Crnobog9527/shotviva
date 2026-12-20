@@ -12,7 +12,9 @@ import type { ProductId } from "../../config"
 import { loginPath } from "../../auth/redirect-target"
 import { localeOfPath, localizePath } from "../../i18n/paths"
 import type { CheckoutMethod } from "../stripe/catalog"
+import { usePaymentChannel } from "./channel-context"
 import { refreshDiscount } from "./discount-context"
+import { forgetOpened, recallOpened, rememberOpened, type CheckoutAttempt } from "./opened-checkouts"
 
 // "refused": the server refused a membership as the same plan or a lower one than the buyer
 // holds (409 DOWNGRADE_NOT_ALLOWED, T66), say from a page opened before the plan changed; the
@@ -35,13 +37,14 @@ export function useCheckout() {
   const router = useRouter()
   const lastAttempt = useRef<CheckoutAttempt | null>(null)
   const [status, setStatus] = useState<CheckoutStatus>("idle")
+  const waffo = usePaymentChannel() === "waffo"
   // No new-version banner while the buyer is on the way to the hosted checkout (T90).
   useUpdateHold("checkout", status === "pending")
 
   async function start(productId: ProductId, method: CheckoutMethod, displayedCents: number, expectedCode?: string, revision?: number) {
     setStatus("pending")
     const body = JSON.stringify({ product_id: productId, method, locale: locale.startsWith("zh") ? "zh" : "en", expected_code: expectedCode, ...displayedQuote(displayedCents, revision), ...partnerReturn() })
-    const attempt = checkoutAttempt(body, lastAttempt.current)
+    const attempt = checkoutAttempt(body, previousAttempt(body, lastAttempt.current, waffo))
     lastAttempt.current = attempt
     try {
       const response = await fetch("/api/checkout", {
@@ -50,7 +53,10 @@ export function useCheckout() {
       })
       // Network/5xx and unreadable success replies can hide a created session. Retry the
       // same purchase with the same key. A definitive client error starts a fresh attempt.
-      if (response.status >= 400 && response.status < 500 && lastAttempt.current === attempt) lastAttempt.current = null
+      if (response.status >= 400 && response.status < 500) {
+        if (lastAttempt.current === attempt) lastAttempt.current = null
+        settleOpened(waffo, attempt, false)
+      }
       if (response.status === 401) {
         // The login page of the page's own language; `next` is the address as it stands.
         const here = `${window.location.pathname}${window.location.search}`
@@ -66,6 +72,7 @@ export function useCheckout() {
       else {
         // A7s (synchronous, never awaited): the checkout opened, then straight on to it.
         trackCheckoutStarted({ product_id: productId, method })
+        settleOpened(waffo, attempt, true)
         window.location.assign(answer.url)
       }
     } catch {
@@ -76,7 +83,18 @@ export function useCheckout() {
   return { status, start, clearStatus: () => setStatus("idle") }
 }
 
-type CheckoutAttempt = { body: string; id: string; created: number }
+
+// The same purchase picked again reuses its key: the last attempt in this paywall, or on Waffo
+// one that already opened a page in this tab (opened-checkouts.ts).
+function previousAttempt(body: string, last: CheckoutAttempt | null, waffo: boolean) {
+  return last?.body === body || !waffo ? last : recallOpened(body)
+}
+
+function settleOpened(waffo: boolean, attempt: CheckoutAttempt, opened: boolean) {
+  if (!waffo) return
+  if (opened) rememberOpened(attempt)
+  else forgetOpened(attempt)
+}
 
 export function checkoutAttempt(body: string, previous: CheckoutAttempt | null, now = Date.now()): CheckoutAttempt {
   if (previous?.body === body && now - previous.created < 30 * 60_000) return previous

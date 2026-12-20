@@ -9,7 +9,7 @@ import { offeredMethods, type CheckoutMethod } from "../stripe/catalog"
 import { CheckoutBar } from "./checkout-bar"
 import { usePaymentChannel } from "./channel-context"
 import { discountTerm, needsExternalBrowser, planFinePrint, preselectedMethod } from "./copy"
-import { useProductQuote } from "./discount-context"
+import { useDiscount, useProductQuote } from "./discount-context"
 import { offerLabel, type Period } from "./offer"
 import { PayMethods } from "./pay-methods"
 import { checkoutTone, type ResolvedPick } from "./pick"
@@ -112,15 +112,16 @@ function PaymentMethodCheckout({ purchase }: { purchase: Purchase }) {
 function usePurchaseCheckout({ resolved, period, quote, locked, note }: Purchase, method: CheckoutMethod | null, open: boolean) {
   const t = useTranslations("paywall")
   const checkout = useCheckout()
+  const { ready } = useDiscount()
   const fine = useCheckoutFinePrint(resolved, period, method, quote)
   const external = needsExternalBrowser(useInWechat(), method) && !locked
   const guide = useWechatGuide(open && external, resolved.product.id)
   const pay = () => {
-    if (method && !locked) void checkout.start(resolved.product.id, method, quote.cents, quote.discount?.offer.code, resolved.product.revision)
+    if (method && !locked && ready) void checkout.start(resolved.product.id, method, quote.cents, quote.discount?.offer.code, resolved.product.revision)
   }
   const bar = {
     label: t("goToPayment"), fine, note, tone: checkoutTone(resolved), status: checkout.status, onClick: pay,
-    locked: locked ?? (method ? null : t("pricesInUsd")),
+    locked: locked ?? (!ready ? t("readingOffer") : method ? null : t("pricesInUsd")),
   }
   return {
     clearStatus: () => { checkout.clearStatus(); guide.reset() },

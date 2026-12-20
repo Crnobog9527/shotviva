@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react'
 
 import type { PendingDiscount } from '../../codes'
 
-type DiscountState = { buyer: boolean; guestCode: boolean; pending: PendingDiscount | null }
-export const NO_DISCOUNT: DiscountState = { buyer: false, guestCode: false, pending: null }
+// `ready`: the buyer's own offer has been read. Until then the paywall shows list prices, and a
+// checkout started from them would be refused as a changed offer once the server finds the code.
+type DiscountState = { buyer: boolean; guestCode: boolean; pending: PendingDiscount | null; ready: boolean }
+export const NO_DISCOUNT: DiscountState = { buyer: false, guestCode: false, pending: null, ready: true }
 const RELOAD = 'shotviva:discount-changed'
 
 export function refreshDiscount() {
@@ -15,7 +17,7 @@ export function refreshDiscount() {
 // Pricing prerenders public catalogue prices. The sheet reads the private offer only when
 // opened; a successful redemption refreshes both surfaces, including the page behind it.
 export function usePendingDiscount(active: boolean) {
-  const [state, setState] = useState(NO_DISCOUNT)
+  const [state, setState] = useState<DiscountState>({ ...NO_DISCOUNT, ready: false })
   useEffect(() => {
     if (!active) return
     let controller: AbortController
@@ -25,7 +27,7 @@ export function usePendingDiscount(active: boolean) {
       controller = request
       try {
         const response = await fetch('/api/codes/pending', { cache: 'no-store', signal: request.signal })
-        const data: DiscountState = response.ok ? await response.json() : NO_DISCOUNT
+        const data: DiscountState = response.ok ? { ...(await response.json()), ready: true } : NO_DISCOUNT
         if (!request.signal.aborted) setState(data)
       } catch {
         if (!request.signal.aborted) setState(NO_DISCOUNT)
