@@ -38,9 +38,15 @@ it('preserves tied and losing codes, reserving only the code that beats the memb
   await expect(quote('stripe', 1793)).rejects.toMatchObject({ code: 'CODE_CHECKOUT_OFFER_CHANGED' })
 })
 
-it('Waffo offers only the effective membership price', async () => {
+it('Waffo offers the member rate without a code, and a winning code at its own rounding', async () => {
+  vi.mocked(readPendingDiscount).mockResolvedValue(null)
   await expect(quote('waffo', 2241)).resolves.toMatchObject({ price: { cents: 2241 }, selectedCode: null })
-  expect(readPendingDiscount).not.toHaveBeenCalled()
+  // 15% of $24.90 is $3.735: Waffo takes $3.73 off ($21.17), Stripe rounds to $3.74 ($21.16).
+  vi.mocked(currentTier).mockResolvedValue(null)
+  vi.mocked(readPendingDiscount).mockResolvedValue(availableCode(15))
+  await expect(quote('waffo', 2116)).rejects.toMatchObject({ code: 'CODE_CHECKOUT_OFFER_CHANGED' })
+  await expect(quote('waffo', 2117)).resolves.toMatchObject({ price: { cents: 2490 }, selectedCode: { code: 'SAVED', percent: 15 } })
+  await expect(quote('stripe', 2116)).resolves.toMatchObject({ price: { cents: 2490 }, selectedCode: { code: 'SAVED', percent: 15 } })
 })
 
 
@@ -64,5 +70,5 @@ it('validates every displayed annual price including the exact amount after an e
   vi.mocked(readPendingDiscount).mockResolvedValue({ ...availableCode(20), products: ['max_yearly'] })
   await expect(start(89100)).rejects.toMatchObject({ code: 'CODE_CHECKOUT_OFFER_CHANGED' })
   await expect(start(71280)).resolves.toMatchObject({ price: { cents: 89100 }, selectedCode: { code: 'SAVED', percent: 20 } })
-  await expect(start(89100, 'waffo')).resolves.toMatchObject({ selectedCode: null })
+  await expect(start(71280, 'waffo')).resolves.toMatchObject({ price: { cents: 89100 }, selectedCode: { code: 'SAVED', percent: 20 } })
 })

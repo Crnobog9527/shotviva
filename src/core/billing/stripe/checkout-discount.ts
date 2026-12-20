@@ -12,7 +12,9 @@ import type { CheckoutBody } from './checkout'
 import type { StripeApi } from './client'
 
 const reserved = z.object({ status: z.literal('reserved'), code_id: z.uuid(), code: z.string(), percent: z.int().min(1).max(90),
-  stripe_coupon_id: z.string().min(1), prepared: z.boolean() })
+  stripe_coupon_id: z.string().min(1), prepared: z.boolean(),
+  // Read by the Waffo checkout to pick its coupon (waffo/coupons.ts); since migration 2074.
+  duration: z.enum(['once', 'repeating', 'forever']).optional(), months: z.int().positive().nullable().optional() })
 const reservation = z.discriminatedUnion('status', [reserved, z.object({ status: z.literal('in_use') }), z.object({ status: z.literal('expired') })])
 export type Discount = z.infer<typeof reserved> & { token: string; expiresAt: number }
 export const DISCOUNT_CANCEL_COOKIE = 'sv_code_checkout'

@@ -811,7 +811,7 @@ ALTER FUNCTION "admin"."catalog_budget"() OWNER TO "postgres";
 CREATE OR REPLACE FUNCTION "admin"."catalog_buyer_terms"("p_user" "uuid", "p_product" "text", "p_list" integer, "p_token" "uuid", "p_channel" "text", "p_unit" integer, "p_net" integer, "p_percent" integer, "p_params" "jsonb") RETURNS "void"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
-    AS $$
+    AS $_$
 declare
   tier text;
   member_cents integer := p_list;
@@ -834,17 +834,26 @@ begin
   if p_product in ('pack_m','pack_l') and array_position(tiers,tier) is not null then
     member_cents := ((p_list::bigint * pay_pct[array_position(tiers,tier)] +50)/100)::integer;
   end if;
-  if p_channel='stripe' then discount := public.checkout_discount(p_user,p_product); end if;
-  coupon_cents := p_list-((p_list::bigint*(discount->>'percent')::int+50)/100)::integer;
+  -- 2074: a Waffo attempt that names a percent is held to the code like a Stripe one.
+  if p_channel='stripe' or (p_channel='waffo' and p_percent is not null) then
+    discount := public.checkout_discount(p_user,p_product);
+  end if;
+  coupon_cents := p_list-((p_list::bigint*(discount->>'percent')::int
+    + case when p_channel='waffo' then 0 else 50 end)/100)::integer;
   if discount is not null and (plan_rank>0 or coupon_cents<member_cents) then
-    if (p_list,coupon_cents,(discount->>'percent')::int,discount->>'code_id',discount->>'stripe_coupon_id') is distinct from
-       (p_unit,p_net,p_percent,p_params#>>'{metadata,code_id}',p_params#>>'{discounts,0,coupon}') or not exists(
+    if (p_list,coupon_cents,(discount->>'percent')::int,discount->>'code_id') is distinct from
+       (p_unit,p_net,p_percent,p_params#>>'{metadata,code_id}')
+       or (p_channel='stripe' and discount->>'stripe_coupon_id' is distinct from p_params#>>'{discounts,0,coupon}')
+       or (p_channel='waffo' and (coalesce(p_params->>'couponId','') !~ '^CPN_[A-Za-z0-9]+$'
+         or p_params ? 'allowPromotionCodes' or p_params#>>'{metadata,quoted_net_cents}' is distinct from p_net::text))
+       or not exists(
          select from public.code_redemptions where id=(discount->>'redemption_id')::uuid and checkout_token=p_token
            and checkout_prepared and checkout_expires_at>now()) then raise exception 'CODE_CHECKOUT_OFFER_CHANGED'; end if;
-  elsif p_percent is not null or (p_unit,p_net) is distinct from (member_cents,member_cents) then
+  elsif p_percent is not null or (p_unit,p_net) is distinct from (member_cents,member_cents)
+     or (p_channel='waffo' and p_params ? 'couponId') then
     raise exception 'CODE_CHECKOUT_OFFER_CHANGED';
   end if;
-end $$;
+end $_$;
 
 
 ALTER FUNCTION "admin"."catalog_buyer_terms"("p_user" "uuid", "p_product" "text", "p_list" integer, "p_token" "uuid", "p_channel" "text", "p_unit" integer, "p_net" integer, "p_percent" integer, "p_params" "jsonb") OWNER TO "postgres";
@@ -15440,8 +15449,8 @@ begin
     end if;
     return jsonb_build_object('applied', false, 'rewarded', false, 'conflict', v_payment.code_discount_conflict);
   end if;
-  if (v_payment.channel = 'waffo' and p_code_id is not null)
-     or (v_payment.channel = 'stripe' and v_payment.stripe_session_id is null) then
+  -- 2074: a Waffo payment may carry a code too (its session's metadata, read by the webhook).
+  if v_payment.channel = 'stripe' and v_payment.stripe_session_id is null then
     raise exception 'INVALID_INPUT';
   end if;
 
@@ -15992,7 +16001,6 @@ CREATE OR REPLACE FUNCTION "public"."checkout_discount"("p_user" "uuid", "p_prod
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
-
 declare
   v_now timestamptz := clock_timestamp();
 begin
@@ -16001,7 +16009,8 @@ begin
   if public._in_active_org(p_user) then return null; end if;
   return (
     select jsonb_build_object('code_id', c.id, 'code', c.code, 'stripe_coupon_id', c.stripe_coupon_id,
-                              'percent', c.discount_percent, 'redemption_id', r.id)
+                              'percent', c.discount_percent, 'redemption_id', r.id,
+                              'duration', c.discount_duration, 'months', c.discount_months)
       from public.code_redemptions r
       join public.codes c on c.id = r.code_id
      where r.user_id = p_user and r.status = 'ok'

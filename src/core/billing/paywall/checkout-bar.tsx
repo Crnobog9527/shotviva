@@ -6,6 +6,7 @@ import type { MouseEvent } from "react"
 import { Link } from "../../i18n/ui"
 import { buttonVariants } from "../../ui/button"
 import { cn } from "../../ui/cn"
+import { usePaymentChannel } from "./channel-context"
 import type { CheckoutStatus } from "./use-checkout"
 
 // The button follows the pick (comps-v3-b paywall.html): safelight for Pro, gold foil for Max,
@@ -55,6 +56,13 @@ export function CheckoutBar({ label, fine, note, tone, status, locked, onClick, 
   )
 }
 
+// A Waffo page cannot be closed from our side: its discount stays held until it expires (30 minutes).
+function InUse() {
+  const t = useTranslations("paywall")
+  const waffo = usePaymentChannel() === "waffo"
+  return <span className="text-foreground">{t(waffo ? "codeCheckoutInUseWaffo" : "codeCheckoutInUse")}</span>
+}
+
 // The fine print, or what went wrong: a failed start, or the server refusing a plan that is
 // not higher than the one held, with the way to manage it.
 function FineLine({ status, fine }: { status: CheckoutStatus; fine: string }) {
@@ -62,7 +70,7 @@ function FineLine({ status, fine }: { status: CheckoutStatus; fine: string }) {
   if (status === "floor") return <span className="text-foreground">{t("codeCheckoutFloor")}</span>
   if (status === "org_member") return <span className="text-foreground">{t("orgMemberCheckout")}</span>
   if (status === "offer_changed") return <span className="text-foreground">{t("codeCheckoutChanged")}</span>
-  if (status === "in_use") return <span className="text-foreground">{t("codeCheckoutInUse")}</span>
+  if (status === "in_use") return <InUse />
   if (status === "error") return <span className="text-destructive">{t("error")}</span>
   if (status !== "refused") return <>{fine}</>
   return (
