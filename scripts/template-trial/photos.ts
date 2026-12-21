@@ -40,7 +40,12 @@ export async function ensureTestPhoto(deps: { db: SupabaseClient; store: ObjectS
   const matte = await matteOf(photo.bytes)
   // A see-through file gets a new id, so the black copy uploaded before the fix is not reused.
   const id = uuidFrom(matte ? digest(['matte', photo.hash]) : photo.hash)
-  if (await findTestPhoto(deps.db, id)) return id
+  if (await findTestPhoto(deps.db, id)) {
+    // Reused: counts as used now, so no other window's 30-day tidy (tidy.ts) deletes it mid-run.
+    const { error } = await deps.db.from('admin_test_photos').update({ last_used_at: new Date().toISOString() }).eq('id', id)
+    if (error) throw new Error('测试照片使用时间更新失败')
+    return id
+  }
   const key = `admin-tests/photos/${id}.jpg`
   await deps.store.put(key, await compress(photo.bytes, matte), 'image/jpeg')
   await confirmTestPhoto(deps, actorId, id, key)

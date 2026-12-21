@@ -29,6 +29,7 @@ import { peekCell, runAll, type CellResult, type RunContext } from './runner'
 import { summaryTable } from './summary'
 import { assertAdmin, effectiveModels, estimates } from './setup'
 import { scriptProviders } from './providers'
+import { tidyTestRuns } from './tidy'
 import { AppError } from '../../src/core/errors'
 import { formatTable } from '../template-apply/report'
 
@@ -129,6 +130,17 @@ async function main() {
   }
   onInterrupt(ctx)
   await finish(p, privateStore, ctx, await runAll(p.cells, ctx, p.options.concurrency, r => process.stdout.write(line(r))))
+  await tidy(deps, new Set(ctx.photoIds.values()))
+}
+
+// After finish: this run's results are already in .local/trials. Best effort, never fails the run.
+async function tidy(deps: Parameters<typeof tidyTestRuns>[0], keepPhotos: ReadonlySet<string>) {
+  try {
+    const { runs, photos, left } = await tidyTestRuns(deps, keepPhotos)
+    if (runs || photos || left) process.stdout.write(`试跑清理：删除 30 天前的试跑 ${runs} 条、测试照片 ${photos} 张${left ? `，还有 ${left} 个文件下次再删` : ''}\n`)
+  } catch {
+    process.stdout.write('试跑清理没完成，下次运行或打开后台试跑面板时会再试\n')
+  }
 }
 
 main().catch((error: unknown) => {
