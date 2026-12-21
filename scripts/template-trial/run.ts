@@ -130,14 +130,14 @@ async function main() {
   }
   onInterrupt(ctx)
   await finish(p, privateStore, ctx, await runAll(p.cells, ctx, p.options.concurrency, r => process.stdout.write(line(r))))
-  await tidy(deps, ctx.actorId)
+  await tidy(deps, new Set(ctx.photoIds.values()))
 }
 
 // After finish: this run's results are already in .local/trials. Best effort, never fails the run.
-async function tidy(deps: Parameters<typeof tidyTestRuns>[0], actorId: string) {
+async function tidy(deps: Parameters<typeof tidyTestRuns>[0], keepPhotos: ReadonlySet<string>) {
   try {
-    const { removed, left } = await tidyTestRuns(deps, actorId)
-    if (removed || left) process.stdout.write(`试跑清理：删除 ${removed} 条 30 天前或超出每模板 50 条的记录${left ? `，还有 ${left} 个文件下次再删` : ''}\n`)
+    const { runs, photos, left } = await tidyTestRuns(deps, keepPhotos)
+    if (runs || photos || left) process.stdout.write(`试跑清理：删除 30 天前的试跑 ${runs} 条、测试照片 ${photos} 张${left ? `，还有 ${left} 个文件下次再删` : ''}\n`)
   } catch {
     process.stdout.write('试跑清理没完成，下次运行或打开后台试跑面板时会再试\n')
   }
