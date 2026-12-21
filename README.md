@@ -57,6 +57,10 @@ pnpm templates:apply .local/templates/<batch>.json             # apply to the te
   prompt version; no prompt text). Needs `TEMPLATE_TOOLS_R2_ACCOUNT_ID`,
   `TEMPLATE_TOOLS_R2_ACCESS_KEY_ID` and `TEMPLATE_TOOLS_R2_SECRET_ACCESS_KEY` for the test site's
   buckets (the same keys let templates:apply upload covers and style references).
+  After each run it also runs the trial panel's cleanup (runs older than 30 days or beyond a
+  template's newest 50, covers kept; test photos unused for 30 days) and deletes their files from
+  the test bucket, so a result trimmed that way is made again (and paid for) if its cell is rerun;
+  the copies already in `.local/trials/` stay.
   A template with image slots takes `"slots": { "<slot key>": "<image path>" }` in an input set
   instead of `"photo"`; only the slots listed are sent.
 - Image slots: a template's `fields.images` may carry `"slots": [{ "key", "label", "help"?,
