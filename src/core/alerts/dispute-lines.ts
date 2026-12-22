@@ -1,4 +1,4 @@
-import type { DisputeEvidenceFacts, WaffoDisputeFacts } from './alert-kinds'
+import type { DisputeEvidenceFacts, WaffoComplaintAlert, WaffoDisputeFacts } from './alert-kinds'
 
 // T82: the evidence is drafted; say what is left for the Owner and by when.
 const STAGED_TODO: Record<DisputeEvidenceFacts['responder'], string> = {
@@ -31,4 +31,18 @@ export function waffoDisputeLine(facts: WaffoDisputeFacts, subject: string, cred
   const ban = facts.autoBanned ? '账号已自动封禁。' : ''
   const todo = `请到 Waffo 后台的 Risk 页面选择申诉或接受${due ? `，${due}` : ''}。`
   return `【拒付】${subject}${credits ? `，${credits}` : ''}。${ban}${STAGE[facts.stage]}${todo}不要再给这笔退款，否则会赔两次；如果是自动续费订阅，请在 Waffo 后台一并取消。`
+}
+
+// A buyer's complaint (not a chargeback). Escalated: the payment channel took it over, nothing to answer.
+const COMPLAINT: Record<WaffoComplaintAlert['stage'], string> = {
+  created: '发起了投诉',
+  reopened: '重新打开了投诉',
+  message: '的投诉有新消息',
+  escalated: '的投诉已被支付渠道接管',
+}
+
+export function waffoComplaintLine(alert: WaffoComplaintAlert, who: string, payment: string, due: string | null): string {
+  const head = `【买家投诉】${who} 对 ${payment} 这笔付款${COMPLAINT[alert.stage]}（${alert.wechat ? '微信支付' : 'Waffo 买家中心'}）。`
+  if (alert.stage === 'escalated') return `${head}Waffo 上已关闭，由渠道处理，可到 Waffo 后台的 Risk 页面查看。`
+  return `${head}请到 Waffo 后台的 Risk 页面回复${due ? `，${due}` : ''}。逾期不回复，Waffo 可能直接退款给买家。这不是银行拒付，积分和账号都没有动。`
 }

@@ -105,6 +105,13 @@ describe('notifyOwnerWith: sending', () => {
     expect(sent()[0]).toBe(`【退款】j***@gmail.com 的 Max 年付有一笔退款（这笔付了 $713.00），积分处理见后台。\n去后台看：https://shotviva.com/admin/users/${USER}`)
   })
 
+  it('reads who and what a Waffo complaint is about from the payment', async () => {
+    const db = fakeDb({ payments: { user_id: USER, product_id: 'max_yearly', amount_total: 71300, currency: 'usd' } })
+    const { deps, sent } = setup(db)
+    await notifyOwnerWith(deps, { kind: 'waffo_complaint', stage: 'created', complaintId: 'DSP_1', eventId: 'DSP_1', wechat: false, respondBy: null, waffoPaymentId: 'PAY_1', userId: null, productId: null, amount: null })
+    expect(sent()[0]).toContain('【买家投诉】j***@gmail.com 对 Max 年付 $713.00 这笔付款发起了投诉（Waffo 买家中心）。')
+  })
+
   it('still sends, without the name, when the user lookup fails', async () => {
     const db = fakeDb()
     db.auth.admin.getUserById.mockRejectedValue(new Error('auth down'))

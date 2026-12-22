@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
 import { maskPhone } from '../auth/phone/phone-number'
-import type { OwnerAlert, RefundAlert, TicketAlert } from './alert-kinds'
+import type { OwnerAlert, RefundAlert, TicketAlert, WaffoComplaintAlert } from './alert-kinds'
 import { LOOKUP_TIMEOUT_MS } from './failure-spike'
 
 // The lookups only the message needs, done in the after() work behind the dedupe and only when
@@ -37,8 +37,8 @@ const signal = () => AbortSignal.timeout(LOOKUP_TIMEOUT_MS)
 
 const waffoPaymentSchema = z.object({ user_id: z.uuid(), product_id: z.string(), amount_total: z.number().int(), currency: z.string() })
 
-// Waffo's refund.succeeded names the payment only (payments_waffo_payment_id_key).
-async function withWaffoPayment(db: SupabaseClient, alert: RefundAlert): Promise<RefundAlert> {
+// Waffo's refund.succeeded and dispute.* name the payment only (payments_waffo_payment_id_key).
+async function withWaffoPayment<T extends RefundAlert | WaffoComplaintAlert>(db: SupabaseClient, alert: T): Promise<T> {
   if (!alert.waffoPaymentId) return alert
   const { data } = await db
     .from('payments')
@@ -74,7 +74,7 @@ async function withTicketFacts(db: SupabaseClient, alert: TicketAlert): Promise<
 }
 
 async function withFacts(db: SupabaseClient, alert: OwnerAlert): Promise<OwnerAlert> {
-  if (alert.kind === 'refund') return withWaffoPayment(db, alert)
+  if (alert.kind === 'refund' || alert.kind === 'waffo_complaint') return withWaffoPayment(db, alert)
   if (alert.kind === 'ticket') return withTicketFacts(db, alert)
   return alert
 }

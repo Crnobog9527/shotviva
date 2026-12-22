@@ -180,3 +180,15 @@ describe('a Waffo chargeback', () => {
     expect(unmatched).toContain('/admin/orders')
   })
 })
+
+describe('a buyer complaint at Waffo', () => {
+  const base = { kind: 'waffo_complaint' as const, complaintId: 'DSP_1', eventId: 'DSP_1', wechat: true, respondBy: '2026-11-18T15:59:00Z', waffoPaymentId: 'PAY_1', userId: USER, productId: 'starter_monthly', amount: usd(1990) }
+
+  it('says where to answer and by when', () => {
+    const created = text({ ...base, stage: 'created' })
+    expect(created).toContain('Starter 月付 $19.90 这笔付款发起了投诉（微信支付）。请到 Waffo 后台的 Risk 页面回复，截止北京时间 11月18日 23:59。')
+    expect(created).toContain('积分和账号都没有动')
+    expect(text({ ...base, stage: 'message', respondBy: null })).toContain('的投诉有新消息（微信支付）。请到 Waffo 后台的 Risk 页面回复。')
+    expect(text({ ...base, stage: 'escalated' })).not.toContain('回复')
+  })
+})

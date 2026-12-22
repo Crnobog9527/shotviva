@@ -1,5 +1,5 @@
 import { INQUIRIES_COPY } from '../admin/inquiries-ui/copy'
-import { evidenceLine, waffoDisputeLine } from './dispute-lines'
+import { evidenceLine, waffoComplaintLine, waffoDisputeLine } from './dispute-lines'
 import { arkReconcile, paymentFeeReconcile } from './fee-reconcile-template'
 import { visitorText } from './visitor-text'
 import type {
@@ -322,6 +322,10 @@ const RENDERERS: { [K in OwnerAlertKind]: (alert: Extract<OwnerAlert, { kind: K 
   dispute_opened: disputeOpened,
   dispute_closed: disputeClosed,
   dispute_due_soon: disputeDueSoon,
+  waffo_complaint: (a, who) => ({
+    line: waffoComplaintLine(a, who, `${productName(a.productId)}${a.amount ? ` ${money(a.amount)}` : ''}`, a.respondBy && deadline(a.respondBy)),
+    path: userPath(a.userId),
+  }),
   payment_failed: paymentFailed,
   payment_received: paymentReceived,
   waffo_renewal_review: renewalReview,
