@@ -30,6 +30,7 @@ const ERRORS: Record<string, string> = {
   [DISPUTE_ERRORS.stripeAnswers]: COPY.errors.stripeAnswers,
   [DISPUTE_ERRORS.noEvidence]: COPY.errors.noEvidence,
   [DISPUTE_ERRORS.submitted]: COPY.errors.submitted,
+  [DISPUTE_ERRORS.waffo]: COPY.errors.waffo,
   DISPUTE_ALREADY_SUBMITTED: COPY.errors.submitted,
   DISPUTE_NOT_OURS: COPY.errors.stripeAnswers,
   DISPUTE_NOT_FOUND: COPY.errors.notFound,

@@ -39,7 +39,17 @@ export type DisputeEvidenceFacts = {
   draft: 'staged' | 'failed' | 'skipped'
 }
 
-export type DisputeOpenedAlert = PaymentFacts & { kind: 'dispute_opened'; disputeId: string; credits: Clawback | null; evidence?: DisputeEvidenceFacts }
+// A Waffo chargeback: answered in the Waffo Dashboard, never here. stage: a new case; its second
+// cycle; one we had won that turned (its credits went back already); or one that names no payment.
+export type WaffoDisputeFacts = { stage: 'filed' | 'second_cycle' | 'reversed' | 'unmatched'; dueBy: string | null; autoBanned: boolean }
+
+export type DisputeOpenedAlert = PaymentFacts & {
+  kind: 'dispute_opened'
+  disputeId: string
+  credits: Clawback | null
+  evidence?: DisputeEvidenceFacts
+  waffo?: WaffoDisputeFacts
+}
 
 // T82: the one reminder, three days before the deadline, while evidence we must submit is unsent.
 export type DisputeDueSoonAlert = PaymentFacts & { kind: 'dispute_due_soon'; disputeId: string; dueBy: string }
@@ -225,7 +235,7 @@ export type AlertBudget = 'tickets' | 'inquiries' | 'reports'
 const POLICIES: { [K in OwnerAlertKind]: (alert: Extract<OwnerAlert, { kind: K }>) => AlertPolicy } = {
   // Keyed by the refunded total, so a second partial refund on the same charge is a new message.
   refund: (a) => ({ key: `refund:${a.channel}:${a.refundId}:${a.refunded?.cents ?? ''}`, money: true }),
-  dispute_opened: (a) => ({ key: `dispute_opened:${a.disputeId}`, money: true }),
+  dispute_opened: (a) => ({ key: `dispute_opened:${a.disputeId}${a.waffo && a.waffo.stage !== 'filed' ? `:${a.waffo.stage}` : ''}`, money: true }),
   dispute_closed: (a) => ({ key: `dispute_closed:${a.disputeId}`, money: true }),
   dispute_due_soon: (a) => ({ key: `dispute_due_soon:${a.disputeId}`, money: true }),
   waffo_renewal_review: (a) => ({ key: `waffo_renewal:${a.paymentId}`, money: true }),

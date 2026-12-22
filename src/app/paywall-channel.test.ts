@@ -67,22 +67,22 @@ describe('method picker order and starting pick', () => {
 })
 
 describe('WeChat Pay cap note', () => {
-  // Owner 2026-11-21: Waffo's WeChat Pay cap (CN¥1,000 a payment and a month) before leaving for
-  // Waffo; Alipay has no cap. Only on Waffo with WeChat Pay on; over the cap the stronger line.
-  it('Waffo with WeChat Pay on states the ¥1,000 cap, stronger over it; never on Stripe or with it off', () => {
+  // Waffo's WeChat Pay cap ($420 / ¥3,000 a payment, docs read 2026-12-22) before leaving for
+  // Waffo. Only on Waffo with WeChat Pay on; over the cap the stronger line.
+  it('Waffo with WeChat Pay on states the ¥3,000 cap, stronger over it; never on Stripe or with it off', () => {
     const zh = createTranslator({ locale: 'zh', messages: zhMessages, namespace: 'paywall' }) as unknown as typeof t
     expect(wechatCapNote('stripe', true, 95000)).toBeNull()
     expect(wechatCapNote('waffo', false, 95000)).toBeNull()
     const general = wechatCapNote('waffo', true, null)!
     expect(general.over).toBe(false)
-    expect(say(general)).toBe('WeChat\u00a0Pay takes up to ¥1,000 per payment and per month. Above that, use Alipay (no limit) or a card.')
-    expect(zh(general.key)).toBe('微信支付单笔和每月累计最多 ¥1,000，超出请用支付宝（不限额）或银行卡。')
-    for (const cents of [990, 2241, 4990, 9900]) expect(wechatCapNote('waffo', true, cents)!.over).toBe(false)
-    for (const cents of [19200, 48000, 95000]) {
+    expect(say(general)).toBe('WeChat\u00a0Pay takes up to ¥3,000 per payment. Above that, use Alipay or a card.')
+    expect(zh(general.key)).toBe('微信支付单笔最多 ¥3,000，超出请用支付宝或银行卡。')
+    for (const cents of [990, 2241, 4990, 9900, 19200, 42000]) expect(wechatCapNote('waffo', true, cents)!.over).toBe(false)
+    for (const cents of [42001, 48000, 95000]) {
       const over = wechatCapNote('waffo', true, cents)!
       expect(over.over).toBe(true)
-      expect(say(over)).toBe("This purchase is over WeChat\u00a0Pay's ¥1,000 limit. Pay with Alipay or a card.")
-      expect(zh(over.key)).toBe('这笔金额超过微信支付 ¥1,000 的限额，请用支付宝或银行卡付款。')
+      expect(say(over)).toBe("This purchase is over WeChat\u00a0Pay's ¥3,000 limit. Pay with Alipay or a card.")
+      expect(zh(over.key)).toBe('这笔金额超过微信支付单笔 ¥3,000 的限额，请用支付宝或银行卡付款。')
     }
   })
 

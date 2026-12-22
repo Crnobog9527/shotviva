@@ -4243,11 +4243,12 @@ CREATE OR REPLACE FUNCTION "public"."_link_early_payment_disputes"() RETURNS "tr
 declare
   d public.payment_disputes;
   claw jsonb;
+  v_ref text := coalesce(new.stripe_charge_id, new.waffo_payment_id);
   closed_rows public.payment_disputes[] := '{}';
 begin
-  perform pg_advisory_xact_lock(hashtextextended(new.stripe_charge_id, 914));
+  perform pg_advisory_xact_lock(hashtextextended(v_ref, 914));
   for d in select * from public.payment_disputes
-            where stripe_charge_id = new.stripe_charge_id and payment_id is null
+            where stripe_charge_id = v_ref and payment_id is null
             order by created_at, stripe_dispute_id for update
   loop
     -- Replay the open and (if present) close within this subtransaction. T71
@@ -4297,8 +4298,13 @@ CREATE OR REPLACE FUNCTION "public"."_match_dispute_before_insert"() RETURNS "tr
     AS $$
 begin
   perform pg_advisory_xact_lock(hashtextextended(new.stripe_charge_id, 914));
-  select p.id, p.user_id into new.payment_id, new.user_id from public.payments p
-   where p.stripe_charge_id = new.stripe_charge_id for update;
+  if new.stripe_charge_id like 'PAY\_%' then
+    select p.id, p.user_id into new.payment_id, new.user_id from public.payments p
+     where p.waffo_payment_id = new.stripe_charge_id for update;
+  else
+    select p.id, p.user_id into new.payment_id, new.user_id from public.payments p
+     where p.stripe_charge_id = new.stripe_charge_id for update;
+  end if;
   return new;
 end;
 $$;
@@ -6323,6 +6329,9 @@ CREATE TABLE IF NOT EXISTS "public"."payment_disputes" (
     "closed_status" "text",
     "closed_at" timestamp with time zone,
     "credits_restored" integer DEFAULT 0 NOT NULL,
+    "waffo_status" "text",
+    "waffo_cycle" "text",
+    "waffo_event_at" timestamp with time zone,
     CONSTRAINT "payment_disputes_amount_check" CHECK (("amount" >= 0)),
     CONSTRAINT "payment_disputes_check" CHECK ((("submitted_by" IS NULL) OR ("submitted_at" IS NOT NULL))),
     CONSTRAINT "payment_disputes_clawback_shortfall_check" CHECK (("clawback_shortfall" >= 0)),
@@ -6332,8 +6341,10 @@ CREATE TABLE IF NOT EXISTS "public"."payment_disputes" (
     CONSTRAINT "payment_disputes_currency_check" CHECK (("currency" ~ '^[a-z]{3}$'::"text")),
     CONSTRAINT "payment_disputes_reason_check" CHECK (("length"("reason") > 0)),
     CONSTRAINT "payment_disputes_responder_check" CHECK (("responder" = ANY (ARRAY['shotviva'::"text", 'stripe'::"text"]))),
-    CONSTRAINT "payment_disputes_stripe_charge_id_check" CHECK (("stripe_charge_id" ~ '^(ch|py)_'::"text")),
-    CONSTRAINT "payment_disputes_stripe_dispute_id_check" CHECK (("stripe_dispute_id" ~ '^(dp|du)_'::"text"))
+    CONSTRAINT "payment_disputes_stripe_charge_id_check" CHECK (("stripe_charge_id" ~ '^(ch|py|PAY)_'::"text")),
+    CONSTRAINT "payment_disputes_stripe_dispute_id_check" CHECK (("stripe_dispute_id" ~ '^(dp|du|CHB)_'::"text")),
+    CONSTRAINT "payment_disputes_waffo_cycle_check" CHECK ((("length"("waffo_cycle") >= 1) AND ("length"("waffo_cycle") <= 64))),
+    CONSTRAINT "payment_disputes_waffo_status_check" CHECK ((("length"("waffo_status") >= 1) AND ("length"("waffo_status") <= 64)))
 );
 
 
@@ -14973,6 +14984,19 @@ $$;
 ALTER FUNCTION "public"."admin_view_work"("p_job_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_waffo_dispute_states"("p_ids" "text"[]) RETURNS TABLE("id" "text", "status" "text", "cycle" "text", "closed_status" "text", "due_by" timestamp with time zone)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select d.stripe_dispute_id, d.waffo_status, d.waffo_cycle, d.closed_status, d.due_by
+    from public.payment_disputes d
+   where d.stripe_dispute_id = any (p_ids[1:100]) and d.waffo_status is not null;
+$$;
+
+
+ALTER FUNCTION "public"."admin_waffo_dispute_states"("p_ids" "text"[]) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."admin_waffo_renewal_review"("p_ticket" "uuid") RETURNS "jsonb"
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -17739,12 +17763,17 @@ begin
 
   -- Locked first: every T71 path locks the payment before the profile (and before other
   -- disputes of it), so a refund and a dispute arriving together cannot deadlock.
-  select * into v_payment from public.payments where stripe_charge_id = p_charge_id for update;
+  if p_charge_id like 'PAY\_%' then
+    select * into v_payment from public.payments where waffo_payment_id = p_charge_id for update;
+  else
+    select * into v_payment from public.payments where stripe_charge_id = p_charge_id for update;
+  end if;
   -- 2033: credits that went to an org pool are clawed back from it; its row before the profile.
   if v_payment.id is not null then
     perform 1 from public.orgs where id = public._payment_credits_org(v_payment) for no key update;
   end if;
   v_managed := case
+    when p_charge_id like 'PAY\_%' then false
     when v_payment.id is null then p_managed_default
     when v_payment.method = 'cn_card' then false
     when v_payment.method = 'card' then coalesce(
@@ -20500,6 +20529,118 @@ $$;
 
 
 ALTER FUNCTION "public"."record_payment_issue"("p_charge_id" "text", "p_kind" "text", "p_amount_refunded" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."record_waffo_chargeback"("p_case_id" "text", "p_payment_ref" "text", "p_cycle" "text", "p_status" "text", "p_outcome" "text", "p_event_at" timestamp with time zone, "p_amount" integer, "p_currency" "text", "p_reason" "text", "p_due_by" timestamp with time zone) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_row public.payment_disputes;
+  v_payment public.payments;
+  v_other public.payment_disputes;
+  v_opened jsonb;
+  v_closed jsonb;
+  v_created boolean := false;
+  v_reversed boolean := false;
+  v_superseded boolean := false;
+  v_second_cycle boolean := false;
+  v_known boolean;
+  v_facts jsonb;
+begin
+  if p_case_id is null or p_case_id !~ '^CHB_' or p_payment_ref is null or p_payment_ref !~ '^PAY_'
+     or p_status is null or p_event_at is null or p_reason is null
+     or p_outcome is null or p_outcome not in ('open', 'won', 'lost') or p_amount < 0 then
+    raise exception 'INVALID_INPUT' using detail = 'case, payment, status, outcome, event time and reason are required';
+  end if;
+
+  -- Events of one payment's cases run one at a time. Only this function takes this lock, first.
+  perform pg_advisory_xact_lock(hashtextextended('waffo_chargeback:' || p_payment_ref, 2082));
+
+  select * into v_payment from public.payments where waffo_payment_id = p_payment_ref;
+  select * into v_row from public.payment_disputes where stripe_dispute_id = p_case_id;
+  v_known := found;
+  if v_known and v_row.stripe_charge_id <> p_payment_ref then
+    raise exception 'INVALID_INPUT' using detail = 'the case belongs to another payment';
+  end if;
+  v_facts := jsonb_build_object('user_id', v_payment.user_id, 'payment_id', v_payment.id, 'product_id', v_payment.product_id,
+    'waffo_order_id', v_payment.waffo_order_id);
+
+  if v_known and (p_event_at < v_row.waffo_event_at or (p_event_at = v_row.waffo_event_at and p_status = v_row.waffo_status)) then
+    return v_facts || jsonb_build_object('stale', true, 'created', false, 'closed', false, 'superseded', false, 'reversed', false, 'second_cycle', false,
+      'amount', v_row.amount, 'currency', v_row.currency);
+  end if;
+
+  -- Waffo may move the same case into its second cycle instead of filing another one.
+  v_second_cycle := p_cycle = 'SECOND_CYCLE' and v_row.waffo_cycle is distinct from 'SECOND_CYCLE';
+  if not v_known then
+    v_opened := public.open_payment_dispute(p_case_id, p_payment_ref,
+      coalesce(p_amount, v_payment.amount_total, 0), coalesce(p_currency, v_payment.currency, 'usd'), p_reason, p_due_by, false);
+    v_created := true;
+  end if;
+
+  update public.payment_disputes
+     set waffo_status = p_status,
+         waffo_cycle = coalesce(p_cycle, waffo_cycle),
+         waffo_event_at = p_event_at,
+         -- A new deadline is a new thing to answer: it is reminded about again.
+         reminded_at = case when p_due_by is distinct from due_by and p_due_by is not null then null else reminded_at end,
+         due_by = coalesce(p_due_by, due_by)
+   where stripe_dispute_id = p_case_id
+  returning * into v_row;
+
+  if v_row.waffo_cycle = 'SECOND_CYCLE' then
+    for v_other in select * from public.payment_disputes
+      where stripe_charge_id = p_payment_ref and stripe_dispute_id <> p_case_id
+        and waffo_cycle is distinct from 'SECOND_CYCLE' and coalesce(closed_status, 'open') not in ('won', 'warning_closed')
+      order by created_at, stripe_dispute_id
+    loop
+      update public.payment_disputes set closed_at = null, closed_status = null
+       where stripe_dispute_id = v_other.stripe_dispute_id and closed_at is not null;
+      perform public.close_payment_dispute(v_other.stripe_dispute_id, 'warning_closed');
+    end loop;
+  elsif exists (select 1 from public.payment_disputes
+      where stripe_charge_id = p_payment_ref and stripe_dispute_id <> p_case_id and waffo_cycle = 'SECOND_CYCLE') then
+    v_superseded := true;
+    if v_row.closed_at is null then
+      perform public.close_payment_dispute(p_case_id, 'warning_closed');
+    end if;
+  end if;
+
+  if not v_superseded then
+    if v_row.closed_status in ('won', 'warning_closed') then
+      v_reversed := p_outcome <> 'won';
+    else
+      if v_row.closed_status is not null and p_outcome <> 'lost' then
+        update public.payment_disputes set closed_at = null, closed_status = null where stripe_dispute_id = p_case_id;
+      end if;
+      if p_outcome <> 'open' then
+        v_closed := public.close_payment_dispute(p_case_id, p_outcome);
+      end if;
+    end if;
+  end if;
+
+  return v_facts || jsonb_build_object(
+    'stale', false,
+    'created', v_created,
+    -- Closed by this event (a repeated final status is not a second close).
+    'closed', coalesce((v_closed ->> 'first_close')::boolean, false),
+    'superseded', v_superseded,
+    'reversed', v_reversed,
+    'second_cycle', coalesce(v_second_cycle, false),
+    'auto_banned', coalesce((v_opened ->> 'auto_banned')::boolean, false),
+    -- What the payment has given up once this case opened, before any close gave it back.
+    'credits_clawed_back', (v_opened ->> 'credits_clawed_back')::integer,
+    'clawback_shortfall', (v_opened ->> 'clawback_shortfall')::integer,
+    'credits_restored', coalesce((v_closed ->> 'credits_restored')::integer, 0),
+    'amount', v_row.amount,
+    'currency', v_row.currency
+  );
+end;
+$$;
+
+
+ALTER FUNCTION "public"."record_waffo_chargeback"("p_case_id" "text", "p_payment_ref" "text", "p_cycle" "text", "p_status" "text", "p_outcome" "text", "p_event_at" timestamp with time zone, "p_amount" integer, "p_currency" "text", "p_reason" "text", "p_due_by" timestamp with time zone) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."record_waffo_refund"("p_payment_id" "text", "p_refund_ref" "text", "p_amount" integer DEFAULT NULL::integer) RETURNS "jsonb"
@@ -28052,6 +28193,10 @@ CREATE OR REPLACE TRIGGER "link_disputes_payment_insert" AFTER INSERT ON "public
 
 
 
+CREATE OR REPLACE TRIGGER "link_disputes_waffo_payment_insert" AFTER INSERT ON "public"."payments" FOR EACH ROW WHEN ((("new"."waffo_payment_id" IS NOT NULL) AND ("new"."stripe_charge_id" IS NULL))) EXECUTE FUNCTION "public"."_link_early_payment_disputes"();
+
+
+
 CREATE OR REPLACE TRIGGER "match_unlinked_dispute" BEFORE INSERT ON "public"."payment_disputes" FOR EACH ROW WHEN (("new"."payment_id" IS NULL)) EXECUTE FUNCTION "public"."_match_dispute_before_insert"();
 
 
@@ -32192,6 +32337,11 @@ GRANT ALL ON FUNCTION "public"."admin_view_work"("p_job_id" "uuid") TO "service_
 
 
 
+REVOKE ALL ON FUNCTION "public"."admin_waffo_dispute_states"("p_ids" "text"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_waffo_dispute_states"("p_ids" "text"[]) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."admin_waffo_renewal_review"("p_ticket" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_waffo_renewal_review"("p_ticket" "uuid") TO "service_role";
 
@@ -33111,6 +33261,11 @@ GRANT ALL ON FUNCTION "public"."record_payment_context"("p_session_id" "text", "
 
 REVOKE ALL ON FUNCTION "public"."record_payment_issue"("p_charge_id" "text", "p_kind" "text", "p_amount_refunded" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."record_payment_issue"("p_charge_id" "text", "p_kind" "text", "p_amount_refunded" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."record_waffo_chargeback"("p_case_id" "text", "p_payment_ref" "text", "p_cycle" "text", "p_status" "text", "p_outcome" "text", "p_event_at" timestamp with time zone, "p_amount" integer, "p_currency" "text", "p_reason" "text", "p_due_by" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."record_waffo_chargeback"("p_case_id" "text", "p_payment_ref" "text", "p_cycle" "text", "p_status" "text", "p_outcome" "text", "p_event_at" timestamp with time zone, "p_amount" integer, "p_currency" "text", "p_reason" "text", "p_due_by" timestamp with time zone) TO "service_role";
 
 
 

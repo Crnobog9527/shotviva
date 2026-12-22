@@ -25,9 +25,11 @@ export const DISPUTE_ERRORS = {
   stripeAnswers: 'Stripe answers this dispute',
   noEvidence: 'no evidence staged',
   submitted: 'evidence already submitted',
+  waffo: 'answered in the Waffo Dashboard',
 } as const
 
-const disputeId = z.string().regex(/^(dp|du)_[A-Za-z0-9]+$/)
+// CHB_: a Waffo chargeback (core/billing/waffo/chargeback.ts), read by the same admin page.
+const disputeId = z.string().regex(/^(dp|du|CHB)_[A-Za-z0-9]+$/)
 
 export async function loadDisputeRow(db: RpcClient, id: unknown): Promise<DisputeRow> {
   const parsed = disputeId.safeParse(id)
@@ -44,6 +46,7 @@ export async function loadLiveDispute(stripe: StripeApi, id: string): Promise<Li
 
 async function openForEdit(deps: ManageDeps, id: unknown): Promise<{ row: DisputeRow; live: LiveDispute }> {
   const row = await loadDisputeRow(deps.db, id)
+  if (row.stripe_dispute_id.startsWith('CHB_')) throw new AppError('CONFLICT', DISPUTE_ERRORS.waffo)
   if (row.submitted_at) throw new AppError('CONFLICT', DISPUTE_ERRORS.submitted)
   const live = await loadLiveDispute(deps.stripe, row.stripe_dispute_id)
   if (!live.open) throw new AppError('CONFLICT', DISPUTE_ERRORS.closed)

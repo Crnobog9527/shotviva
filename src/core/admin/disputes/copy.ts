@@ -1,7 +1,7 @@
 // /admin/disputes copy (DESIGN §7: admin is Chinese only, copy beside the feature).
 export const DISPUTES_COPY = {
   title: '拒付',
-  intro: '持卡人向发卡行发起拒付后，这里自动整理好申诉证据（已作为草稿存到 Stripe，还没提交）。检查、补充后点「提交申诉」，只能提交一次。',
+  intro: '持卡人向发卡行发起拒付后，这里自动整理好申诉证据（已作为草稿存到 Stripe，还没提交）。检查、补充后点「提交申诉」，只能提交一次。Waffo 的拒付也列在这里，要到 Waffo 后台处理。',
   empty: '还没有拒付',
   emptyBody: '收到拒付时会自动出现在这里，并在飞书 / Sentry 提醒你。',
   columns: { amount: '金额', user: '用户', reason: '原因', status: '状态', due: '截止', received: '收到', responder: '谁来应诉' },
@@ -18,12 +18,21 @@ export const DISPUTES_COPY = {
   next: '下一页',
   open: '查看',
   stripeLink: '在 Stripe 后台打开',
+  waffo: {
+    noRefund: '不要再给这笔付款退款，否则会赔两次。',
+    hint: '这笔是 Waffo 收的款。申诉或接受只能在 Waffo 后台的 Risk 页面操作，请在截止前处理；如果是自动续费订阅，也请在 Waffo 后台取消。结果出来后这里会自动更新，胜诉会自动还回积分。',
+    caseId: 'Waffo 拒付编号',
+    paymentId: 'Waffo 付款编号',
+    link: '打开 Waffo 后台',
+    url: 'https://pancake.waffo.ai/merchant/dashboard',
+  },
   back: '← 拒付列表',
   errors: {
     notFound: '没找到这笔拒付',
     closed: 'Stripe 上这笔拒付已经不能再提交证据（可能已提交、已过期或已结案）',
     stripeAnswers: '这笔由 Stripe 应诉，不能从这里提交',
     noEvidence: '还没有证据草稿，不能提交',
+    waffo: '这笔要到 Waffo 后台处理，不能从这里提交',
     submitted: '这笔已经提交过了，只能提交一次',
     text: '补充说明要在 1 到 20000 个字符之间',
     file: '附件只收 PDF、PNG、JPG，不超过 4MB',

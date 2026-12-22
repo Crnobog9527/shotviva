@@ -6,6 +6,7 @@ import { daysLeft, toCard } from '../disputes-ui/view-model'
 import { sniffEvidenceFile } from './commands'
 import { reminderCandidates } from './reminders'
 import type { DisputeListItem } from './repository'
+import { waffoLive } from './waffo'
 
 // T82: the admin 「拒付」 page's pure parts.
 
@@ -73,6 +74,25 @@ describe('toCard', () => {
   it('falls back to our row when Stripe cannot be read', () => {
     expect(toCard(item({ live: null, submitted_at: now }), now).status).toBe('已提交')
     expect(toCard(item({ email: null, user_id: null }), now).user).toBe('（账号已删除或付款不在表里）')
+  })
+})
+
+describe('Waffo cases', () => {
+  const due = new Date(now.getTime() + 2 * day)
+  const waffo = (status: string, closed: string | null = null) =>
+    item({ stripe_dispute_id: 'CHB_1', reason: 'waffo_chargeback', live: waffoLive({ id: 'CHB_1', status, cycle: 'FIRST_CYCLE', closed_status: closed, due_by: due }) })
+
+  it('counts down and reminds only while Waffo waits for our answer', () => {
+    expect(toCard(waffo('ACTION_REQUIRED'), now)).toMatchObject({ tone: 'urgent', daysLeft: '还剩 2 天', reason: '银行拒付（Waffo 收款）' })
+    expect(toCard(waffo('UNDER_REVIEW'), now)).toMatchObject({ tone: 'waiting', daysLeft: null })
+    expect(reminderCandidates([waffo('ACTION_REQUIRED')], now)).toEqual(['CHB_1'])
+    expect(reminderCandidates([waffo('UNDER_REVIEW')], now)).toEqual([])
+  })
+
+  it('shows how it ended', () => {
+    expect(toCard(waffo('WON', 'won'), now)).toMatchObject({ tone: 'done', status: '胜诉' })
+    expect(toCard(waffo('EXPIRED', 'lost'), now)).toMatchObject({ tone: 'lost', status: '败诉' })
+    expect(toCard(waffo('ACTION_REQUIRED', 'warning_closed'), now)).toMatchObject({ tone: 'done', status: '已转入第二轮', daysLeft: null })
   })
 })
 

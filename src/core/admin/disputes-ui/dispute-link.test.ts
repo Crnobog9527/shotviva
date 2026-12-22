@@ -11,6 +11,7 @@ import { disputeAdminPath } from '@/core/billing/stripe'
 
 import { DisputesList } from './disputes-list'
 import type { DisputeCard } from './view-model'
+import { WaffoDisputeDetail } from './waffo-detail'
 
 // Codex on #307 (ff3d884): the list linked /admin/disputes/du_1UZFae…, the proxy lowercased the
 // path (建站规格 R4) and the case-sensitive Stripe id no longer matched: 404. Every link to a
@@ -59,5 +60,20 @@ describe('links to one dispute', () => {
       { who: null, origin: 'https://shotviva.com', testSite: false },
     )
     resolves(link.replace('去后台看：', ''))
+  })
+})
+
+describe('a Waffo case', () => {
+  it('says to answer at Waffo and not to refund, with no way to act from here', () => {
+    const at = new Date('2026-12-22T00:00:00Z')
+    const row = {
+      stripe_dispute_id: 'CHB_1', stripe_charge_id: 'PAY_1', payment_id: 1, user_id: null, email: null, product_id: 'pack_s', amount: 990, currency: 'usd',
+      reason: 'waffo_chargeback', responder: 'shotviva' as const, due_by: at, auto_banned_at: at, evidence_drafted_at: null, submitted_at: null, reminded_at: null, created_at: at,
+    }
+    const html = renderToStaticMarkup(createElement(WaffoDisputeDetail, { row, live: null, now: at }))
+    expect(html).toContain('不要再给这笔付款退款')
+    expect(html).toContain('CHB_1')
+    expect(html).toContain('PAY_1')
+    expect(html).not.toMatch(/Stripe|<button|<form/)
   })
 })

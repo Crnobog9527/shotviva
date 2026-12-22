@@ -26,7 +26,7 @@ import type { Discount } from '../stripe/checkout-discount'
 // Waffo subscription product that renews every month or year (cards, Apple Pay and Google Pay on the page); paid by
 // Alipay it buys one period (+30 / +365 days, same credits) as a one-time product; a pack is
 // always one-time. WeChat Pay appears on one-time pages only, where the store offers it
-// (WAFFO_WECHAT_PAY); a price over its CN¥1,000 cap leaves it out (wechat-limit.ts).
+// (WAFFO_WECHAT_PAY); a price over its $420 cap leaves it out (wechat-limit.ts).
 // The webhook trusts nothing from the browser: it reads user and product from the order
 // metadata set here with the API key (Waffo ignores metadata from public, slug-auth sessions).
 
