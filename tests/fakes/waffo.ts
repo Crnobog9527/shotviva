@@ -111,3 +111,47 @@ export function subscriptionState(input: {
     },
   }
 }
+
+type ChargebackInput = {
+  caseId?: string
+  paymentId: string | null
+  status: string | null
+  updated?: boolean
+  cycle?: 'FIRST_CYCLE' | 'SECOND_CYCLE' | null
+  amount?: string | null
+  currency?: string | null
+  deadline?: string | null
+  timestamp?: string
+}
+
+export const chargebackId = () => `CHB_${randomUUID().replaceAll('-', '').slice(0, 22)}`
+
+// chargeback.filed / chargeback.updated as documented (docs.waffo.ai Webhooks, read 2026-12-22).
+export function chargeback(input: ChargebackInput) {
+  const id = input.caseId ?? chargebackId()
+  const timestamp = input.timestamp ?? new Date().toISOString()
+  return {
+    id,
+    timestamp,
+    eventType: input.updated ? 'chargeback.updated' : 'chargeback.filed',
+    eventId: input.updated ? `${id}-${timestamp}` : id,
+    storeId: WAFFO_STORE,
+    storeName: 'Shotviva test',
+    mode: 'test',
+    data: {
+      orderId: 'ORD_x',
+      ...(input.paymentId === null ? {} : { paymentId: input.paymentId }),
+      chargeback: {
+        chargebackId: id,
+        pspChargebackId: null,
+        lifeCycle: input.cycle === undefined ? 'FIRST_CYCLE' : input.cycle,
+        status: input.status,
+        disputedAmount: input.amount === undefined ? '21.49' : input.amount,
+        currency: input.currency === undefined ? 'USD' : input.currency,
+        chargebackFee: '25.00',
+        feeCurrency: 'USD',
+        deadline: input.deadline === undefined ? new Date(Date.now() + 10 * 86_400_000).toISOString() : input.deadline,
+      },
+    },
+  }
+}

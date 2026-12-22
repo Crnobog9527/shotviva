@@ -9,7 +9,7 @@ import {
   type Counters, type Issue, type Look, type PaymentView, type ReconcileDeps,
 } from './view'
 
-// F4, Waffo (F1 §3): a payment's (or refund's) real fee is settlementInfo.feeAmount, there only
+// F4, Waffo (F1 §3): a payment's (or refund's) real fee is in settlementInfo (USD, waffo-settlement.ts), there only
 // once Waffo has settled it, 9.6–10.1 days later. Until then the estimate stands (written here
 // too when the webhook wrote nothing). Settled → one `waffo_settlement` revision, final.
 
@@ -46,7 +46,7 @@ function finalWrite(view: PaymentView, item: Item, fee: number, target: FeeTarge
 }
 
 async function settledStep(deps: ReconcileDeps, counters: Counters, view: PaymentView, item: Item, settled: WaffoSettlement): Promise<Step> {
-  if (settled.currency !== 'usd') throw new AppError('INTERNAL', `Waffo fee not in USD (${settled.currency.slice(0, 8)})`)
+  if (settled.currency !== 'usd') throw new AppError('INTERNAL', `Waffo fee not in USD (${settled.currency.slice(0, 32)})`)
   const key = item.refundId === null ? 'charge' : item.refundId
   const issue = mismatchIssue(view, scopeOf(view, item.refundId), settled.feeCents, item.kind, `mismatch:${key}`)
   const target = await targetOf(deps, view.payment_id)

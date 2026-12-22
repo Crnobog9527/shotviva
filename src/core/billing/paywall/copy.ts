@@ -23,7 +23,7 @@ export function methodLabel(channel: PaymentChannel, method: CheckoutMethod, wec
   return { key: wechatPay ? "wallet" : "alipay" }
 }
 
-// Waffo's WeChat Pay takes at most CN¥1,000 a payment and a month (wechat-limit.ts); Alipay has no
+// Waffo's WeChat Pay takes at most $420 a payment (wechat-limit.ts); Alipay has no such
 // cap. Shown before the buyer leaves for Waffo, only while Waffo offers WeChat Pay; a price over
 // the cap gets the stronger line. Stripe's WeChat Pay has no such cap in this copy.
 export function wechatCapNote(channel: PaymentChannel, wechatPay: boolean, cents: number | null): (PaywallMessage & { over: boolean }) | null {

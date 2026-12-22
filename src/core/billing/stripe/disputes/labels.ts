@@ -17,6 +17,7 @@ export const REASON_ZH: Record<string, string> = {
   incorrect_account_details: '账户信息有误',
   insufficient_funds: '余额不足',
   check_returned: '支票退回',
+  waffo_chargeback: '银行拒付（Waffo 收款）',
 }
 
 export const STATUS_ZH: Record<string, string> = {
@@ -30,6 +31,7 @@ export const STATUS_ZH: Record<string, string> = {
   won: '胜诉',
   lost: '败诉',
   prevented: '已阻止',
+  second_cycle_opened: '已转入第二轮',
 }
 
 // The states in which Stripe still takes evidence.

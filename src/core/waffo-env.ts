@@ -55,7 +55,7 @@ export const waffoEnvShape = {
   // checkouts (T50). Alipay and the packs keep using WAFFO_PRODUCT_IDS.
   WAFFO_SUBSCRIPTION_PRODUCT_IDS: z.preprocess(blankAsUnset, z.preprocess(parseJson, waffoSubscriptionIdsSchema).optional()),
   // WeChat Pay on Waffo's one-time checkout (Owner 2026-11-21): the paywall names it on the wallet
-  // line with its CN¥1,000 cap. Turn on only once the Waffo store offers WeChat Pay.
+  // line with its $420 cap. Turn on only once the Waffo store offers WeChat Pay.
   WAFFO_WECHAT_PAY: z.preprocess(blankAsUnset, z.enum(['on', 'off']).default('off')),
 }
 

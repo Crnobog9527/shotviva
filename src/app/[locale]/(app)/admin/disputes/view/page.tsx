@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
-import { AdminPage, DISPUTES_COPY, DisputeDetail, reconcileSubmitted } from '@/core/admin'
+import { AdminPage, DISPUTES_COPY, DisputeDetail, isWaffoDispute, reconcileSubmitted, waffoLiveById, WaffoDisputeDetail } from '@/core/admin'
 import { createAdminSupabase, requireAdmin } from '@/core/auth'
 import { loadDisputeRow, loadLiveDispute, stripeClient } from '@/core/billing/stripe'
 import { serverEnv } from '@/core/env'
@@ -26,6 +26,14 @@ export default async function AdminDisputePage({ searchParams }: PageProps<'/[lo
   const db = createAdminSupabase()
   const found = await loadDisputeRow(db, id).catch(() => null)
   if (!found) notFound()
+  if (isWaffoDispute(found.stripe_dispute_id)) {
+    const states = await waffoLiveById(db, [found.stripe_dispute_id])
+    return (
+      <AdminPage title={DISPUTES_COPY.title}>
+        <WaffoDisputeDetail row={found} live={states.get(found.stripe_dispute_id) ?? null} now={new Date()} />
+      </AdminPage>
+    )
+  }
   const live = await loadLiveDispute(stripeClient(), found.stripe_dispute_id).catch((error: unknown) => {
     logger.warn('admin.disputes.live_failed', { dispute_id: found.stripe_dispute_id, error })
     return null

@@ -50,9 +50,12 @@ export type DisputeCard = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+// Nothing left for us; second_cycle_opened: Waffo's first cycle, whose second one is its own card.
+const SETTLED = ['won', 'warning_closed', 'second_cycle_opened', 'prevented']
+
 function tone(item: DisputeListItem): StatusTone {
   const status = item.live?.status
-  if (status === 'won' || status === 'warning_closed' || status === 'prevented') return 'done'
+  if (status && SETTLED.includes(status)) return 'done'
   if (status === 'lost') return 'lost'
   if (item.live?.open && item.responder === 'shotviva' && !item.submitted_at) return 'urgent'
   return 'waiting'

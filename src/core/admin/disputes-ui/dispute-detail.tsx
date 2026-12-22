@@ -17,7 +17,7 @@ import { SupplementForm } from './supplement-form'
 
 type Props = { row: DisputeRow; live: LiveDispute | null; now: Date; stripeUrl: string; actions: DisputeActions }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+export function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid gap-0.5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -96,7 +96,7 @@ function Draft({ row, live, actions, amount }: { row: DisputeRow; live: LiveDisp
   )
 }
 
-function Header({ card, canSubmit }: { card: ReturnType<typeof toCard>; canSubmit: boolean }) {
+export function Header({ card, canSubmit }: { card: ReturnType<typeof toCard>; canSubmit: boolean }) {
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-3">
