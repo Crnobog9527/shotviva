@@ -51,6 +51,18 @@ export type DisputeOpenedAlert = PaymentFacts & {
   waffo?: WaffoDisputeFacts
 }
 
+// A buyer's complaint to Waffo or WeChat Pay (dispute.*): no money moves; answered in the Waffo
+// Dashboard. Ids only, never the complaint's text. waffoPaymentId: as on RefundAlert.
+export type WaffoComplaintAlert = PaymentFacts & {
+  kind: 'waffo_complaint'
+  stage: 'created' | 'reopened' | 'message' | 'escalated'
+  complaintId: string
+  eventId: string
+  wechat: boolean
+  respondBy: string | null
+  waffoPaymentId: string | null
+}
+
 // T82: the one reminder, three days before the deadline, while evidence we must submit is unsent.
 export type DisputeDueSoonAlert = PaymentFacts & { kind: 'dispute_due_soon'; disputeId: string; dueBy: string }
 
@@ -203,6 +215,7 @@ export type OwnerAlert =
   | DisputeOpenedAlert
   | DisputeClosedAlert
   | DisputeDueSoonAlert
+  | WaffoComplaintAlert
   | PaymentFailedAlert
   | PaymentReceivedAlert
   | GenerationSpikeAlert
@@ -238,6 +251,11 @@ const POLICIES: { [K in OwnerAlertKind]: (alert: Extract<OwnerAlert, { kind: K }
   dispute_opened: (a) => ({ key: `dispute_opened:${a.disputeId}${a.waffo && a.waffo.stage !== 'filed' ? `:${a.waffo.stage}` : ''}`, money: true }),
   dispute_closed: (a) => ({ key: `dispute_closed:${a.disputeId}`, money: true }),
   dispute_due_soon: (a) => ({ key: `dispute_due_soon:${a.disputeId}`, money: true }),
+  // Never capped, like a dispute: unanswered, Waffo may refund the buyer. Messages in a row are one alert.
+  waffo_complaint: (a) =>
+    a.stage === 'message'
+      ? { key: `waffo_complaint_message:${a.complaintId}`, cooldownMs: 30 * MINUTE, money: true }
+      : { key: `waffo_complaint:${a.eventId}`, money: true },
   waffo_renewal_review: (a) => ({ key: `waffo_renewal:${a.paymentId}`, money: true }),
   payment_failed: (a) => ({ key: `payment_failed:${a.channel}:${a.eventId}`, money: true }),
   payment_received: (a) => ({ key: `payment_received:${a.channel}:${a.ref}`, money: true }),
