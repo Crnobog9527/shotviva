@@ -278,14 +278,16 @@ export {
   attachDisputeFile,
   createDisputeUpload,
   DISPUTES_COPY,
+  isWaffoDispute,
   listDisputes,
   reconcileSubmitted,
   saveDisputeText,
   sendDueReminders,
   submitDispute,
+  waffoLiveById,
   type DisputeListItem,
   type DisputeUploadTicket,
 } from './disputes'
-export { DisputeDetail, DisputesList, toCard, type DisputeActions, type DisputeCard } from './disputes-ui'
+export { DisputeDetail, DisputesList, WaffoDisputeDetail, toCard, type DisputeActions, type DisputeCard } from './disputes-ui'
 export { actOnExperiment, loadExperimentViews, saveExperiment, type ExperimentView } from './experiments'
 export { EXPERIMENTS_COPY, ExperimentsEditor, type ExperimentAdminActions, type SurfaceChoices } from './experiments-ui'

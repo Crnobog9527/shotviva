@@ -19,6 +19,7 @@ function stepOf(eventType: string): PaymentStep {
   if (eventType === 'subscription.payment_succeeded') return 'renewal'
   if (eventType.startsWith('subscription.')) return 'subscription'
   if (eventType.startsWith('refund.')) return 'refund'
+  if (eventType.startsWith('chargeback.')) return 'dispute'
   return 'other'
 }
 

@@ -15,6 +15,7 @@ export {
   type WaffoMode,
   type WaffoWebhookConfig,
 } from './config'
+export { chargebackNeedsResponse, chargebackOutcome } from './chargeback-status'
 export { cancelWaffoSubscription, type CancelDeps } from './cancel'
 export { fulfilWaffoOrder, settleWaffoOrder, type WaffoChargeForm, type WaffoFulfilDeps, type WaffoFulfilOutcome } from './fulfil'
 export { SUBSCRIPTION_STATE_EVENTS, applySubscriptionEvent, isoOf, mirrorState, syncWaffoSubscription, type MirrorState, type WaffoSubscriptionSync } from './subscription-sync'

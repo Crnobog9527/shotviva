@@ -26,7 +26,7 @@ describe('guideSubject', () => {
     expect(guideSubject('waffo', 'alipay', true, 4990)).toBe('both')
     expect(guideSubject('waffo', 'alipay', true, null)).toBe('both')
     expect(guideSubject('stripe', 'alipay', true, 29_900)).toBe('both')
-    expect(guideSubject('waffo', 'alipay', true, 29_900)).toBe('alipay')
+    expect(guideSubject('waffo', 'alipay', true, 48_000)).toBe('alipay')
     expect(guideSubject('waffo', 'alipay', false, 4990)).toBe('alipay')
     expect(guideSubject('stripe', 'alipay', false, 4990)).toBe('alipay')
   })

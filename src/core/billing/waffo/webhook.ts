@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { notifyOwner } from '../../alerts'
 import { captureAlert, captureError } from '../../analytics/capture-error'
 import { logger } from '../../logger'
+import { recordWaffoChargeback } from './chargeback'
 import type { WaffoMode } from './config'
 import { waffoFailureAlert } from './failure-alert'
 import { fulfilWaffoOrder, type WaffoFulfilDeps } from './fulfil'
@@ -24,7 +25,8 @@ import { SUBSCRIPTION_STATE_EVENTS, applySubscriptionEvent } from './subscriptio
 // The other subscription.* events only update the subscriptions mirror (subscription-sync.ts).
 // refund.succeeded is recorded, its credits taken back and a refunded membership ended (T71,
 // refund.ts; §6.2, the same rule as Stripe's charge.refunded), and alerted (Sentry, Feishu).
-// Everything else (plan changes we never start) is acknowledged.
+// chargeback.filed / .updated go through the same rules as a Stripe dispute (chargeback.ts).
+// Everything else (plan changes we never start, dispute.* buyer complaints) is acknowledged.
 
 export const WAFFO_SIGNATURE_WINDOW_MS = 45 * 60 * 1000
 const FUTURE_SKEW_MS = 60 * 1000
@@ -110,6 +112,7 @@ const STATE_EVENTS: readonly string[] = SUBSCRIPTION_STATE_EVENTS
 // null: an event this site does not act on.
 function route(deps: WaffoWebhookDeps, event: WaffoEvent): Promise<string> | null {
   if (event.eventType === 'refund.succeeded') return recordWaffoRefund(deps, event)
+  if (event.eventType === 'chargeback.filed' || event.eventType === 'chargeback.updated') return recordWaffoChargeback(deps.db, event)
   if (event.eventType === 'order.completed') return fulfilWaffoOrder(deps, event)
   if (event.eventType === 'subscription.payment_succeeded') return fulfilWaffoOrder(deps, event, 'subscription')
   if (STATE_EVENTS.includes(event.eventType)) return applySubscriptionEvent(deps.db, event, deps.refuseEnded)

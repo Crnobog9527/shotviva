@@ -166,3 +166,17 @@ describe('renderAlert: payment received', () => {
     expect(alertPolicy({ ...paid, channel: 'stripe' }).key).not.toBe(alertPolicy(paid).key)
   })
 })
+
+describe('a Waffo chargeback', () => {
+  it('says to answer at Waffo, by when, and never to refund as well', () => {
+    const base = { userId: USER, productId: 'starter_monthly', amount: usd(1990), disputeId: 'CHB_1', credits: { clawedBack: 50, shortfall: 0 } }
+    const filed = text({ kind: 'dispute_opened', ...base, waffo: { stage: 'filed', dueBy: '2026-11-18T15:59:00Z', autoBanned: true } })
+    expect(filed).toContain('（Waffo），已自动扣回 50 积分。账号已自动封禁。请到 Waffo 后台的 Risk 页面选择申诉或接受，截止北京时间 11月18日 23:59。不要再给这笔退款，否则会赔两次')
+    expect(filed).toContain('/admin/disputes/view?id=CHB_1')
+    expect(filed).not.toContain('Stripe')
+    expect(text({ kind: 'dispute_opened', ...base, waffo: { stage: 'reversed', dueBy: null, autoBanned: false } })).toContain('之前还回的积分没有再扣')
+    const unmatched = text({ kind: 'dispute_opened', ...base, userId: null, credits: null, waffo: { stage: 'unmatched', dueBy: null, autoBanned: false } })
+    expect(unmatched).toContain('需要手动处理')
+    expect(unmatched).toContain('/admin/orders')
+  })
+})

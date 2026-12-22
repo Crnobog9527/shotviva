@@ -49,7 +49,7 @@ describe('createWaffoCheckout without an email (T63)', () => {
 describe('methods on the Waffo page match the paywall rows', () => {
   // Owner 2026-11-21: methods come from the session's allow-list, never the dashboard. Card row =
   // cards; wallet row = Alipay, plus WeChat Pay when WAFFO_WECHAT_PAY is on and the price is under
-  // its CN¥1,000 cap. Card row = cards, Apple Pay and Google Pay for a subscription and a pack
+  // its $420 cap. Card row = cards, Apple Pay and Google Pay for a subscription and a pack
   // (Owner 2026-11-25; Waffo test mode accepts that list on a USD subscription and refuses Alipay
   // there). Waffo takes include or exclude, never both.
   it('the wallet row offers Alipay and WeChat Pay only while the flag is on and the price is under the cap', async () => {
@@ -59,11 +59,14 @@ describe('methods on the Waffo page match the paywall rows', () => {
     await createWaffoCheckout(on, { userId: USER, body: body('max_monthly', 'alipay') })
     await createWaffoCheckout(on, { userId: USER, body: body('pack_l', 'alipay') })
     await createWaffoCheckout(deps, { userId: USER, body: body('max_monthly', 'alipay') })
-    const [over, under, pack, off] = create.mock.calls.map((call) => call[0] as unknown as Record<string, unknown>)
+    await createWaffoCheckout(on, { userId: USER, body: body('starter_yearly', 'alipay') })
+    const [over, under, pack, off, yearly] = create.mock.calls.map((call) => call[0] as unknown as Record<string, unknown>)
     expect(over).toMatchObject({ includePaymentMethods: ['alipay'] })
     expect(under).toMatchObject({ includePaymentMethods: ['alipay', 'wechat'] })
     expect(pack).toMatchObject({ includePaymentMethods: ['alipay', 'wechat'] })
     expect(off).toMatchObject({ includePaymentMethods: ['alipay'] })
+    // Over the old CN¥1,000 cap, under today's $420.
+    expect(yearly).toMatchObject({ includePaymentMethods: ['alipay', 'wechat'] })
   })
 
   it('the card row: a subscription and a pack both offer cards, Apple Pay and Google Pay', async () => {

@@ -1,4 +1,5 @@
 import { INQUIRIES_COPY } from '../admin/inquiries-ui/copy'
+import { evidenceLine, waffoDisputeLine } from './dispute-lines'
 import { arkReconcile, paymentFeeReconcile } from './fee-reconcile-template'
 import { visitorText } from './visitor-text'
 import type {
@@ -7,7 +8,6 @@ import type {
   Clawback,
   DisputeClosedAlert,
   DisputeDueSoonAlert,
-  DisputeEvidenceFacts,
   DisputeOpenedAlert,
   GenerationSpikeAlert,
   Money,
@@ -22,6 +22,7 @@ import type {
   SignupGiftCapAlert,
   SiteErrorsAlert,
   TicketAlert,
+  WaffoDisputeFacts,
 } from './alert-kinds'
 
 // The Owner's Chinese alert copy, all in one place (ARCHITECTURE §16.4, T72; Owner 2026-11-07:
@@ -122,28 +123,18 @@ const deadline = (iso: string | null) => (iso ? `截止北京时间 ${BEIJING_DA
 // proxy lowercases page paths, so it goes in the query.
 const disputePath = (disputeId: string) => `/admin/disputes/view?id=${encodeURIComponent(disputeId)}`
 
-// T82: the evidence is drafted; say what is left for the Owner and by when.
-const STAGED_TODO: Record<DisputeEvidenceFacts['responder'], string> = {
-  shotviva: '申诉证据已整理成草稿，请到后台检查后提交',
-  stripe: '这笔由 Stripe 应诉（Managed Payments），证据草稿已存给 Stripe 参考，不用你提交',
-}
-
-const DRAFT_TODO: Record<Exclude<DisputeEvidenceFacts['draft'], 'staged'>, string> = {
-  failed: '证据草稿这次没能存到 Stripe（Stripe 重发通知时会自动重试），请到后台看看，必要时直接在 Stripe 后台提交',
-  skipped: 'Stripe 上这笔已经不接受证据，请到后台看看',
-}
-
-function evidenceText(e: DisputeEvidenceFacts): string {
-  const ban = e.autoBanned ? '账号已自动封禁。' : ''
-  const todo = e.draft === 'staged' ? STAGED_TODO[e.responder] : DRAFT_TODO[e.draft]
-  return `${ban}${todo}，${deadline(e.dueBy)}。`
+function waffoDispute(alert: DisputeOpenedAlert, facts: WaffoDisputeFacts, who: string): Rendered {
+  const subject = `${who} 向银行投诉了 ${productName(alert.productId)}${alert.amount ? ` ${money(alert.amount)}` : ''} 这笔扣款（Waffo）`
+  const line = waffoDisputeLine(facts, subject, alert.credits && creditsText(alert.credits), facts.dueBy && deadline(facts.dueBy))
+  return { line, path: facts.stage === 'unmatched' ? userPath(alert.userId) : disputePath(alert.disputeId) }
 }
 
 function disputeOpened(alert: DisputeOpenedAlert, who: string): Rendered {
+  if (alert.waffo) return waffoDispute(alert, alert.waffo, who)
   const amount = alert.amount ? ` ${money(alert.amount)}` : ''
   const head = `【拒付】${who} 向银行投诉了 ${productName(alert.productId)}${amount} 这笔扣款，${creditsText(alert.credits)}。`
   if (!alert.evidence) return { line: `${head}请尽快到 Stripe 后台提交证据。`, path: userPath(alert.userId) }
-  return { line: `${head}${evidenceText(alert.evidence)}`, path: disputePath(alert.disputeId) }
+  return { line: `${head}${evidenceLine(alert.evidence, deadline(alert.evidence.dueBy))}`, path: disputePath(alert.disputeId) }
 }
 
 function disputeDueSoon(alert: DisputeDueSoonAlert, who: string): Rendered {
