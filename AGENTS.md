@@ -1,29 +1,21 @@
 # Agent instructions
 
-Project rules, architecture and task cards live in the **private** repo
-`Crnobog9527/shotviva-docs`, not here (this repo is public). On the Owner's machine it is cloned
-on the internal disk: `/Users/simon/Projects/shotviva-docs` (run `git pull --ff-only` there first; the
-old copy on the external disk `/Volumes/灰度映画/出海项目/` is retired). Read
-`/Users/simon/Projects/shotviva-docs/规范/AGENTS.md` first; wherever code comments or
-task briefs say `规范/…`, `seo资料/…` or `docs/…`, read that path inside `shotviva-docs`.
+**This repo is public.** Project rules and architecture live in the private repo
+`Crnobog9527/shotviva-docs`, on the Owner's machine at `/Users/simon/Projects/shotviva-docs`
+(`git pull --ff-only` there first). Read `规范/AGENTS.md` in it before you change anything; where
+code comments say `规范/…`, `seo资料/…` or `docs/…`, or cite `AGENTS §n`, they mean that repo.
 
-- Never copy those documents, prices, costs or prompts back into this repo, a PR or a screenshot.
-- Spec changes are `[spec]` PRs in `shotviva-docs`, reviewed and merged by the control window.
-- Tests that need those files find them through `tests/support/private-docs.ts`
-  (`SHOTVIVA_DOCS_DIR` overrides) and skip in CI, which has no copy.
+- Never copy those documents, prices, costs, prompts or secrets into this repo, a PR or a
+  screenshot.
+- Merging to main applies new migrations to the production database at once, before the code is
+  released. Ask the Owner before merging or releasing anything beyond copy, images and SEO text.
 
 ## Review guidelines
 
-For Codex and Claude reviews on GitHub (and any reviewer). Codex reviews high-risk PRs
-automatically and others when someone comments `@codex review` (`.github/workflows/codex-review.yml`).
-While Codex is unavailable, Claude reviews instead and publishes the result with
-`REPO=Crnobog9527/shotviva PR=<n> node scripts/ci/claude-review-post.mjs findings.json` (add
-`--dry-run` to preview); the "Codex findings" check accepts it only as a PR review by the repository
-owner's account carrying `<!-- claude-review:v1 commit=<sha> reviewer=<label> -->`. The Claude
-review must come from a reviewer session separate from the PR's author, never the session that
-wrote the change (the check cannot tell them apart: same login); `reviewer` names that session for
-audit. An unresolved Codex or Claude thread on current code fails the check until it is fixed or
-answered and resolved. The list below applies to both reviewers.
+For every reviewer. High-risk PRs (`scripts/ci/review-risk.mjs`) need one finished review: request
+Codex with `scripts/ci/codex-request.mjs`. While Codex is out of quota Claude reviews instead,
+through `scripts/ci/claude-review-post.mjs`, and never from the session that wrote the change (the
+check cannot tell them apart). An unresolved thread on current code blocks the merge.
 
 - Report as P0/P1 anything that can lose or create money or credits: a charge, grant, refund or
   clawback that can run twice or not at all (missing idempotency key, retry, race between two
@@ -32,31 +24,28 @@ answered and resolved. The list below applies to both reviewers.
 - Also P0/P1: a route, server action or API that skips the sign-in or role check; Supabase tables
   or functions callable by clients that should not be (RLS, `security definer`, grants); secrets
   or private prompts reaching the browser, logs or the public repo.
-- Migrations must be append-only and expand-only: the code running in production before the
-  deploy has to keep working on the migrated database. Flag any drop, rename or tightened
-  constraint, and any change to an already merged migration file.
+- Migrations: the code running in production has to keep working on the migrated database. Flag
+  any drop, rename or tightened constraint.
 - Image providers: requests that send more, larger or different inputs than the provider
   accepts, wrong cost or size tiers, and fallbacks that silently switch to a pricier provider.
 - `src/proxy.ts`, `next.config.ts` and CI workflows: anything that disables a check, widens
   what a public route serves, or changes caching of signed-in pages.
-- Do not report style, naming, wording or formatting; lint and the type checker cover those.
-  Docs, copy and image-only changes need no findings unless something there is broken.
+- Do not report style, naming, wording or formatting. Docs, copy and image-only changes need no
+  findings unless something there is broken.
 
 ## Browser validation
 
-For Codex and Claude sessions that validate in a browser (Owner's rule, 2026-11-28).
+Owner's rule, 2026-11-28.
 
-- Run every browser step in a **headless** browser (headless Chrome or Playwright). Never open,
-  drive or take over the Owner's own Google Chrome or any other desktop browser, and never bring
-  a browser window to the foreground.
-- Sign test identities in by opening the one-time link from
-  `pnpm qa:login-email <email> --host user|admin|preview` (or `pnpm qa:login <persona>`) inside the
-  headless browser. Never paste these links into chat or PRs.
-- Known limitation: the Waffo test-mode checkout does not complete in headless runs but works by
-  hand (issue #999). Steps that need a completed Waffo payment are done by the Owner by hand, or
-  marked "covered by DB tests" in the result.
-- Set up validation test data through the admin and org consoles only, never hand-written SQL,
-  and restore it afterwards.
+- Use a **headless** browser only. Never open, drive or take over the Owner's own Chrome or any
+  other desktop browser, and never bring a window to the foreground.
+- Sign test identities in with the one-time link from `pnpm qa:login <persona>` or
+  `pnpm qa:login-email <email> --host user|admin|preview` (see `scripts/qa/README.md`). Never paste
+  these links into chat or PRs.
+- The Waffo test checkout does not complete in headless runs (issue #999). The Owner pays by hand,
+  or the step is marked "covered by DB tests".
+- Set up test data through the admin and org consoles only, never hand-written SQL, and restore it
+  afterwards.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

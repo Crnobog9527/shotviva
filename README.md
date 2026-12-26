@@ -3,7 +3,7 @@
 AI product-photo studio for small restaurants. Also the reusable launch template:
 a new site changes `src/site/`, `.env` and `supabase/seed` only.
 
-Rules: [`规范/AGENTS.md`](规范/AGENTS.md) · Architecture: [`规范/ARCHITECTURE.md`](规范/ARCHITECTURE.md)
+Rules: [`AGENTS.md`](AGENTS.md)
 
 ## Layout
 
